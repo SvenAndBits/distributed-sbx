@@ -1,0 +1,7 @@
+{
+  "kind": "image",
+  "status": "over_cap",
+  "format": "png",
+  "mimeType": "image/png",
+  "capBytes": 33554432
+}

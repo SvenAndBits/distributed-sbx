@@ -1,0 +1,37 @@
+{
+  "at": "2026-07-28T12:00:00Z",
+  "cpu": 12.5,
+  "memory": {
+    "resident": 734003200,
+    "total": 16777216000
+  },
+  "processes": [
+    {
+      "pid": 4821,
+      "ppid": 4810,
+      "cpu": 11.25,
+      "resident": 629145600,
+      "elapsed": 1830,
+      "command": "-fish"
+    },
+    {
+      "pid": 4903,
+      "ppid": 4821,
+      "cpu": 1.25,
+      "resident": 104857600,
+      "elapsed": 42,
+      "command": "node .../vite --host"
+    }
+  ],
+  "ports": [
+    {
+      "port": 5173,
+      "protocol": "tcp",
+      "address": "127.0.0.1",
+      "pid": 4903,
+      "command": "node .../vite --host",
+      "cwd": "web",
+      "container": "frontend"
+    }
+  ]
+}

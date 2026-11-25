@@ -1,0 +1,18 @@
+{
+  "projectDir": "/home/operator/projects",
+  "writable": true,
+  "trouble": "",
+  "freeBytes": 42000000000,
+  "startedAt": "2026-07-28T12:00:00Z",
+  "sandbox": {
+    "supported": true,
+    "healthy": false,
+    "reason": "the sandbox runtime is not on this machine: looked at /usr/lib/distributed/runtime, /usr/bin/runtime"
+  },
+  "sandboxDisk": {
+    "known": true,
+    "trouble": "",
+    "snapshotBytes": 7000000000,
+    "volumeBytes": 12000000000
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "kind": "image",
+  "status": "ready",
+  "format": "jpeg",
+  "mimeType": "image/jpeg",
+  "image": {
+    "width": 640,
+    "height": 480,
+    "colorModel": "YCbCr",
+    "bitDepth": 8,
+    "exif": {
+      "make": "Camera maker",
+      "model": "Camera model",
+      "lensModel": "Lens",
+      "software": "Encoder",
+      "dateTime": "2026:11:09 12:00:00",
+      "orientation": 6,
+      "exposureTime": 0.01,
+      "fNumber": 2.8,
+      "iso": 100,
+      "focalLength": 50,
+      "latitude": 0,
+      "longitude": -0.5
+    }
+  }
+}

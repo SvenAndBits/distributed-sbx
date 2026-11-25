@@ -1,0 +1,114 @@
+@import "../src/globals.css";
+
+/* Tailwind scans from the Vite root, `mock/`, and drops gitignored files unless named by glob. */
+@source "../src";
+@source "./*.mock.tsx";
+
+.mock-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.mock-page {
+  display: grid;
+  grid-template-columns: 192px minmax(0, 1fr);
+  gap: 24px;
+  max-width: 1536px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+
+.mock-page[hidden] {
+  display: none;
+}
+
+.mock-page h1 {
+  margin: 0 0 32px;
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.mock-toc {
+  position: sticky;
+  top: calc(var(--mock-bar-height) + 28px);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--mock-bar-height) - 52px);
+  padding: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px var(--color-wash);
+}
+
+.mock-toc h2 {
+  margin: 4px 12px 8px;
+  font-weight: 600;
+}
+
+.mock-toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mock-toc button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 4px;
+  color: var(--color-ink-2);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--text-xs);
+}
+
+.mock-toc button:hover,
+.mock-toc button:focus-visible {
+  background: var(--color-wash);
+  color: var(--color-ink);
+}
+
+.mock-scenario {
+  margin-bottom: 40px;
+  scroll-margin-top: calc(var(--mock-bar-height) + 28px);
+}
+
+.mock-scenario h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.mock-scenario iframe {
+  display: block;
+  width: 100%;
+  height: 820px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-paper);
+}
+
+@media (max-width: 760px) {
+  .mock-page {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 12px;
+  }
+
+  .mock-toc {
+    position: static;
+    max-height: 180px;
+  }
+
+  .mock-toc ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.19.0/.schema/devbox.schema.json",
+  "packages": {
+    "go": "1.27.3",
+    // Native pnpm uses the explicitly selected Node on PATH, without bundling another.
+    "path:./packaging/devbox/native#pnpm": "",
+    "path:./packaging/devbox/native#nodejs": "",
+    "golangci-lint": "2.15.0",
+    "gofumpt": "0.12.0",
+    "nfpm": "2.48.0",
+    "ruby": "4.0.9",
+    "knope": "0.23.2",
+    // `web/e2e-browser/google-worker.spec.ts` bundles the hub's Google login
+    // client with it. The login plugin uses its package's own pinned esbuild.
+    "path:./packaging/devbox/native#esbuild": "",
+    // `mkfs.ext4 -d`, which builds the raw guest filesystem image
+    // (`packaging/guest-image.sh`) out of a staged directory without root. That
+    // flag wants e2fsprogs >= 1.43 and this is far past it.
+    //
+    // Unlike the sandbox node and the desktop app, this artifact is safe to
+    // build inside devbox: an ext4 image is data, not an ELF, so there is no
+    // program interpreter and no RUNPATH for nix to write into it. What comes
+    // out depends on the bytes that went in and on nothing about the builder.
+    "e2fsprogs": "1.47.4",
+    // Rewrites an ELF's program interpreter and runpath in place. It builds the
+    // broken-dependency fixtures `packaging/runtime-verify_test.sh` needs — a
+    // runtime linked inside devbox, and one carrying the builder's own
+    // directories — out of a real dynamic ELF the toolchain's own cc compiles,
+    // so the two refusals that keep such a runtime out of a package are
+    // exercised rather than assumed. Only a test uses it: nothing shipped is
+    // patched after it is linked.
+    "path:./packaging/devbox/native#patchelf": "",
+    // The browsers `web/e2e-browser` and the relay cookie probes drive:
+    // Chromium and Firefox, without WebKit, which nothing launches. Playwright
+    // asks for a browser by the build number its own release names, so the
+    // nixpkgs revision pinned in that flake and `@playwright/test` in
+    // `web/package.json` are one decision — 1.65.0 either side, and a bump to
+    // one is a bump to the other or Playwright finds nothing where it looks.
+    //
+    // Not `playwright install`: that wants Ubuntu packages, and its launch
+    // check then resolves them with this toolchain's `ldd`, which does not know
+    // they are there. See `web/playwright.config.ts`. That same check is off in
+    // the environment below, for a separate reason it states at itself.
+    "path:./packaging/devbox/playwright#default": "",
+    // certutil installs the browser probe's CA into a temporary NSS database only.
+    "path:./packaging/devbox/native#nss-tools": "",
+    "path:./packaging/devbox/native#openssl": "",
+    "dprint": "0.64.3",
+    // Loads this repository's `.envrc` for the developer environment.
+    "direnv": "2.38.2",
+    // gio exercises the packaged desktop's real Linux MIME-handler dispatch.
+    "path:./packaging/devbox/native#glib": "",
+    "git": "2.56.0",
+    // Real SSH-agent authentication, SSHSIG and private Terraform module proofs.
+    "openssh": "10.6p1",
+    "python": "3.15.0",
+    // Official checksum-pinned binaries avoid source builds in the single-user CI image.
+    "path:./packaging/devbox/terraform#default": "",
+    // GitLab CLI checkout and proxy proofs use the same release as the sandbox image.
+    "path:./packaging/devbox/glab#default": "",
+    // `make e2e-checkout` clones a real repository with the real GitHub CLI.
+    // The runner image must not select Ubuntu's older gh from its base PATH.
+    "github-cli": "2.103.3",
+    // A real display for Electron's Linux window and native clipboard tests.
+    "path:./packaging/devbox/native#xvfb-run": {
+      "platforms": ["x86_64-linux", "aarch64-linux"],
+    },
+    // A stock server without hostbound auth for the Linux Fleet refusal proof.
+    // Its -D flag selects fixture-owned authorized_keys, never the user's home.
+    "dropbear": {
+      "version":   "2026.94",
+      "platforms": ["x86_64-linux", "aarch64-linux"],
+    },
+    "unzip":       "6.0",
+    // Native golden-cache reflink proof provisions its own loopback filesystem.
+    "path:./packaging/devbox/native#btrfs-progs": {
+      "platforms": ["x86_64-linux", "aarch64-linux"],
+    },
+  },
+  "env": {
+    // Where the browser package above puts Chromium, and a refusal to fetch
+    // another: a download here would be a browser nix has not made runnable.
+    "PLAYWRIGHT_BROWSERS_PATH":         "$DEVBOX_PACKAGES_DIR",
+    "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1",
+    // Playwright's pre-launch check, off, because on this toolchain it cannot
+    // answer the question it asks.
+    //
+    // The half of it that would matter — every library the browser links — it
+    // resolves with `ldd`, and a nix binary carries its whole closure in
+    // RPATH, so it finds nothing missing. What says whether the browser can run
+    // is the suite that runs next and drives it.
+    "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
+  },
+  "shell": {
+    "scripts": {
+      "ci":    ["make ci"],
+      "lint":  ["make lint"],
+      "test":  ["make test"],
+      "build": ["make build"],
+    },
+  },
+}

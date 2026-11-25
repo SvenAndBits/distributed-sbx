@@ -1,0 +1,79 @@
+{
+  "topicId": "tpc_01HZ",
+  "daemon": "dmn_01J0",
+  "seq": 1,
+  "operationId": "opn_01HZ",
+  "outcome": "succeeded",
+  "digest": "sha256:5f3a",
+  "cleanup": {
+    "dockerWorking": {
+      "outcome": "removed"
+    },
+    "dockerVolumes": {
+      "outcome": "absent"
+    },
+    "topicId": "tpc_01HZ",
+    "operationId": "opn_01HZ",
+    "generation": 2,
+    "completedAt": "2026-07-28T12:00:00Z",
+    "terminals": {
+      "outcome": "removed"
+    },
+    "vms": {
+      "outcome": "removed"
+    },
+    "snapshots": {
+      "outcome": "absent"
+    },
+    "prepared": {
+      "outcome": "removed"
+    },
+    "output": {
+      "outcome": "removed"
+    },
+    "signing": {
+      "outcome": "absent"
+    },
+    "sentinels": {
+      "outcome": "removed"
+    },
+    "minted": {
+      "outcome": "removed"
+    }
+  },
+  "evidence": "ready",
+  "generation": 2,
+  "sandboxStorage": {
+    "at": "2026-07-28T12:00:00Z",
+    "root": {
+      "identity": "tpc_01HZ-g2",
+      "unavailable": "guest stopped"
+    },
+    "working": {
+      "identity": "distributed-docker-working-tpc_01HZ-g2",
+      "hostAllocatedBytes": 4096,
+      "measuredAt": "2026-07-28T12:00:00Z"
+    },
+    "volumes": {
+      "identity": "distributed-docker-volumes-tpc_01HZ-v1",
+      "hostAllocatedBytes": 4096,
+      "measuredAt": "2026-07-28T12:00:00Z"
+    },
+    "workingSeed": {
+      "goldenId": "golden-01"
+    },
+    "docker": {
+      "applied": {
+        "enabled": true,
+        "capacities": {
+          "rootBytes": 8589934592,
+          "workingBytes": 34359738368,
+          "volumeBytes": 8589934592
+        }
+      },
+      "health": "stopped",
+      "reason": "service stopped",
+      "at": "2026-07-28T12:00:00Z"
+    }
+  }
+}

@@ -1,0 +1,151 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# The distributed-sbx prompt: the hub's green accent as a powerline, drawn on the
+# terminal palette in protocol/terminal-palette.json. Segments go from the
+# deepest green out to the accent, so the eye lands on the directory and the
+# branch; the light segments carry dark ink, the dark ones light ink.
+format = """
+[\uE0B6](color_bg1)\
+$os\
+$username\
+[\uE0B0](bg:color_bg2 fg:color_bg1)\
+$directory\
+[\uE0B0](fg:color_bg2 bg:color_bg3)\
+$git_branch\
+$git_status\
+[\uE0B0](fg:color_bg3 bg:color_bg4)\
+$c\
+$rust\
+$golang\
+$nodejs\
+$php\
+$java\
+$kotlin\
+$haskell\
+$python\
+[\uE0B0](fg:color_bg4 bg:color_bg5)\
+$docker_context\
+$conda\
+[\uE0B0](fg:color_bg5 bg:color_bg1)\
+$time\
+[\uE0B4 ](fg:color_bg1)\
+$line_break$character"""
+
+palette = 'distributed'
+
+[palettes.distributed]
+color_fg0 = '#ece9e2'
+color_fg1 = '#08120f'
+color_bg1 = '#1c332c'
+color_bg2 = '#2b5a4d'
+color_bg3 = '#3f8a73'
+color_bg4 = '#5cb597'
+color_bg5 = '#2a2926'
+color_green = '#7fb896'
+color_red = '#cf7f70'
+color_yellow = '#d9a04a'
+color_purple = '#b795c4'
+
+[os]
+disabled = false
+style = "bg:color_bg1 fg:color_fg0"
+
+[os.symbols]
+Linux = "󰌽"
+Debian = "󰣚"
+Ubuntu = "󰕈"
+Alpine = "\uF300"
+Macos = "󰀵"
+
+[username]
+show_always = true
+style_user = "bg:color_bg1 fg:color_fg0"
+style_root = "bg:color_bg1 fg:color_yellow"
+format = '[ $user ]($style)'
+
+[directory]
+style = "fg:color_fg0 bg:color_bg2"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[git_branch]
+symbol = "\uE0A0"
+style = "bg:color_bg3"
+format = '[[ $symbol $branch ](fg:color_fg0 bg:color_bg3)]($style)'
+
+[git_status]
+style = "bg:color_bg3"
+format = '[[($all_status$ahead_behind )](fg:color_fg0 bg:color_bg3)]($style)'
+
+[nodejs]
+symbol = "\uE718"
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[c]
+symbol = "\uE61E "
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[rust]
+symbol = "\uE7A8"
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[golang]
+symbol = "\uE627"
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[php]
+symbol = "\uE73D"
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[java]
+symbol = "\uE738 "
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[kotlin]
+symbol = "\uE634"
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[haskell]
+symbol = "\uE777"
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[python]
+symbol = "\uE73C"
+style = "bg:color_bg4"
+format = '[[ $symbol( $version) ](fg:color_fg1 bg:color_bg4)]($style)'
+
+[docker_context]
+symbol = "\uF308"
+style = "bg:color_bg5"
+format = '[[ $symbol( $context) ](fg:color_fg0 bg:color_bg5)]($style)'
+
+[conda]
+style = "bg:color_bg5"
+format = '[[ $symbol( $environment) ](fg:color_fg0 bg:color_bg5)]($style)'
+
+[time]
+disabled = false
+time_format = "%R"
+style = "bg:color_bg1"
+format = "[[ \uF017 $time ](fg:color_fg0 bg:color_bg1)]($style)"
+
+[line_break]
+disabled = false
+
+[character]
+disabled = false
+success_symbol = "[\u276F](bold fg:color_green)"
+error_symbol = "[\u276F](bold fg:color_red)"
+vimcmd_symbol = "[\u276F](bold fg:color_green)"
+vimcmd_replace_one_symbol = "[\u276F](bold fg:color_purple)"
+vimcmd_replace_symbol = "[\u276F](bold fg:color_purple)"
+vimcmd_visual_symbol = "[\u276F](bold fg:color_yellow)"

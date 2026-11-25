@@ -1,0 +1,32 @@
+{
+  "topicId": "tpc_01HZ",
+  "state": "failed",
+  "generation": 1,
+  "revision": 4,
+  "profile": {},
+  "operation": {
+    "id": "opn_01HZ",
+    "kind": "prepare",
+    "status": "failed",
+    "generation": 1,
+    "phase": "cloning",
+    "failure": {
+      "category": "infrastructure",
+      "code": "preparation_failed",
+      "message": "git clone: repository not found",
+      "phase": "cloning",
+      "retryable": false,
+      "at": "2026-07-28T12:00:00Z",
+      "generation": 1,
+      "reportSeq": 7
+    }
+  },
+  "failure": {
+    "category": "infrastructure",
+    "code": "environment_contradictory",
+    "message": "the machine's evidence contradicts the record",
+    "retryable": false,
+    "at": "2026-07-28T12:00:00Z",
+    "generation": 1
+  }
+}

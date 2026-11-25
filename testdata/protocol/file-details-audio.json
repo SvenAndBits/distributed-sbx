@@ -1,0 +1,21 @@
+{
+  "kind": "audio",
+  "status": "ready",
+  "format": "flac",
+  "mimeType": "audio/flac",
+  "media": {
+    "duration": 12.5,
+    "bitRate": 128000,
+    "streams": [
+      {
+        "kind": "audio",
+        "codec": "flac",
+        "duration": 12.5,
+        "bitRate": 128000,
+        "sampleRate": 48000,
+        "channels": 2,
+        "bitDepth": 24
+      }
+    ]
+  }
+}

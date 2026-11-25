@@ -1,0 +1,14 @@
+{
+  "reports": [
+    {
+      "topicId": "tpc_01HZ",
+      "daemon": "dmn_01J0",
+      "seq": 1,
+      "operationId": "opn_01HZ",
+      "outcome": "succeeded",
+      "digest": "sha256:5f3a",
+      "evidence": "ready",
+      "generation": 1
+    }
+  ]
+}

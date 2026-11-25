@@ -1,0 +1,41 @@
+{
+  "topicId": "tpc_01HZ",
+  "shells": {
+    "entries": [
+      {
+        "kind": "custom",
+        "enabled": true,
+        "paths": [
+          "/opt/homebrew/bin/nu",
+          "/usr/bin/nu"
+        ],
+        "args": [
+          "--login"
+        ]
+      },
+      {
+        "kind": "fish",
+        "enabled": true
+      },
+      {
+        "kind": "zsh",
+        "enabled": false
+      },
+      {
+        "kind": "bash",
+        "enabled": true
+      },
+      {
+        "kind": "nu",
+        "enabled": false
+      },
+      {
+        "kind": "sh",
+        "enabled": true
+      }
+    ]
+  },
+  "guestEnv": {
+    "SSL_CERT_FILE": "/etc/ssl/distributed/relay-ca.pem"
+  }
+}

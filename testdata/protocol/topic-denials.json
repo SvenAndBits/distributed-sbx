@@ -1,0 +1,29 @@
+{
+  "topicId": "tpc_01J0",
+  "hosts": [
+    {
+      "direction": "egress",
+      "protocol": "tcp",
+      "peerKind": "address",
+      "peer": "203.0.113.4",
+      "port": "443",
+      "hostname": "api.example.com",
+      "count": 20,
+      "lastSeen": "2026-07-28T12:00:00Z"
+    },
+    {
+      "direction": "egress",
+      "protocol": "udp",
+      "peerKind": "address",
+      "peer": "1.1.1.1",
+      "port": "53",
+      "hostname": "",
+      "count": 3,
+      "lastSeen": "2026-07-28T12:00:00Z"
+    }
+  ],
+  "saturation": {
+    "count": 37,
+    "lastSeen": "2026-07-28T12:00:00Z"
+  }
+}

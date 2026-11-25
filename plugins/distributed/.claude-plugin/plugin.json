@@ -1,0 +1,23 @@
+{
+  "name": "distributed",
+  "version": "1.0.0-alpha.0",
+  "description": "Configure distributed-sbx sandboxes, GCP cloud profiles, registry build authentication and Terraform IAM generation in .distributed/sandbox.yaml, and build container images inside a sandbox.",
+  "author": {
+    "name": "SvenAndBits"
+  },
+  "homepage": "https://github.com/SvenAndBits/distributed-sbx",
+  "repository": "https://github.com/SvenAndBits/distributed-sbx",
+  "license": "UNLICENSED",
+  "keywords": [
+    "distributed",
+    "sandbox",
+    "microvm",
+    "gcp",
+    "vault",
+    "terraform",
+    "iam",
+    "registry",
+    "docker",
+    "tls"
+  ]
+}

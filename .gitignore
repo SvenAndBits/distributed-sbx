@@ -1,0 +1,67 @@
+# Go
+/bin/
+*.test
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Playwright
+test-results/
+playwright-report/
+
+# Devbox
+.devbox/
+.direnv/
+.venv/
+
+# golangci-lint's cache. `make lint` keeps it here rather than in the
+# ~/.cache directory every worktree on the machine would otherwise share — the
+# Makefile says why that sharing is not survivable.
+/.cache/
+
+# Local state
+*.sqlite
+*.sqlite-journal
+.env
+.env.local
+.DS_Store
+
+# Electron
+/app/build/
+/app/out/
+# The keys the VM suite drives real harnesses with. Never committed.
+.env.secrets
+# Worktree bootstrap's atomic copies remain secret if the process is interrupted.
+.env.secrets.*
+
+# Claude Code's own directory: local settings, and the worktrees a session works
+# in. Both are one machine's business, and a worktree is a whole checkout of
+# this repository — `git add -A` in a session that was not looking would commit
+# another session's work as a directory.
+/.claude/
+
+# Worktrees checked out inside the repository rather than beside it. Same
+# reason: a whole checkout must never look like files this checkout owns.
+/.worktrees/
+
+# Bare `go build` of the daemons drops these at the repo root, or in the
+# command's own directory; the Makefile builds to bin/. Never track a build
+# artifact.
+/distributed-node
+/distributed-hubd
+/hubd/cmd/distributed-hubd/distributed-hubd
+/daemon/cmd/distributed-node/distributed-node
+
+# Local scratchpad (screenshots, notes) — never committed
+.local/
+*.tasklist.md
+
+# A change's mocks and the page `make mock` builds from them. The published
+# artifact outlives the change; the files never reach main.
+/web/mock/*.mock.tsx
+/web/mock-dist/

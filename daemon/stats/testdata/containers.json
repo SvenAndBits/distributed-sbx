@@ -1,0 +1,152 @@
+[
+ {
+  "Id": "2d49f3752e84eba1348d5f4016538189cdce4224984fd77d321c35be73e491be",
+  "Names": [
+   "/lpf-plain"
+  ],
+  "Image": "busybox:1.37@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e",
+  "ImageID": "sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e",
+  "ImageManifestDescriptor": {
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "digest": "sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4",
+   "size": 610,
+   "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.name": "scratch",
+    "org.opencontainers.image.created": "2026-09-08T23:04:09Z",
+    "org.opencontainers.image.revision": "066dbf90090ab2dbb905310fac2fa10ea39a7ba6",
+    "org.opencontainers.image.source": "https://github.com/docker-library/busybox.git",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/busybox",
+    "org.opencontainers.image.version": "1.37.0-glibc"
+   },
+   "platform": {
+    "architecture": "amd64",
+    "os": "linux"
+   }
+  },
+  "Command": "httpd -f -p 80",
+  "Created": 1790153313,
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 80,
+    "PublicPort": 18086,
+    "Type": "tcp"
+   },
+   {
+    "IP": "::",
+    "PrivatePort": 80,
+    "PublicPort": 18086,
+    "Type": "tcp"
+   }
+  ],
+  "Labels": {},
+  "State": "running",
+  "Status": "Up Less than a second",
+  "HostConfig": {
+   "NetworkMode": "bridge"
+  },
+  "Health": {
+   "Status": "none",
+   "FailingStreak": 0
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "bridge": {
+     "IPAMConfig": null,
+     "Links": null,
+     "Aliases": null,
+     "DriverOpts": null,
+     "GwPriority": 0,
+     "NetworkID": "53eb9651a0bffdf0d25faf4e156a474bf315d7d10c996a44c2dfdd6f8c32095e",
+     "EndpointID": "d6cdf035f172b449d8d26d6ea8adbddbf80f3033c5756e5f6cfbadc8828ea2c7",
+     "Gateway": "172.17.0.1",
+     "IPAddress": "172.17.0.2",
+     "MacAddress": "92:34:0e:9a:4e:20",
+     "IPPrefixLen": 16,
+     "IPv6Gateway": "",
+     "GlobalIPv6Address": "",
+     "GlobalIPv6PrefixLen": 0,
+     "DNSNames": null
+    }
+   }
+  },
+  "Mounts": []
+ },
+ {
+  "Id": "6bcd3f9c392cc3e5dc5e586aaf334f9d8f455252df965c07bf9e38de98d33ccc",
+  "Names": [
+   "/lpf-mail"
+  ],
+  "Image": "busybox:1.37@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e",
+  "ImageID": "sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e",
+  "ImageManifestDescriptor": {
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "digest": "sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4",
+   "size": 610,
+   "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.name": "scratch",
+    "org.opencontainers.image.created": "2026-09-08T23:04:09Z",
+    "org.opencontainers.image.revision": "066dbf90090ab2dbb905310fac2fa10ea39a7ba6",
+    "org.opencontainers.image.source": "https://github.com/docker-library/busybox.git",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/busybox",
+    "org.opencontainers.image.version": "1.37.0-glibc"
+   },
+   "platform": {
+    "architecture": "amd64",
+    "os": "linux"
+   }
+  },
+  "Command": "httpd -f -p 1025",
+  "Created": 1790153313,
+  "Ports": [
+   {
+    "IP": "0.0.0.0",
+    "PrivatePort": 1025,
+    "PublicPort": 18085,
+    "Type": "tcp"
+   },
+   {
+    "IP": "::",
+    "PrivatePort": 1025,
+    "PublicPort": 18085,
+    "Type": "tcp"
+   }
+  ],
+  "Labels": {
+   "com.docker.compose.service": "mail"
+  },
+  "State": "running",
+  "Status": "Up Less than a second",
+  "HostConfig": {
+   "NetworkMode": "lpf-net"
+  },
+  "Health": {
+   "Status": "none",
+   "FailingStreak": 0
+  },
+  "NetworkSettings": {
+   "Networks": {
+    "lpf-net": {
+     "IPAMConfig": null,
+     "Links": null,
+     "Aliases": null,
+     "DriverOpts": null,
+     "GwPriority": 0,
+     "NetworkID": "0d244f596f70adcc91db6041ba52ff658714f9c98af0c36455b386ac5e589cf3",
+     "EndpointID": "eae0dc1dafc8384678449c0a5693958f242baf4a0c3f17d60fd9cc42e54e94c9",
+     "Gateway": "172.18.0.1",
+     "IPAddress": "172.18.0.2",
+     "MacAddress": "ca:a7:29:27:b9:e1",
+     "IPPrefixLen": 16,
+     "IPv6Gateway": "",
+     "GlobalIPv6Address": "",
+     "GlobalIPv6PrefixLen": 0,
+     "DNSNames": null
+    }
+   }
+  },
+  "Mounts": []
+ }
+]

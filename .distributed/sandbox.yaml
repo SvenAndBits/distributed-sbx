@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/SvenAndBits/distributed-sbx/main/daemon/sandbox/sandbox.schema.json
+build:
+  dockerfile: .distributed/Dockerfile
+  args:
+    BASE_IMAGE: ghcr.io/svenandbits/distributed-sandbox:2.2.0
+harnesses:
+  - claude-code
+  - opencode
+cpus: 4
+memory: 8192
+setup:
+  - direnv allow .
+  - devbox run -- make setup
+network:
+  allow:
+    - registry.npmjs.org
+    - proxy.golang.org
+    - sum.golang.org
+    - storage.googleapis.com
+    - api.github.com
+    - .githubusercontent.com
+    - cache.nixos.org
+    - api.jetify.com
+    - plugins.dprint.dev
+    - .docker.io
+    - .docker.com
+    - production.cloudflare.docker.com
+    - ghcr.io
+    - pkg-containers.githubusercontent.com
+secrets:
+  services:
+    - github

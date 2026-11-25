@@ -1,0 +1,65 @@
+{
+  "entries": [
+    {
+      "name": ".envrc",
+      "dir": false,
+      "size": 120,
+      "modTime": "2026-07-28T12:00:00Z",
+      "symlink": false,
+      "ignored": false
+    },
+    {
+      "name": "docs",
+      "dir": true,
+      "size": 4096,
+      "modTime": "2026-07-28T12:00:00Z",
+      "symlink": false,
+      "ignored": false,
+      "status": "modified"
+    },
+    {
+      "name": "merge.txt",
+      "dir": false,
+      "size": 64,
+      "modTime": "2026-07-28T12:00:00Z",
+      "symlink": false,
+      "ignored": false,
+      "status": "conflicted"
+    },
+    {
+      "name": "notes.md",
+      "dir": false,
+      "size": 12,
+      "modTime": "2026-07-28T12:00:00Z",
+      "symlink": false,
+      "ignored": false,
+      "status": "untracked"
+    },
+    {
+      "name": "schema.sql",
+      "dir": false,
+      "size": 900,
+      "modTime": "2026-07-28T12:00:00Z",
+      "symlink": false,
+      "ignored": false,
+      "status": "added"
+    },
+    {
+      "name": "latest",
+      "dir": true,
+      "size": 9,
+      "modTime": "2026-07-28T12:00:00Z",
+      "symlink": true,
+      "ignored": false
+    },
+    {
+      "name": "node_modules",
+      "dir": true,
+      "size": 4096,
+      "modTime": "2026-07-28T12:00:00Z",
+      "symlink": false,
+      "ignored": true
+    }
+  ],
+  "truncated": true
+}

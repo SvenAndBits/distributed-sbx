@@ -1,0 +1,429 @@
+package doctor
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"golang.org/x/mod/semver"
+)
+
+// Planning an update of what is installed on this machine.
+//
+// This is the plan and only the plan. It resolves a release, works out what
+// each installed component would move to and by what means, and says what
+// that would cost — and then stops, because a plan an operator has not read is
+// not one they agreed to. Nothing here downloads, stops, installs or restarts.
+//
+// Two rules from the rest of the doctor carry straight over. Nothing is
+// updated around its owner: a .deb moves through apt, a formula through brew,
+// a container is named with the image to run, and a file nothing owns is
+// reported and left. And the hub's other nodes, when a hub is asked, are named as left
+// alone — "this machine is current" must never read as "the fleet is".
+//
+// The version comparison is semver, which is what the release tags are. A
+// component built from a checkout says "dev" and is not compared: it is
+// somebody's own build, and the release is not an upgrade of it.
+
+// ReleaseRepo is where releases are published.
+const ReleaseRepo = "SvenAndBits/distributed-sbx"
+
+// tap is the Homebrew tap the releases publish their formulae to, named as
+// `brew tap` takes it — the repository's own owner and name — and where the
+// tap's repository is, which brew spells with `homebrew-` before the name.
+func tap() (name, url string) {
+	owner, repo, _ := strings.Cut(ReleaseRepo, "/")
+
+	return ReleaseRepo, "https://github.com/" + owner + "/homebrew-" + repo
+}
+
+// releaseTimeout bounds the question to gh, which crosses a network and is
+// not the local question askTimeout is sized for.
+const releaseTimeout = 60 * time.Second
+
+// Release is one release on the releases page, as `gh` describes it.
+type Release struct {
+	// Tag is the git tag, `v7.2.0`.
+	Tag string `json:"tag"`
+
+	// Version is the tag without its `v`, which is what the binaries report.
+	Version string `json:"version"`
+
+	// Assets is every file on the release.
+	Assets []Asset `json:"assets"`
+}
+
+// Asset is one file on a release.
+type Asset struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+}
+
+// ResolveRelease asks `gh` about a release. An empty tag is the latest stable
+// one — GitHub's own notion of latest, which never names a pre-release.
+//
+// Through `gh`, as every other download in this repository is, and for the
+// same reason: the repository is private and `gh` is what holds the login.
+func ResolveRelease(ctx context.Context, m Machine, tag string) (Release, error) {
+	// --repo, always. Without it gh resolves the repository from the current
+	// directory's git remotes, which works in a checkout and fails on every
+	// machine this is for.
+	args := []string{"release", "view", "--repo", ReleaseRepo, "--json", "tagName,assets"}
+	if tag != "" {
+		args = append(args, tag)
+	}
+
+	said, err := m.ask(ctx, releaseTimeout, "gh", args...)
+	if err != nil {
+		// What gh said is the diagnosis — not logged in, no such release — and
+		// an exit status on its own is not.
+		if said != "" {
+			return Release{}, fmt.Errorf("ask gh about the release: %w: %s", err, said)
+		}
+
+		return Release{}, fmt.Errorf("ask gh about the release: %w", err)
+	}
+
+	var answer struct {
+		TagName string  `json:"tagName"`
+		Assets  []Asset `json:"assets"`
+	}
+	if err := json.Unmarshal([]byte(said), &answer); err != nil {
+		return Release{}, fmt.Errorf("read gh's answer about the release: %w", err)
+	}
+	if answer.TagName == "" {
+		return Release{}, fmt.Errorf("gh returned no release")
+	}
+
+	return Release{
+		Tag:     answer.TagName,
+		Version: strings.TrimPrefix(answer.TagName, "v"),
+		Assets:  answer.Assets,
+	}, nil
+}
+
+// Step is what one installed component would do.
+type Step struct {
+	Component Component `json:"component"`
+	Installed string    `json:"installed"`
+	Target    string    `json:"target"`
+	Owner     Owner     `json:"owner"`
+
+	// Container is the container this step is about, for a container's step.
+	Container string `json:"container,omitempty"`
+
+	// Action is what would happen, as a command line, or why nothing would.
+	Action string `json:"action"`
+
+	// Asset and Size are the file this step would fetch, when it fetches one.
+	Asset string `json:"asset,omitempty"`
+	Size  int64  `json:"size,omitempty"`
+
+	// Changes is whether Action moves anything.
+	Changes bool `json:"changes"`
+
+	// Current is a component already at the release, which is nothing to do
+	// and nothing to leave to anybody either.
+	Current bool `json:"current,omitempty"`
+
+	// Restarts is the service the step restarts afterwards — "user service",
+	// "system service", "brew service if running" — and empty when nothing
+	// runs it.
+	Restarts string `json:"restarts,omitempty"`
+
+	// Cost is what the step costs beyond the files it installs: the terminals
+	// a node restart ends, the backup before a hub moves.
+	Cost string `json:"cost,omitempty"`
+}
+
+// Plan is what an update would do to this machine.
+type Plan struct {
+	Release string `json:"release"`
+	Steps   []Step `json:"steps"`
+
+	// LeftAlone is what the plan does not reach: the hub's other nodes, when a
+	// hub was asked, so "this machine is current" never reads as "the fleet
+	// is". A component on this machine that does not move says why in its
+	// step.
+	LeftAlone []Aside `json:"leftAlone,omitempty"`
+}
+
+// Aside is one thing a plan leaves alone, and why.
+type Aside struct {
+	Name string `json:"name"`
+	Why  string `json:"why"`
+}
+
+// Changes is whether the plan would do anything at all.
+func (p Plan) Changes() bool {
+	for _, step := range p.Steps {
+		if step.Changes {
+			return true
+		}
+	}
+
+	return false
+}
+
+// PlanUpdate works out what moving this machine to a release would do.
+func PlanUpdate(m Machine, installations []Installation, release Release, fleet []hubNode) Plan {
+	plan := Plan{Release: release.Tag}
+
+	// The doctor first. It is the thing that will carry out the plan, and a
+	// release may need newer update logic than the doctor that planned it —
+	// so it moves before anything it would move.
+	for _, component := range []Component{Doctor, Node, Hubd, App} {
+		installation := find(installations, component)
+		if !installation.Present {
+			continue
+		}
+
+		plan.Steps = append(plan.Steps, m.step(installation, release))
+	}
+
+	plan.LeftAlone = leftAlone(m, installations, fleet)
+
+	return plan
+}
+
+// step is one component's part of the plan.
+func (m Machine) step(installation Installation, release Release) Step {
+	step := Step{
+		Component: installation.Component,
+		Installed: installation.Version,
+		Owner:     installation.Owner,
+	}
+
+	switch {
+	case installation.Version == "":
+		step.Action = "skipped: could not determine the installed version"
+
+		return step
+	case installation.Version == devVersion:
+		step.Action = "built from a checkout"
+
+		return step
+	case !semver.IsValid("v" + installation.Version):
+		step.Action = fmt.Sprintf("%q is not a version", installation.Version)
+
+		return step
+	}
+
+	switch semver.Compare("v"+installation.Version, "v"+release.Version) {
+	case 0:
+		step.Current = true
+		step.Action = "already at " + release.Version
+
+		return step
+	case 1:
+		// Refused rather than planned. A plan that moved a component backwards
+		// would move a hub's database backwards too, and that has no path.
+		step.Action = fmt.Sprintf("newer than %s, and a downgrade is not planned", release.Version)
+
+		return step
+	}
+
+	asset, found := m.assetFor(installation, release)
+
+	switch installation.Owner {
+	case Deb:
+		if !found {
+			step.Action = fmt.Sprintf("%s has no .deb package for %s on %s", release.Tag, installation.Component, m.arch())
+
+			return step
+		}
+		step.Target = release.Version
+		step.Asset, step.Size, step.Changes = asset.Name, asset.Size, true
+		step.Action = "sudo apt install ./" + asset.Name
+
+	case Homebrew:
+		// What brew installs is what the tap carries — the latest release,
+		// not necessarily the one named here — so the step claims no target
+		// version, leaving Target a version or nothing for whatever reads the
+		// JSON.
+		step.Changes = true
+		if installation.Component == App {
+			// The app is a cask, not a formula, and is upgraded as one.
+			step.Action = "brew upgrade --cask " + installation.Package
+		} else {
+			step.Action = "brew upgrade " + installation.Package
+		}
+
+	case Container:
+		step.Action = fmt.Sprintf("a container: run a new one from the image tagged %s", release.Version)
+
+		return step
+
+	case Unmanaged:
+		if !found {
+			step.Action = fmt.Sprintf("%s has no package for %s on %s", release.Tag, installation.Component, m.platform())
+
+			return step
+		}
+		step.Asset, step.Size = asset.Name, asset.Size
+		verb := "unpack"
+		if installation.Component == App {
+			verb = "install"
+		}
+		step.Action = fmt.Sprintf("manual update: %s %s at %s (not package-managed)", verb, asset.Name, installation.Path)
+
+		return step
+	}
+
+	step.Restarts, step.Cost = m.restarts(installation)
+	// A Homebrew daemon's settings are carried into its environment file
+	// before it moves, and the operator agrees to that with the rest.
+	if daemon, found := daemons[installation.Component]; found && installation.Owner == Homebrew {
+		if carry := strings.TrimPrefix(m.brewPreview(daemon), "; "); carry != "" {
+			step.Cost = strings.TrimPrefix(step.Cost+", "+carry, ", ")
+		}
+	}
+
+	return step
+}
+
+// restarts is the service a moved daemon is restarted through, and what that
+// costs. Nothing when no service runs it: restart leaves such a daemon alone.
+func (m Machine) restarts(installation Installation) (service, cost string) {
+	if installation.Component != Node && installation.Component != Hubd {
+		return "", ""
+	}
+
+	switch service := installation.Service; {
+	case service != nil && service.Active != "":
+		service := string(service.Active) + " service"
+		if installation.Component == Node {
+			return service, "ends running terminals"
+		}
+
+		return service, "database backed up first"
+	case service == nil && installation.Owner == Homebrew:
+		if installation.Component == Node {
+			return "brew service if running", "ends running terminals"
+		}
+
+		return "brew service if running", "database backed up first"
+	}
+
+	return "", ""
+}
+
+// assetFor is the file on a release that this installation would move to,
+// named the way the release names it.
+//
+// The naming is `packaging/`'s and this has to agree with it: a .deb is
+// `<package>_<version>_<arch>.deb`, a tarball `<name>_<version>_<os>_<arch>.tar.gz`,
+// and the app's .deb carries its os as well.
+func (m Machine) assetFor(installation Installation, release Release) (Asset, bool) {
+	var want string
+
+	switch {
+	case installation.Component == App && installation.Owner == Deb:
+		want = fmt.Sprintf("distributed-app_%s_%s.deb", release.Version, m.platform())
+	case installation.Component == App:
+		// On macOS the app ships as a disk image, which is what a person
+		// installs from and what the cask downloads.
+		want = fmt.Sprintf("distributed-app_%s_%s.dmg", release.Version, m.platform())
+	case installation.Owner == Deb:
+		// nfpm spells a pre-release `7.3.0~alpha.0`, and the release page,
+		// which allows no `~`, serves it as `7.3.0.alpha.0`.
+		version := strings.Replace(release.Version, "-", ".", 1)
+		want = fmt.Sprintf("distributed-%s_%s_%s.deb", installation.Component, version, m.arch())
+	default:
+		want = fmt.Sprintf("distributed-%s_%s_%s.tar.gz", installation.Component, release.Version, m.platform())
+	}
+
+	for _, asset := range release.Assets {
+		if asset.Name == want {
+			return asset, true
+		}
+	}
+
+	return Asset{}, false
+}
+
+// leftAlone is the hub's other nodes, which an update of this machine does not
+// reach.
+func leftAlone(m Machine, installations []Installation, fleet []hubNode) []Aside {
+	// A credential that cannot be read means this node cannot be told apart
+	// from the rest; the fleet is still listed, with this node possibly in it,
+	// and the checks already report the unreadable credential on its own.
+	nodeID, _ := m.enrolledID(find(installations, Node))
+
+	var out []Aside
+	for _, node := range fleet {
+		if node.ID == nodeID {
+			continue
+		}
+		state := "not connected"
+		if node.Connected {
+			state = "connected"
+		}
+		out = append(out, Aside{Name: "node " + node.ID, Why: fmt.Sprintf("%s, at %s", state, orUnknown(node.Version))})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+
+	return out
+}
+
+func orUnknown(version string) string {
+	if version == "" {
+		return "an unknown version"
+	}
+
+	return version
+}
+
+// PlanUpdateWithHub is PlanUpdate with the hub's other nodes named as left
+// alone, when a hub was asked.
+//
+// The fleet is the only thing the hub contributes to a plan, and it is here for
+// one reason: "this machine is current" must never read as "the fleet is". A
+// hub that cannot be reached, or will not list its nodes, leaves the plan
+// complete and says so in what the plan leaves alone, rather than failing the
+// plan for something it never needed.
+func PlanUpdateWithHub(ctx context.Context, m Machine, installations []Installation, release Release, hub Hub) Plan {
+	plan := planHosts(ctx, m, installations, release, hub)
+
+	containers := DiscoverContainers(ctx, m)
+	plan.Steps = append(plan.Steps, containerSteps(containers, release)...)
+	if containers.Trouble != "" {
+		plan.LeftAlone = append(plan.LeftAlone, Aside{Name: "containers", Why: "could not be listed: " + containers.Trouble})
+	}
+
+	return plan
+}
+
+// planHosts is the plan for what is installed on this machine, and the
+// fleet's other nodes it leaves alone when a hub was asked.
+func planHosts(ctx context.Context, m Machine, installations []Installation, release Release, hub Hub) Plan {
+	if hub.URL == "" {
+		return PlanUpdate(m, installations, release, nil)
+	}
+
+	fleet, err := listFleet(ctx, hub)
+	if err != nil {
+		// The plan is complete without the fleet; what is missing is one line
+		// in what it leaves alone, and that line says why.
+		plan := PlanUpdate(m, installations, release, nil)
+		plan.LeftAlone = append(plan.LeftAlone, Aside{Name: "other nodes", Why: "could not be listed: " + err.Error()})
+
+		return plan
+	}
+
+	return PlanUpdate(m, installations, release, fleet)
+}
+
+// listFleet logs in, lists, and logs out, whichever way the middle goes.
+func listFleet(ctx context.Context, hub Hub) ([]hubNode, error) {
+	client, err := logIn(ctx, hub)
+	if err != nil {
+		return nil, err
+	}
+	defer client.close(ctx)
+
+	return client.nodes(ctx)
+}

@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SvenAndBits/distributed-sbx/main/daemon/sandbox/services.schema.json",
+  "title": "distributed-sbx service catalog",
+  "description": "The shared service catalog embedded in both hubd and the node.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "services": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9_-]+$" },
+      "additionalProperties": { "$ref": "#/$defs/service" }
+    }
+  },
+  "$defs": {
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One service: optional network-only support hosts plus a static value or OAuth grant, or a refusal. Never more than one of the three.",
+      "oneOf": [
+        { "required": ["static"] },
+        { "required": ["oauth"] },
+        {
+          "required": ["refused"],
+          "description": "A refused service opens nothing: its network.allow, if the key is written at all, must be empty. This is exactly what Catalog.Validate enforces — the Go type cannot tell an absent network from an empty one, so neither does this.",
+          "properties": {
+            "network": {
+              "properties": { "allow": { "maxItems": 0 } }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "refused": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Why this service's credential cannot be brokered. A project naming it in secrets.services fails its config check with this sentence. A refused service carries no network, static or oauth."
+        },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Ordinary egress needed to use this service. These hosts never receive its credential.",
+          "properties": {
+            "allow": {
+              "type": "array",
+              "description": "Network-only support destinations enabled when a project selects this service.",
+              "items": { "$ref": "#/$defs/host" }
+            }
+          }
+        },
+        "static": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["env", "inject"],
+          "description": "A value substituted toward its domains.",
+          "properties": {
+            "env": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "description": "The value's name in the project's secrets sources."
+            },
+            "inject": { "$ref": "#/$defs/inject" }
+          }
+        },
+        "oauth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tokenEndpoint", "inject", "fields"],
+          "description": "A grant the runtime's proxy refreshes host-side; the VM only ever holds sentinels.",
+          "allOf": [{ "if": { "required": ["opencode"] }, "then": { "not": { "anyOf": [{ "required": ["source"] }, { "required": ["seed"] }] } } }],
+          "properties": {
+            "opencode": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["integration", "method"],
+              "properties": {
+                "integration": { "type": "string", "minLength": 1, "pattern": "\\S" },
+                "method": { "type": "string", "minLength": 1, "pattern": "\\S" },
+                "methods": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "pattern": "\\S" } },
+                "carry": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "not": { "enum": ["access", "refresh"] } } }
+              }
+            },
+            "tokenEndpoint": { "$ref": "#/$defs/endpoint" },
+            "flow": {
+              "enum": ["code", "device"],
+              "description": "How the grant is first obtained. Absent means \"code\", the authorization-code exchange. \"device\" is RFC 8628 and requires the device endpoint pair."
+            },
+            "device": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["codeEndpoint", "pollEndpoint"],
+              "description": "The RFC 8628 endpoint pair, required exactly when flow is \"device\" and forbidden otherwise. codeEndpoint must differ from both the token endpoint and the poll endpoint; pollEndpoint may be the token endpoint.",
+              "properties": {
+                "codeEndpoint": { "$ref": "#/$defs/endpoint" },
+                "pollEndpoint": { "$ref": "#/$defs/endpoint" },
+                "pollSecrets": {
+                  "type": "array",
+                  "description": "Extra secret fields a poll response carries beside the tokens, replaced with sentinels for that connection only.",
+                  "items": { "type": "string", "minLength": 1 }
+                }
+              }
+            },
+            "tokenShape": {
+              "enum": ["opaque", "jwt"],
+              "description": "What a sentinel standing in for this service's tokens looks like. Absent means \"opaque\", a random string. \"jwt\" copies the real token's header and payload verbatim and replaces only the signature, for a client that decodes the token to read its own claims."
+            },
+            "inject": { "$ref": "#/$defs/inject" },
+            "fields": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["access", "refresh"],
+              "description": "The token endpoint's response fields carrying the grant.",
+              "properties": {
+                "access": { "type": "string", "minLength": 1 },
+                "refresh": { "type": "string", "minLength": 1 }
+              }
+            },
+            "omitTokenResponseFields": {
+              "type": "array",
+              "uniqueItems": true,
+              "description": "Extra top-level fields to discard from intercepted token and poll responses without saving them. They must not name access, refresh, or substituted device-poll fields.",
+              "items": { "type": "string", "minLength": 1, "pattern": "\\S" }
+            },
+            "mint": {
+              "type": "array",
+              "description": "Endpoints whose response hands back a secret that is not this grant's tokens — an API key created from an OAuth session. The broker stores the value and the guest is handed a sentinel.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["host", "path", "field"],
+                "properties": {
+                  "host": { "$ref": "#/$defs/mintHost" },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^(?:/|(?:/(?:[^.?%;#/\\x00-\\x20\\x7f][^?%;#/\\x00-\\x20\\x7f]*|[.][^.?%;#/\\x00-\\x20\\x7f][^?%;#/\\x00-\\x20\\x7f]*|[.][.][^?%;#/\\x00-\\x20\\x7f]+))+/?)$",
+                    "description": "The exact request path: an already-normalised origin-form path, with no query string of its own. Nothing at or below U+0020 or at U+007F, no percent-encoding, no `;` or `#`, no empty segment and no `.` or `..` segment — the runtime refuses a request target it would have to normalise, so a path carrying any of those could never be matched. Character classes and alternation only, no escape but \\x, so every regex engine reads it the same way."
+                  },
+                  "field": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The top-level JSON response field carrying the minted secret."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "description": "The TCP port the endpoint is reached on. Absent is 443. Whatever it resolves to, one of this service's network.allow lines, inject domains or endpoints must open that host and port, or the firewall denies the request before the proxy reads the response."
+                  }
+                }
+              }
+            },
+            "source": { "$ref": "#/$defs/grantFile" },
+            "seed": {
+              "type": "array",
+              "description": "Sentinel-bearing credential files written into the VM at birth. One per harness container that reads this service's credential.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "object", "access", "refresh"],
+                "properties": {
+                  "path": { "type": "string", "minLength": 1 },
+                  "object": { "type": "string", "minLength": 1 },
+                  "access": { "type": "string", "minLength": 1 },
+                  "refresh": { "type": "string", "minLength": 1 },
+                  "expires": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The field this container holds the expiry in, written as a millisecond epoch integer copied from the host document."
+                  },
+                  "fields": {
+                    "type": "object",
+                    "description": "Constants merged verbatim into the seeded object — the discriminators a container needs to parse it back.",
+                    "additionalProperties": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "endpoint": {
+      "type": "string",
+      "pattern": "^https://",
+      "description": "An endpoint of an OAuth flow: an https URL with a hostname, never an IP literal. The token endpoint is where the proxy understands the protocol; a device flow's code endpoint is forwarded unmodified and its poll endpoint answers with tokens.",
+      "not": {
+        "anyOf": [
+          {
+            "pattern": "^https://(?:[^/@]*@)?(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)(?::[0-9]+)?(?:[/?#]|$)"
+          },
+          { "pattern": "^https://(?:[^/@]*@)?\\[" },
+          {
+            "pattern": "^https://[^/?#]*@",
+            "$comment": "Userinfo. url.Parse lifts it out of the host and the runtime does not, so the two would disagree about where the endpoint's host ends."
+          }
+        ]
+      }
+    },
+    "grantFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "object", "access", "refresh"],
+      "allOf": [{ "if": { "required": ["native"] }, "then": { "required": ["expires", "scopes"], "properties": { "object": { "const": "claudeAiOauth" }, "access": { "const": "accessToken" }, "refresh": { "const": "refreshToken" }, "expires": { "const": "expiresAt" }, "scopes": { "const": "scopes" } } } }],
+      "properties": {
+        "native": { "const": "claude-code" },
+        "path": { "type": "string", "minLength": 1 },
+        "object": { "type": "string", "minLength": 1 },
+        "access": { "type": "string", "minLength": 1 },
+        "refresh": { "type": "string", "minLength": 1 },
+        "expires": { "type": "string", "minLength": 1 },
+        "scopes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The field the object records the login's granted scopes in, as an array of strings. Written only when a login inside a sandbox creates the document, from the token response's own scope; never overwritten once the object holds it. It may be named in carry, and for a provider whose harness reads its scopes it has to be."
+        },
+        "carry": {
+          "type": "array",
+          "description": "The host object's other fields that may be copied into the guest's seeded object — the rest of the login the harness wrote. A field named nowhere here stays on the node; a mapped access, refresh or expires key is refused.",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "inject": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The domains the secret may travel to.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["domain"],
+        "properties": {
+          "domain": {
+            "$ref": "#/$defs/host"
+          },
+          "scheme": { "enum": ["bearer"] }
+        }
+      }
+    },
+    "mintHost": {
+      "type": "string",
+      "description": "A mint endpoint's bare hostname: an exact host, never a port, never a leading-dot suffix and never a single label, because it is compared with the TLS SNI. It must be one of this grant's inject domains or the token endpoint's host — anywhere else the grant is never loaded and nothing reads the response.",
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+      "not": {
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)$"
+      }
+    },
+    "host": {
+      "type": "string",
+      "description": "An exact hostname or leading-dot domain suffix, optionally with a port. IP literals are not allowed, and neither is a single label: the runtime reads a bare label as a destination group before it considers a hostname, so such a rule does something other than what it says.",
+      "pattern": "^(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+)(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?$",
+      "not": {
+        "pattern": "^\\.?(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)(?::[0-9]+)?$"
+      }
+    }
+  }
+}

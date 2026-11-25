@@ -1,0 +1,7 @@
+{
+  "active": "hub-3fa9c2d1",
+  "profiles": [
+    { "host": "distributed", "url": "http://127.0.0.1:29300", "alias": "Local", "color": "sand" },
+    { "host": "hub-3fa9c2d1", "url": "https://reparium.eu", "alias": "Home", "color": "rose" }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "topicId": "tpc_01HZ",
+  "operationId": "opn_01HZ",
+  "generation": 1,
+  "daemon": "dmn_01HZ",
+  "seq": 3,
+  "status": "failed",
+  "failure": {
+    "category": "infrastructure",
+    "code": "restore_failed",
+    "message": "the snapshot did not restore",
+    "retryable": false,
+    "at": "2026-07-28T12:00:00Z",
+    "generation": 1,
+    "reportSeq": 3
+  },
+  "retained": "stopped"
+}

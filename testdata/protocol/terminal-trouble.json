@@ -1,0 +1,21 @@
+{
+  "error": "3 process(es) are running in this terminal",
+  "kind": "busy",
+  "processes": [
+    {
+      "pid": 41388,
+      "ppid": 41302,
+      "command": "pnpm dev"
+    },
+    {
+      "pid": 41390,
+      "ppid": 41388,
+      "command": "node /srv/work/node_modules/.bin/vite --host"
+    },
+    {
+      "pid": 41470,
+      "ppid": 41302,
+      "command": "ssh deploy@hub-1"
+    }
+  ]
+}

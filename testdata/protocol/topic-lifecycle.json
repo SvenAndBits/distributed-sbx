@@ -1,0 +1,22 @@
+{
+  "topicId": "tpc_01HZ",
+  "state": "ready",
+  "generation": 2,
+  "revision": 9,
+  "digest": "sha256:5f3a",
+  "imageTag": "2.1.0",
+  "baseVersion": "2.1.0",
+  "profile": {
+    "image": "ghcr.io/acme/dev:1",
+    "harnesses": [
+      "claude-code"
+    ]
+  },
+  "operation": {
+    "id": "opn_01HZ",
+    "kind": "recreate",
+    "origin": "failed",
+    "status": "succeeded",
+    "generation": 2
+  }
+}

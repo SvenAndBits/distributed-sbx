@@ -1,0 +1,47 @@
+[Unit]
+# The hub as a machine-wide service, which is how a hub is normally run: on a
+# server, behind a reverse proxy, answering for everybody.
+#
+#   sudo distributed-hubd setup --service system \
+#     --origins https://app.example --public-url https://hub.example
+#
+# which writes /etc/distributed/hubd.env and enables this unit. The --service is
+# worth typing: the package installs a user unit of the same name, and without it
+# the choice falls to whichever of the two is already turned on, or to whoever is
+# running the command.
+#
+# The password is printed once, on the first start, and never again — read it out
+# of the journal, or set a new one, which needs no restart:
+#
+#   sudo journalctl -u distributed-hubd | grep 'shown once'
+#   sudo distributed-hubd password
+Description=distributed-sbx hub daemon
+Documentation=https://github.com/SvenAndBits/distributed-sbx
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=distributed-hub
+Group=distributed-hub
+EnvironmentFile=/etc/distributed/hubd.env
+ExecStart=/usr/bin/distributed-hubd serve
+Restart=always
+RestartSec=1
+
+# Give the hub more CPU time than ordinary services under load.
+CPUWeight=1000
+# Prefer killing node workloads over the hub when memory runs out.
+OOMScoreAdjust=-500
+
+# The database and the encryption key files stay in the state directory. The hub API
+# uses the operator's TLS front; DISTRIBUTED_RELAY_LISTEN optionally terminates
+# declared-relay TLS itself using encrypted CA keys from that same database.
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/distributed-hubd
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

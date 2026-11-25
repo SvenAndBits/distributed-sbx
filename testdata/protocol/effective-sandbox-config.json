@@ -1,0 +1,13 @@
+{
+  "dockerfile": {
+    "path": "build/Recipe",
+    "bytes": "RlJPTSBhbHBpbmUK"
+  },
+  "yaml": "bmV0d29yazoKICBhbGxvdzoKICAgIC0gYXBpLmV4YW1wbGUuY29tCg==",
+  "runtimeConfigHash": "v1:runtime",
+  "fileHash": "sha256:file",
+  "hubGeneration": 1758800000123,
+  "hubAllow": [
+    "api.example.com"
+  ]
+}

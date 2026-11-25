@@ -1,0 +1,10 @@
+2026-08-10T09:14:02.104913Z  INFO microsandbox::network: firewall composed rules=6 default_egress=deny
+2026-08-10T09:14:07.551002Z  WARN microsandbox::network::policy::denial: event="network_policy_denied" direction="egress" protocol="tcp" peer_kind="address" peer="1.1.1.1" port="443" hostname="" verdict="deny" denials=1
+2026-08-10T09:14:07.552310Z  WARN microsandbox::network::policy::denial: event="network_policy_denied" direction="egress" protocol="tcp" peer_kind="domain" peer="api.example.com" port="443" hostname="api.example.com" verdict="deny" denials=1
+2026-08-10T09:14:09.900771Z  INFO microsandbox::guest: agent heartbeat ok
+2026-08-10T09:14:31.418004Z  WARN microsandbox::network::policy::denial: event="network_policy_denied_flush" direction="egress" protocol="tcp" peer_kind="address" peer="1.1.1.1" port="443" hostname="" verdict="deny" denials=19
+2026-08-10T09:14:31.418552Z  WARN microsandbox::network::policy::denial: event="network_policy_denied_flush" direction="egress" protocol="tcp" peer_kind="domain" peer="api.example.com" port="443" hostname="api.example.com" verdict="deny" denials=4
+2026-08-10T09:14:33.201118Z  WARN microsandbox::network::policy::denial: event="network_policy_denied" direction="egress" protocol="udp" peer_kind="address" peer="8.8.8.8" port="53" hostname="" verdict="deny" denials=2
+2026-08-10T09:14:40.660918Z  WARN microsandbox::network::policy::denial: event="network_policy_denied" direction="egress" protocol="tcp" peer_kind="domain" peer="evil\"; DROP TABLE hosts;--\n.example.com" port="443" hostname="evil\"; DROP TABLE hosts;--\n.example.com" verdict="deny" denials=1
+2026-08-10T09:14:55.003221Z  WARN microsandbox::network::policy::denial: event="network_policy_denial_limiter_saturated" direction="egress" protocol="tcp" peer_kind="address" peer="" port="" hostname="" verdict="deny" denials=37
+2026-08-10T09:15:01.774300Z  WARN microsandbox::network::policy::rotation: event="network_policy_rotated" reason="unknown_future_event" denials=5

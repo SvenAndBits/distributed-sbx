@@ -1,0 +1,102 @@
+# The node, as a Homebrew formula.
+#
+# Rendered from this file by `packaging/homebrew/render.sh`, which fills in the
+# version and the checksums from the release's own SHA256SUMS. Do not edit the
+# copy in the tap: it is overwritten by the next release.
+#
+# macOS only, deliberately. Linux has the .deb, which knows about systemd and
+# about /etc; a bottle-less formula there would be a worse version of it.
+require_relative "../lib/github_cli_download_strategy"
+
+class DistributedNode < Formula
+  desc "Run sandboxed topics in microVMs, driven from a hub elsewhere"
+  homepage "https://github.com/SvenAndBits/distributed-sbx"
+  version "@VERSION@"
+  license :cannot_represent
+
+  # Apple Silicon only: a node runs every topic in a microVM, and the sandbox
+  # runtime has no Intel macOS build.
+  depends_on arch: :arm64
+  depends_on macos: :tahoe
+
+  url "https://github.com/SvenAndBits/distributed-sbx/releases/download/v@VERSION@/distributed-node_@VERSION@_darwin_arm64.tar.gz",
+      using: GitHubCliDownloadStrategy
+  sha256 "@SHA_DARWIN_ARM64@"
+
+  # The node formats, checks, grows and repairs the ext4 disks a managed
+  # sandbox's Docker lives on. Keg-only in Homebrew; the node looks in the keg.
+  depends_on "e2fsprogs"
+
+  # Not `depends_on "gh"`, though the node's default checkout command is
+  # `gh repo clone`: the download happens before dependencies are installed, and
+  # this download needs `gh` to authenticate, so declaring it would be a
+  # dependency that arrives too late to be the one that is needed. The tap's
+  # README says to install and log into `gh` first.
+
+  # The tarball is more than a binary: it carries the sandbox
+  # runtime (msb, libkrunfw and the Go FFI, from the pinned fork release) and the
+  # raw Linux guest filesystem image a sandboxed topic mounts. The node finds
+  # both beside itself, so they are installed together into libexec and the
+  # binary is linked into bin from there.
+  #
+  # Not `bin.install` with the extras alongside: Homebrew's bin is a directory
+  # of symlinks into the Cellar, and a node that resolved its own path to
+  # `/opt/homebrew/bin` would look for the runtime in the link farm. The node
+  # resolves symlinks before it looks (`setup.LocateRuntime`), so the link is
+  # followed back here, where the files actually are.
+  #
+  # The helpers and the guest OpenCode login plugin travel in the same tarball
+  # and are installed beside the node, because that is where the node resolves
+  # them: the plugin out of `share/distributed` next to the binary. The
+  # symlink in `bin` is followed back here before it is looked for.
+  def install
+    libexec.install "distributed-node"
+    libexec.install "distributed-vault"
+    libexec.install "distributed-fleet"
+    libexec.install "share"
+    libexec.install "runtime" if File.directory?("runtime")
+    Dir["distributed-guest_linux_*.img"].each { |image| libexec.install image }
+    bin.install_symlink libexec/"distributed-node"
+    bin.install_symlink libexec/"distributed-vault"
+    bin.install_symlink libexec/"distributed-fleet"
+  end
+
+  # The node's settings live in ~/.config/distributed/node.env, which
+  # `distributed-node setup` and `enroll` write and this service reads with
+  # --env-file: the same file a Linux user unit reads, and one a release never
+  # touches. `setup` restarts the service after writing it.
+  #
+  # The credential file is not named here, so it stays at its default under
+  # ~/.distributed — the same place the binary uses when you run it by hand.
+  # Pointing it at Homebrew's var instead was a real bug: you enrol once at a
+  # terminal, `brew services start`, and the service comes up as a different,
+  # unclaimed node, because the credential the enrolment wrote is not in the
+  # file the service reads.
+  service do
+    run [opt_bin/"distributed-node", "serve", "--env-file", "#{Dir.home}/.config/distributed/node.env"]
+    keep_alive true
+    working_dir var
+    log_path var/"log/distributed-node.log"
+    error_log_path var/"log/distributed-node.log"
+    # /usr/local/bin is on the PATH for Docker Desktop, which puts its CLI
+    # there and nowhere Homebrew's standard service path reaches; without it
+    # the node cannot build a project Dockerfile on a Mac.
+    environment_variables PATH: "#{Dir.home}/.local/bin:#{Dir.home}/.opencode/bin:/usr/local/bin:#{std_service_path_env}",
+                          LANG: "en_US.UTF-8"
+  end
+
+  def caveats
+    <<~TEXT
+      GitLab project topics need glab authenticated as this service's user:
+        brew install glab
+        glab auth login --hostname <gitlab-host>
+      Sandboxed topics use the project's separate PAT; no guest login is needed.
+    TEXT
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/distributed-node --version")
+    assert_match "generate-terraform", shell_output("#{bin}/distributed-vault --help")
+    assert_match "list", shell_output("#{bin}/distributed-fleet --help")
+  end
+end

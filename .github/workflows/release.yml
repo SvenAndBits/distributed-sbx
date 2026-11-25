@@ -1,0 +1,756 @@
+# Release version X.Y.Z from `main`: dispatched by hand, never on a push or a
+# schedule. `docs/releasing.md` describes the run, the secrets and the
+# repository settings it needs.
+#
+# 1. `prepare` folds `.changeset/` into CHANGELOG.md and the manifests with
+#    knope, commits that to `main` as `chore: release vX.Y.Z` and tags it. It
+#    is the only commit the workflow adds. Every later job builds the tag.
+# 2. Builds, each on the cheapest GitHub-hosted runner that can produce it:
+#    the sandbox-capable node is cgo against the target's own system libraries
+#    and is built natively per platform outside devbox (`make sandbox-node`):
+#    Linux amd64 and arm64 on runners of that architecture, Apple Silicon on
+#    the macOS runner, which also builds the macOS hubd (`make darwin-hubd`,
+#    cgo against the Security framework, arm64 and amd64) and the desktop app.
+#    Everything else is pure Go or data and is built and packaged in one
+#    Linux amd64 job inside devbox: the guest images for both architectures,
+#    the sandbox runtimes fetched from the fork's public release, the .debs,
+#    the tarballs, the Homebrew formulae and the Linux desktop app.
+#    Nothing here boots a VM or needs nested virtualisation.
+# 3. Images to ghcr.io with the workflow's own token: the hubd image on every
+#    release; the sandbox image only when `packaging/sandbox-image/VERSION`
+#    names a version that has not been published yet.
+# 4. `publish` creates the GitHub release with every asset and SHA256SUMS,
+#    moves the hubd image's `latest` and pushes the formulae and the cask to
+#    the private tap.
+#
+# No step signs or notarizes anything: the packages are unsigned and the macOS
+# app is ad-hoc signed, as `app/package.json` builds it.
+name: Release
+
+on:
+  workflow_dispatch:
+
+# One release at a time; a second dispatch waits instead of racing the first
+# for the version, the tag and the mutable `latest` tags.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  prepare:
+    # A release is cut from `main` and nowhere else.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # The release commit and the tag are pushed to this repository.
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every tag and the history they sit on: knope and
+          # check-version-base.sh compute the version from the newest
+          # reachable `v*` tag.
+          fetch-depth: 0
+
+      # The formulae, the doctor and the container images name one
+      # repository. A release published anywhere else would not be found by
+      # any of them.
+      - name: Check the release repository
+        run: |
+          set -euo pipefail
+          expected="$(sed -n 's/^const ReleaseRepo = "\(.*\)"$/\1/p' doctor/update.go)"
+          if [ "$GITHUB_REPOSITORY" != "$expected" ]; then
+            echo "This repository is $GITHUB_REPOSITORY, but doctor/update.go releases to '$expected'." >&2
+            exit 1
+          fi
+
+      # Checked before anything is tagged: without it the last job could not
+      # update the tap after the release is already public.
+      - name: Check the tap token
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          tap="${GITHUB_REPOSITORY%%/*}/homebrew-${GITHUB_REPOSITORY#*/}"
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "The TAP_TOKEN secret is not set; it needs write access to $tap (docs/releasing.md)." >&2
+            exit 1
+          fi
+          if ! push="$(GH_TOKEN="$TAP_TOKEN" gh api "repos/$tap" --jq .permissions.push)"; then
+            echo "The TAP_TOKEN secret cannot read the tap repository $tap (docs/releasing.md)." >&2
+            exit 1
+          fi
+          if [ "$push" != true ]; then
+            echo "The TAP_TOKEN secret has no write access to the tap repository $tap (docs/releasing.md)." >&2
+            exit 1
+          fi
+
+      - uses: jetify-com/devbox-install-action@22b0f5500b14df4ea357ce673fbd4ced940ed6a1 # v0.13.0
+        with:
+          enable-cache: 'true'
+          devbox-version: 0.19.0
+
+      # knope's prepare step formats the manifests with the web package's biome.
+      - name: Install the web dependencies
+        run: devbox run -- make web-setup
+
+      - name: Prepare the release commit
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          devbox run -- knope prepare-release
+
+      - name: Tag and push
+        id: release
+        run: |
+          set -euo pipefail
+          # Every change file is consumed, or the release commit is incomplete.
+          packaging/release/check-release-ready.sh
+
+          versions="$(sed -n 's/^  "version": "\([0-9][^"]*\)".*/\1/p' web/package.json)"
+          read -r version <<<"$versions"
+          tag="v$version"
+          git tag --annotate "$tag" --message "$tag"
+          packaging/release/check-release-tag.sh "$tag" . HEAD
+
+          # Both or neither: a pushed commit without its tag would be a
+          # release commit no build ever ran for.
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
+
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+
+  # The sandbox-capable Linux node: cgo, because the microsandbox SDK reaches
+  # its runtime through an FFI, and linked against the glibc of the machine
+  # that builds it. An Ubuntu 22.04 container keeps that glibc, and so the
+  # floor the node .deb declares, at 2.35. Outside devbox, whose linker would
+  # write nix's glibc into the binary; `packaging/node-verify.sh` refuses such
+  # a node.
+  sandbox-node-linux:
+    needs: prepare
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The system gcc and libc headers the cgo build links with, make, and
+      # readelf for node-verify.sh. git before the checkout, so `go build`
+      # can stamp the revision.
+      - name: Install the build tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            ca-certificates git gcc libc6-dev make binutils
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      # The workspace belongs to the runner user and the checkout to the
+      # container's root, so git refuses the repository as dubiously owned.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The Go devbox pins, without devbox.
+      - name: Read the pinned Go version
+        id: go
+        run: |
+          set -euo pipefail
+          version="$(grep -oE '"go":[[:space:]]*"[^"]+"' devbox.json | cut -d'"' -f4)"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache: false
+
+      - name: Build the sandbox-capable node
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: make sandbox-node VERSION="$VERSION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sandbox-node-linux-${{ matrix.arch }}
+          path: dist/sandbox-node
+          if-no-files-found: error
+          retention-days: 7
+
+  # Everything that has to be built on a Mac, on one Apple Silicon runner
+  # with the macOS 26 SDK that the 26.0 deployment target needs. No devbox:
+  # these binaries link the platform's own frameworks with /usr/bin/clang.
+  macos:
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - name: Read the pinned tool versions
+        id: pins
+        run: |
+          set -euo pipefail
+          go="$(grep -oE '"go":[[:space:]]*"[^"]+"' devbox.json | cut -d'"' -f4)"
+          pnpm="$(sed -n '/pname = "pnpm"/{n;s/.*version = "\([^"]*\)".*/\1/p;}' packaging/devbox/native/flake.nix)"
+          node="$(sed -n 's/.*nodejs = pkgs\.nodejs_\([0-9]*\);.*/\1/p' packaging/devbox/native/flake.nix)"
+          test -n "$go" && test -n "$pnpm" && test -n "$node"
+          printf 'go=%s\npnpm=%s\nnode=%s\n' "$go" "$pnpm" "$node" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.pins.outputs.go }}
+          cache: false
+
+      - name: Build the sandbox-capable node
+        env:
+          SANDBOX_NODE_OS: darwin
+        run: make sandbox-node VERSION="$VERSION"
+
+      - name: Build the macOS hubd
+        run: make darwin-hubd VERSION="$VERSION"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.pins.outputs.node }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ steps.pins.outputs.pnpm }}
+
+      - name: Install the app dependencies
+        run: |
+          set -euo pipefail
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir app install --frozen-lockfile
+
+      # On macOS `make app` builds the .dmg and checks the bundle's ad-hoc
+      # signature, its URL types and its fuses; it launches nothing.
+      - name: Build the desktop app
+        run: make app VERSION="$VERSION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sandbox-node-darwin-arm64
+          path: dist/sandbox-node
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: darwin-hubd
+          path: dist/darwin-hubd
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: dist/app
+          if-no-files-found: error
+          retention-days: 7
+
+  # The packages, from the hand-ins above and from what can be built here:
+  # pure-Go binaries for every platform, and the guest images, which are data
+  # and cross-build inside devbox where mkfs.ext4 is pinned. debs.sh and
+  # tarballs.sh verify every hand-in again before packaging it.
+  package:
+    needs: [prepare, sandbox-node-linux, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      # The Nix store, the Go caches, node_modules and Electron fill the
+      # root disk, as in ci.yml.
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: jetify-com/devbox-install-action@22b0f5500b14df4ea357ce673fbd4ced940ed6a1 # v0.13.0
+        with:
+          enable-cache: 'true'
+          devbox-version: 0.19.0
+
+      - name: Locate dependency caches
+        id: dirs
+        run: |
+          echo "gocache=$HOME/.cache/go-build" >> "$GITHUB_OUTPUT"
+          echo "gomodcache=$HOME/go/pkg/mod" >> "$GITHUB_OUTPUT"
+          echo "GOCACHE=$HOME/.cache/go-build" >> "$GITHUB_ENV"
+          echo "GOMODCACHE=$HOME/go/pkg/mod" >> "$GITHUB_ENV"
+          echo "pnpm=$(devbox run -- pnpm store path --silent | tail -n 1)" >> "$GITHUB_OUTPUT"
+
+      # ci.yml's caches, saved by its runs on `main`; restored only, so a
+      # release leaves them as CI wrote them.
+      - name: Restore the Go caches
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gocache }}
+            ${{ steps.dirs.outputs.gomodcache }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum', 'third_party/charmbracelet/vt/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum', 'third_party/charmbracelet/vt/go.sum') }}-
+            go-${{ runner.os }}-
+
+      - name: Restore the pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.pnpm }}
+            ~/.cache/electron
+          key: pnpm-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Setup
+        run: devbox run -- make setup
+
+      # upload-artifact drops the executable bit; debs.sh and tarballs.sh set
+      # each file's mode as they stage it.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sandbox-node-*
+          merge-multiple: true
+          path: dist/sandbox-node
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: darwin-hubd
+          path: dist/darwin-hubd
+
+      # msb, libkrunfw and the Go FFI from the public fork release
+      # `setup/microsandbox.go` pins, checked against packaging/runtime.sha256.
+      - name: Fetch the sandbox runtimes
+        run: |
+          set -euo pipefail
+          devbox run -- packaging/runtime-fetch.sh linux amd64
+          devbox run -- packaging/runtime-fetch.sh linux arm64
+          devbox run -- packaging/runtime-fetch.sh darwin arm64
+
+      - name: Build the packages
+        run: |
+          set -euo pipefail
+          devbox run -- make plugins VERSION="$VERSION"
+          devbox run -- make guest-image GUEST_GOARCH=amd64 VERSION="$VERSION"
+          devbox run -- make guest-image GUEST_GOARCH=arm64 VERSION="$VERSION"
+          devbox run -- make deb VERSION="$VERSION"
+          devbox run -- make tarball VERSION="$VERSION"
+          devbox run -- make brew VERSION="$VERSION"
+
+      # The Linux desktop app's .deb, which the doctor installs on Linux.
+      # `make app` launches the packaged app once under xvfb.
+      - name: Build the Linux desktop app
+        run: devbox run -- make app VERSION="$VERSION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux
+          path: |
+            dist/deb/*.deb
+            dist/tarballs/*.tar.gz
+            dist/app/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebrew
+          path: dist/homebrew
+          if-no-files-found: error
+          retention-days: 7
+
+  # The hubd image for linux/amd64 and linux/arm64 under the release's version.
+  # The build stage cross-compiles; only the runtime stage's package install
+  # runs under qemu. `latest` moves in `publish`.
+  images:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      # The repository the doctor updates containers from.
+      - name: Read the image name
+        run: |
+          set -euo pipefail
+          repository="$(sed -n 's/^const imageRepository = "\(.*\)"$/\1/p' doctor/containers.go)"
+          test -n "$repository"
+          echo "IMAGE=${repository}hubd" >>"$GITHUB_ENV"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # No build record: it is a debug bundle that would otherwise be kept as a
+      # run artifact.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+        with:
+          context: .
+          file: packaging/docker/hubd.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ needs.prepare.outputs.version }}
+          push: true
+          tags: ${{ env.IMAGE }}:${{ needs.prepare.outputs.version }}
+
+  # The default sandbox image is versioned on its own line: VERSION in
+  # packaging/sandbox-image is the version the recipe publishes as. It is
+  # published only when that version has not been published yet: the
+  # `sandbox-image/vX.Y.Z` tag is pushed after the index and `latest` are on
+  # the registry (publication.sh). A failure here does not hold the release
+  # back.
+  sandbox-image-version:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      version: ${{ steps.version.outputs.version }}
+      image: ${{ steps.version.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - name: Decide whether to publish the sandbox image
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' <packaging/sandbox-image/VERSION)"
+          image="$(sed -n 's/^[[:space:]]*SandboxImageRepository = "\(.*\)"$/\1/p' protocol/protocol.go)"
+          test -n "$image"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "image=$image" >>"$GITHUB_OUTPUT"
+
+          decision="$(bash packaging/sandbox-image/publication.sh decide "$version")"
+          if [ "$decision" = published ]; then
+            echo "Sandbox image $version is already published; nothing to do."
+            echo "publish=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >>"$GITHUB_OUTPUT"
+          fi
+
+  # One job per architecture on a runner of that architecture: a guest runs
+  # images at its host's architecture, and the image is built and checked
+  # natively, never through qemu.
+  sandbox-image-build:
+    needs: [prepare, sandbox-image-version]
+    if: needs.sandbox-image-version.outputs.publish == 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      # publication.sh reads the publication tags.
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.sandbox-image-version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      CANDIDATE: sandbox-image-candidate-${{ matrix.arch }}
+      PER_ARCH: ${{ needs.sandbox-image-version.outputs.image }}:${{ needs.sandbox-image-version.outputs.version }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # With a qemu binfmt handler registered, `--platform` would build the
+      # other architecture under emulation instead of failing.
+      - name: Verify the native Docker architecture
+        run: |
+          set -euo pipefail
+          native="$(docker version --format '{{.Server.Arch}}')"
+          if [ "$native" != "$ARCH" ]; then
+            echo "This job builds linux/$ARCH, but the Docker engine is $native." >&2
+            exit 1
+          fi
+
+      # --no-cache, so the harness installers resolve their current versions.
+      - name: Build the image
+        run: docker build --no-cache --platform "linux/$ARCH" -t "$CANDIDATE" -f packaging/sandbox-image/Dockerfile .
+
+      - name: Verify the guest reports the version
+        run: |
+          set -euo pipefail
+          actual="$(docker run --rm "$CANDIDATE" cat /etc/distributed-sandbox/base-version)"
+          if [ "$actual" != "$VERSION" ]; then
+            echo "The guest's base version is $actual, expected $VERSION." >&2
+            exit 1
+          fi
+
+      # The image contract on both architectures; the managed-service proof
+      # (systemd and Docker on loop-mounted ext4 in a privileged container,
+      # no VM) on amd64, as packaging/sandbox-image/README.md describes.
+      - name: Check the image contract
+        run: bash packaging/sandbox-image/check.sh "$CANDIDATE"
+
+      - name: Prove the managed services on amd64
+        if: matrix.arch == 'amd64'
+        run: bash packaging/sandbox-image/prove.sh "$CANDIDATE"
+
+      # The labels come from what the build resolved, stamped in a rebuild
+      # that reuses every cached layer.
+      - name: Add the resolved component version labels
+        run: |
+          set -euo pipefail
+          versions="$(docker run --rm "$CANDIDATE" cat /etc/distributed-sandbox/versions)"
+          claude="$(sed -n 's/^claude-code=//p' <<<"$versions")"
+          opencode="$(sed -n 's/^opencode=//p' <<<"$versions")"
+          engine="$(sed -n 's/^docker-ce=//p' <<<"$versions")"
+          systemd="$(sed -n 's/^systemd=//p' <<<"$versions")"
+          compose="$(sed -n 's/^docker-compose-plugin=//p' <<<"$versions")"
+          buildx="$(sed -n 's/^docker-buildx-plugin=//p' <<<"$versions")"
+          test -n "$engine" && test -n "$systemd" && test -n "$compose" && test -n "$buildx"
+          docker build --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.title=distributed-sandbox" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --label "com.distributed.harness.claude-code=$claude" \
+            --label "com.distributed.harness.opencode=$opencode" \
+            --label "com.distributed.sandbox.contract=2" \
+            --label "com.distributed.sandbox.docker=$engine" \
+            --label "com.distributed.sandbox.systemd=$systemd" \
+            --label "com.distributed.sandbox.compose=$compose" \
+            --label "com.distributed.sandbox.buildx=$buildx" \
+            -t "$PER_ARCH" \
+            -f packaging/sandbox-image/Dockerfile .
+
+      # Labels change the image config, never its layers: identical layers
+      # mean the pushed image is the one the checks ran against.
+      - name: Verify the labelled image keeps the checked layers
+        run: |
+          set -euo pipefail
+          checked="$(docker inspect -f '{{json .RootFS.Layers}}' "$CANDIDATE")"
+          labelled="$(docker inspect -f '{{json .RootFS.Layers}}' "$PER_ARCH")"
+          if [ "$checked" != "$labelled" ]; then
+            echo "The labelled rebuild has other filesystem layers than the checked candidate." >&2
+            exit 1
+          fi
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Repeatable: a re-run of failed jobs pushes the same tag again until
+      # the publish job records the version.
+      - name: Push this architecture
+        run: |
+          set -euo pipefail
+          bash packaging/sandbox-image/publication.sh check "$VERSION"
+          docker push "$PER_ARCH"
+
+  # The multi-architecture index under X.Y.Z and `latest`, over the two
+  # per-architecture images the build jobs pushed and checked.
+  sandbox-image-publish:
+    needs: [prepare, sandbox-image-version, sandbox-image-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # The publication tag.
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.sandbox-image-version.outputs.version }}
+      VERSIONED: ${{ needs.sandbox-image-version.outputs.image }}:${{ needs.sandbox-image-version.outputs.version }}
+      LATEST: ${{ needs.sandbox-image-version.outputs.image }}:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Repeatable until the version is recorded: `imagetools create` writes
+      # the same index over the same per-architecture images again.
+      - name: Publish the index
+        run: |
+          set -euo pipefail
+          bash packaging/sandbox-image/publication.sh check "$VERSION"
+          docker buildx imagetools create --tag "$VERSIONED" --tag "$LATEST" \
+            "$VERSIONED-amd64" "$VERSIONED-arm64"
+
+          # Counted rather than matched with `grep -q`, which would close the
+          # pipe at its first hit and fail the step under pipefail.
+          for ref in "$VERSIONED" "$LATEST"; do
+            platforms="$(docker buildx imagetools inspect "$ref" | sed -n 's/^ *Platform: *//p')"
+            for arch in amd64 arm64; do
+              found="$(printf '%s\n' "$platforms" | grep -c "^linux/$arch" || true)"
+              if [ "$found" = 0 ]; then
+                echo "$ref has no linux/$arch manifest." >&2
+                exit 1
+              fi
+            done
+          done
+
+      # Only now is the version published; a later release skips it.
+      - name: Record the publication
+        run: bash packaging/sandbox-image/publication.sh record "$VERSION"
+
+  # The release becomes visible here, only after every asset and the hubd
+  # image built.
+  publish:
+    needs: [prepare, package, macos, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist/collected
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: homebrew
+          path: dist/homebrew
+
+      # One flat directory of every asset. cask.sh writes SHA256SUMS over all
+      # of them and takes the cask's checksum from it.
+      - name: Write SHA256SUMS and the cask
+        run: |
+          set -euo pipefail
+          mkdir -p dist/release
+          find dist/collected -type f -exec mv -t dist/release {} +
+          packaging/homebrew/cask.sh dist/release
+
+      # The release notes are the section knope wrote for this version. Every
+      # step from here is repeatable, so "Re-run failed jobs" finishes a
+      # partly published release: an existing release gets its assets
+      # replaced and its notes, title and latest mark set again.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v want="## $VERSION " '
+            index($0, want) == 1 { keep = 1; next }
+            keep && /^## / { exit }
+            keep { print }
+          ' CHANGELOG.md >"$notes"
+          test -s "$notes"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber dist/release/*
+            gh release edit "$TAG" --draft=false --latest --title "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" --verify-tag --latest --title "$TAG" \
+              --notes-file "$notes" dist/release/*
+          fi
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Repeatable: the same index is written under `latest` again.
+      - name: Move the hubd image's latest tag
+        run: |
+          set -euo pipefail
+          repository="$(sed -n 's/^const imageRepository = "\(.*\)"$/\1/p' doctor/containers.go)"
+          test -n "$repository"
+          docker buildx imagetools create --tag "${repository}hubd:latest" "${repository}hubd:$VERSION"
+
+      # The tap is the repository `doctor/update.go` derives from this one:
+      # `homebrew-` before the name. GITHUB_TOKEN cannot write to it, so
+      # TAP_TOKEN does.
+      - name: Update the tap
+        env:
+          GH_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          tap="${GITHUB_REPOSITORY%%/*}/homebrew-${GITHUB_REPOSITORY#*/}"
+          gh auth setup-git
+          gh repo clone "$tap" "$RUNNER_TEMP/tap" -- --depth 1
+
+          # Replaced, not merged: the tap holds what this release rendered.
+          rm -rf "$RUNNER_TEMP/tap/Formula" "$RUNNER_TEMP/tap/Casks" "$RUNNER_TEMP/tap/lib" "$RUNNER_TEMP/tap/README.md"
+          cp -R dist/homebrew/. "$RUNNER_TEMP/tap/"
+
+          cd "$RUNNER_TEMP/tap"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          # A re-run after a successful push finds nothing to commit, and the
+          # push then leaves `main` as it is.
+          if ! git diff --cached --quiet; then
+            git commit --message "$TAG"
+          fi
+          # `main` by name: a new, empty tap has no branch to track yet.
+          git push origin HEAD:refs/heads/main

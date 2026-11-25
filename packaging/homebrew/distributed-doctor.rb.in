@@ -1,0 +1,70 @@
+# The doctor, as a Homebrew formula.
+#
+# Rendered from this file by `packaging/homebrew/render.sh`, which fills in the
+# version and the checksums from the release's own SHA256SUMS. Do not edit the
+# copy in the tap: it is overwritten by the next release.
+#
+# No `service` block, and that is the whole difference from the other two
+# formulae here: the doctor is a command somebody runs, not a daemon Homebrew
+# keeps alive.
+require_relative "../lib/github_cli_download_strategy"
+
+class DistributedDoctor < Formula
+  desc "Diagnose a distributed-sbx installation on this machine"
+  homepage "https://github.com/SvenAndBits/distributed-sbx"
+  version "@VERSION@"
+  license :cannot_represent
+
+  depends_on macos: :tahoe
+
+  on_macos do
+    on_arm do
+      url "https://github.com/SvenAndBits/distributed-sbx/releases/download/v@VERSION@/distributed-doctor_@VERSION@_darwin_arm64.tar.gz",
+          using: GitHubCliDownloadStrategy
+      sha256 "@SHA_DARWIN_ARM64@"
+    end
+    on_intel do
+      url "https://github.com/SvenAndBits/distributed-sbx/releases/download/v@VERSION@/distributed-doctor_@VERSION@_darwin_amd64.tar.gz",
+          using: GitHubCliDownloadStrategy
+      sha256 "@SHA_DARWIN_AMD64@"
+    end
+  end
+
+  # No `depends_on "gh"`, deliberately: the download happens before dependencies
+  # are installed, and this download needs `gh` to authenticate. Declaring it
+  # would be a dependency that arrives too late to be the one that is needed.
+  # The tap's README says to install and log into `gh` first.
+  #
+  # And no `depends_on` on either daemon. "There is nothing installed on this
+  # machine" is one of the answers the doctor exists to give, so a formula that
+  # installed a node first would install the thing it was asked to look for.
+
+  def install
+    bin.install "distributed-doctor"
+  end
+
+  def caveats
+    <<~TEXT
+      What is installed here, and what is wrong with how it fits together:
+        distributed-doctor check
+
+      Every finding says how to fix it; `distributed-doctor fix` repairs the
+      ones it can. --verbose shows every check, --json is for scripts.
+
+      On a Mac the daemons are Homebrew's services rather than units, so the
+      scope questions a Linux machine can get wrong do not arise here — the
+      doctor says so rather than leaving a gap where a finding would be.
+    TEXT
+  end
+
+  # `--version` and nothing else, as in the other two formulae. `check` would be
+  # the tempting thing to run here and it is not testable from a formula: its
+  # exit status is a finding about the machine — 0, 1 or 2 for pass, warning and
+  # failure — so what it answers on a build machine depends on what else happens
+  # to be installed there. An assertion on that is one that passes for whatever
+  # reason the runner supplies. The doctor's own suite asks it properly, against
+  # a temporary directory it built.
+  test do
+    assert_match version.to_s, shell_output("#{bin}/distributed-doctor --version")
+  end
+end

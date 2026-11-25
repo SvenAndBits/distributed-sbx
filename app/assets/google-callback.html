@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Authorization received · Distributed</title>
+    <link rel="icon" href="data:," />
+    <!-- callback-styles -->
+  </head>
+  <body>
+    <main class="flex min-h-dvh items-center justify-center bg-surface p-6">
+      <section class="grid w-full max-w-sm gap-5 rounded-xl border border-line bg-card p-6 shadow-sm">
+        <span class="text-base font-semibold tracking-tight">Distributed</span>
+        <div class="flex items-center gap-3">
+          <span class="dot" data-choice="running" aria-hidden="true"></span>
+          <h1 class="text-lg font-medium">Authorization received</h1>
+        </div>
+        <a class="btn btn-primary justify-self-start" href="distributed://activate">Return to Distributed</a>
+      </section>
+    </main>
+    <script>
+      history.replaceState(null, '', location.pathname);
+      window.close();
+    </script>
+  </body>
+</html>

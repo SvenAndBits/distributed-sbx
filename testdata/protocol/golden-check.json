@@ -1,0 +1,25 @@
+{
+  "project": {
+    "provider": "github",
+    "instance": "https://enterprise.example",
+    "namespace": "acme/payments-api",
+    "upstreamId": null
+  },
+  "projectId": 7,
+  "repositorySource": {
+    "sshCloneUrl": "",
+    "httpsCloneUrl": "https://enterprise.example/acme/payments-api.git"
+  },
+  "dir": "/work/payments-api",
+  "hubLayerYAML": "ZG9ja2VyOgogIGNhY2hlOgogICAgaW1hZ2VzOiBbcG9zdGdyZXM6MTZdCg==",
+  "workingBytes": 34359738368,
+  "guestRegistries": [
+    "registry.example"
+  ],
+  "image": {
+    "digest": "sha256:cached",
+    "declaredImage": "registry.example/vm:stable",
+    "imageTag": "2.1.0"
+  },
+  "action": "check"
+}

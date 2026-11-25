@@ -1,0 +1,12 @@
+allowBuilds:
+  # esbuild needs its platform executable.
+  esbuild: true
+  # Only the bundle's types and sources are used; no native accelerators.
+  msgpackr-extract: false
+  protobufjs: false
+minimumReleaseAgeExclude:
+  - '@opencode/plugin@2.2.6'
+  - '@opencode/protocol@2.2.6'
+  - '@opencode/schema@2.2.6'
+  - '@opencode/util@2.2.6'
+  - '@ex-machina/opencode-anthropic-auth@2.0.0-next.6'

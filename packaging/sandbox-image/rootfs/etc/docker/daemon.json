@@ -1,0 +1,8 @@
+{
+  "data-root": "/var/lib/distributed-docker/docker",
+  "storage-driver": "overlay2",
+  "features": { "containerd-snapshotter": false },
+  "log-driver": "local",
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "live-restore": false
+}

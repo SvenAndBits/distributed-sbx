@@ -1,0 +1,81 @@
+{
+  "name": "distributed-app",
+  "version": "1.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "Sandboxed topics across machines",
+  "license": "UNLICENSED",
+  "desktopName": "distributed-app.desktop",
+  "homepage": "https://github.com/SvenAndBits/distributed-sbx",
+  "author": {
+    "name": "SvenAndBits",
+    "email": "noreply@github.com"
+  },
+  "main": "build/main.js",
+  "scripts": {
+    "build": "tsc && node scripts/build-callback.mjs",
+    "make": "node scripts/package.mjs",
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "test:window": "pnpm build && node scripts/test-window.mjs"
+  },
+  "dependencies": {
+    "set-cookie-parser": "3.2.2"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@playwright/test": "1.65.0",
+    "@types/node": "26.6.6",
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0",
+    "typescript": "7.0.2"
+  },
+  "build": {
+    "appId": "com.github.svenandbits.distributed-sbx",
+    "productName": "Distributed",
+    "asar": true,
+    "directories": {
+      "output": "out",
+      "buildResources": "icons"
+    },
+    "files": [
+      "build/**/*",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "Distributed activation",
+        "schemes": [
+          "distributed"
+        ]
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "dist"
+      }
+    ],
+    "afterPack": "scripts/fuses.mjs",
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "category": "Development",
+      "executableName": "distributed-app",
+      "icon": "icons/icon.png",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "minimumSystemVersion": "26.0",
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "icons/icon.icns",
+      "identity": null
+    },
+    "dmg": {
+      "sign": false
+    }
+  }
+}

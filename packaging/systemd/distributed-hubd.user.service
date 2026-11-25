@@ -1,0 +1,28 @@
+[Unit]
+# The hub as you, for a hub that serves one person on one machine.
+#
+#   distributed-hubd setup --service user --origins http://localhost:5173
+#   distributed-hubd password
+#
+# The database lands under your home rather than under /var/lib, which is what
+# the daemon does by default when nothing points it elsewhere.
+Description=distributed-sbx hub daemon
+Documentation=https://github.com/SvenAndBits/distributed-sbx
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/distributed/hubd.env
+# DISTRIBUTED_RELAY_LISTEN in that file enables the independent relay TLS port.
+ExecStart=/usr/bin/distributed-hubd serve
+Restart=always
+RestartSec=1
+
+# Give the hub more CPU time than ordinary services under load.
+CPUWeight=1000
+# Keep the daemon's OOM score below node workloads without requiring root privileges.
+OOMScoreAdjust=100
+
+[Install]
+WantedBy=default.target

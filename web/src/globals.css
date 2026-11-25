@@ -1,0 +1,998 @@
+@import "tailwindcss";
+
+/* The desktop OAuth return page embeds this stylesheet and uses these utilities. */
+@source "../../app/assets/google-callback.html";
+
+/*
+ * The hub's design tokens, and the handful of rules that are not utilities.
+ *
+ * Everything an element looks like is written where the element is, in Tailwind
+ * classes. What lives here is the vocabulary those classes are spelled in — the
+ * palette, the type scale, the typefaces — plus the few shapes that repeat
+ * so often that spelling them out each time would bury the markup: buttons,
+ * fields, and the status dot.
+ *
+ * There are two of everything: the hub is warm paper by day and near-black by
+ * night, and every colour below is written as both at once with `light-dark()`.
+ * Which one an element takes is decided by the `color-scheme` in force where it
+ * sits — set on `:root` further down — so switching theme changes one
+ * declaration rather than a palette, and native scrollbars and form controls
+ * follow along without being told.
+ *
+ * In both, the rectangle darker than everything around it is the terminal. It is
+ * the thing being looked at; the rest is quiet on purpose.
+ */
+
+/*
+ * Public Sans and JetBrains Mono, served by whoever serves this app rather than
+ * by Google.
+ *
+ * The files are in the repository because the app is built and packaged on
+ * machines that may have no internet, and because a page that fetches a font
+ * from a third party tells that third party who is looking at it. The fonts
+ * retain their full upstream glyph coverage.
+ *
+ * One file each, because both are variable fonts: the whole weight axis arrives
+ * in about what a single static weight used to cost, so nothing on the page is
+ * synthesised or rounded to the nearest weight that was downloaded.
+ *
+ * `swap`, because an app that cannot be read until a font arrives is an app
+ * that cannot be read on the connection it exists to survive.
+ */
+@font-face {
+  font-family: "Public Sans";
+  src: url("./fonts/public-sans-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains-mono-variable.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/*
+ * The two Nerd Fonts, written by `make fonts` and named here by what their
+ * own name tables say — `src/fonts/families.ts` is the JavaScript side of the
+ * same fact. CaskaydiaMono NF is the terminal; Mononoki Nerd Font is file and
+ * code views. Static faces rather than variable ones, four each, because that
+ * is what the Nerd Fonts project patches — and the full glyph set on purpose,
+ * since the icon ranges a TUI draws with are the reason these are embedded.
+ */
+@font-face {
+  font-family: "CaskaydiaMono NF";
+  src: url("./fonts/caskaydia-mono-nf-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "CaskaydiaMono NF";
+  src: url("./fonts/caskaydia-mono-nf-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "CaskaydiaMono NF";
+  src: url("./fonts/caskaydia-mono-nf-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "CaskaydiaMono NF";
+  src: url("./fonts/caskaydia-mono-nf-bold-italic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mononoki Nerd Font";
+  src: url("./fonts/mononoki-nerd-font-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mononoki Nerd Font";
+  src: url("./fonts/mononoki-nerd-font-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mononoki Nerd Font";
+  src: url("./fonts/mononoki-nerd-font-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mononoki Nerd Font";
+  src: url("./fonts/mononoki-nerd-font-bold-italic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@theme {
+  --color-paper: light-dark(#efede8, #100f0e);
+  --color-surface: light-dark(#fbfaf8, #151413);
+  --color-card: light-dark(#ffffff, #191817);
+
+  --color-ink: light-dark(#1b1a17, #ece9e2);
+  --color-ink-2: light-dark(#4a4842, #bdb9b0);
+  --color-ink-3: light-dark(#57544e, #9d9a92);
+  --color-dim: light-dark(#8d8a82, #87847c);
+  --color-faint: light-dark(#a8a59d, #6b6862);
+  --color-fainter: light-dark(#b0ada4, #5e5b55);
+
+  /* Source colours are independent of operational status colours. */
+  --color-code-comment: light-dark(#68635b, #a39c90);
+  --color-code-keyword: light-dark(#843da6, #c99aeb);
+  --color-code-function: light-dark(#79520c, #e4c17b);
+  --color-code-type: light-dark(#176b68, #70c8bc);
+  --color-code-property: light-dark(#245e91, #91bfee);
+  --color-code-string: light-dark(#32682d, #a2c88a);
+  --color-code-literal: light-dark(#a24a22, #e6a17a);
+  --color-code-special: light-dark(#a23163, #ed9fbd);
+
+  --color-line: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.1));
+  --color-line-2: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14));
+
+  /*
+   * The wash under the row the pointer is on, and the stronger one under the
+   * row that is selected. Ink on paper by day, light on black by night — a
+   * black wash over a black surface is no wash at all.
+   */
+  --color-wash: light-dark(rgb(0 0 0 / 0.035), rgb(255 255 255 / 0.045));
+  --color-wash-2: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+  /*
+   * A tick more transparent than the hover wash: the stopped lane's header
+   * wears it when something in the lane wants the operator — noticeable
+   * without competing with the row under the pointer.
+   */
+  --color-wash-faint: light-dark(rgb(0 0 0 / 0.02), rgb(255 255 255 / 0.028));
+
+  /*
+   * What a dialog is laid over. Black in both — a scrim is a light going out
+   * rather than a colour — but deeper at night, where a quarter of black over a
+   * page that is nearly black already says nothing, and saying that everything
+   * behind it is out of reach is the whole job.
+   */
+  --color-scrim: light-dark(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.6));
+
+  /*
+   * The accent is a deep green on paper and a pale one in the dark, which is
+   * the whole reason `--color-on-accent` exists: white reads on the first and
+   * glares on the second, so what sits *on* the accent is a token too. Same for
+   * the red that undoes things.
+   */
+  --color-accent: light-dark(#2b5a4d, #5cb597);
+  --color-accent-deep: light-dark(#224a3f, #6ec5a7);
+  --color-accent-edge: light-dark(#24413a, #3f8a73);
+  --color-on-accent: light-dark(#ffffff, #08120f);
+  --color-link: light-dark(#2f6f5e, #5cb597);
+
+  /* The fixed category palette: quiet enough for several badges on one card. */
+  --color-category-blue: light-dark(#315f8d, #91b9df);
+  --color-category-blue-wash: light-dark(#e8f1fa, #182431);
+  --color-category-violet: light-dark(#694f91, #bda5df);
+  --color-category-violet-wash: light-dark(#f0eafa, #261e31);
+  --color-category-rose: light-dark(#914b60, #dda0b1);
+  --color-category-rose-wash: light-dark(#f9eaf0, #301e24);
+  --color-category-sand: light-dark(#755b2f, #d4ba83);
+  --color-category-sand-wash: light-dark(#f6efdf, #2d261a);
+  --color-category-teal: light-dark(#176b68, #70c8bc);
+  --color-category-teal-wash: light-dark(#e3f2ef, #172c29);
+  --color-category-slate: light-dark(#57544e, #9d9a92);
+  --color-category-slate-wash: light-dark(#eeedea, #272622);
+  --color-category-yellow: light-dark(#795d00, #dbc46b);
+  --color-category-yellow-wash: light-dark(#faf2ce, #302a16);
+  --color-category-red: light-dark(#a23e36, #e5a099);
+  --color-category-red-wash: light-dark(#fbeae6, #321e1c);
+  --color-category-green: light-dark(#356b38, #9bc79a);
+  --color-category-green-wash: light-dark(#e8f2e5, #1e2c1c);
+
+  /*
+   * Status colours, and the machine being reachable.
+   *
+   * Amber is the one an eye is meant to catch across a full list, and only a
+   * state that is blocked on a human gets it — plus the header's
+   * version-mismatch triangle. `done` is good news in its own colour rather
+   * than a second amber. Grey is the absence of a report rather than a claim
+   * that nothing is happening.
+   */
+  --color-running: light-dark(#2f7d5f, #5aa583);
+  --color-waiting: light-dark(#c9902f, #d9a04a);
+  --color-waiting-ink: light-dark(#8a5d12, #e4b968);
+  --color-done: light-dark(#3b6ea5, #6da2d8);
+  --color-idle: light-dark(#b8b5ac, #55524c);
+  --color-bad: light-dark(#b4483a, #cf7f70);
+
+  --color-bad-wash: light-dark(#fdf4f2, #211614);
+  --color-bad-ink: light-dark(#8c3628, #dc9585);
+  --color-bad-edge: light-dark(#7d2f22, #a85c4e);
+  --color-bad-fill: light-dark(#9a3a2b, #cf7f70);
+  --color-on-bad: light-dark(#ffffff, #1a0f0d);
+
+  /*
+   * The terminal, which is the darkest thing on the page in either theme. Only
+   * its backdrop is a token: what is drawn on it is xterm's own palette, and
+   * that is a JavaScript object rather than a stylesheet.
+   *
+   * These two are the padding around the canvas; `BACKDROP` in
+   * `screens/terminal-pane.tsx` is the canvas itself, and it has to say the
+   * same thing — a canvas a shade off its own padding is a visible seam.
+   */
+  /* The one token whose value is not written here: the terminal's backdrop comes
+     from protocol/terminal-palette.json, the file the node answers programs out
+     of, put in by web/vite/terminal-palette.ts before Tailwind reads this. */
+  --color-term: from-palette;
+
+  /*
+   * Narrower than the smallest breakpoint Tailwind ships: an upright phone
+   * needs tighter header spacing and type, while wider screens do not. 32rem
+   * rather than 30 keeps that boundary independent of one device.
+   */
+  --breakpoint-xs: 32rem;
+
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-code: "Mononoki Nerd Font", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /*
+   * Small type, and a lot of it. This is a dashboard that is scanned rather
+   * than read, and the mockup's scale tops out where a document's would start.
+   */
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 1.5;
+  --text-xs: 0.6875rem;
+  --text-xs--line-height: 1.55;
+  --text-sm: 0.75rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 0.8125rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 0.9375rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.3;
+}
+
+@layer base {
+  /*
+   * Which of the two every `light-dark()` above resolves to.
+   *
+   * With no attribute the page takes the operating system's answer, which is
+   * what an operator who has never touched the control wants and costs no
+   * JavaScript — so a dark desktop opens a dark hub on the first paint, before
+   * a single module has run. `data-theme` is the override, written by the
+   * control in the header, and it is the only thing that has to be remembered
+   * between visits.
+   */
+  :root {
+    color-scheme: light dark;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .desktop-title-bar {
+    app-region: drag;
+    user-select: none;
+  }
+
+  .desktop-title-bar-content {
+    box-sizing: border-box;
+    height: env(titlebar-area-height, 52px);
+    margin-left: env(titlebar-area-x, 0px);
+    width: env(titlebar-area-width, 100%);
+  }
+
+  :root[data-desktop-platform="macos"] .desktop-title-bar-content {
+    margin-left: 80px;
+    width: calc(100% - 80px);
+  }
+
+  .desktop-title-bar :is(a, button, input, select, textarea, [role="button"], [role="tab"]) {
+    app-region: no-drag;
+  }
+
+  a {
+    color: var(--color-link);
+  }
+
+  a:hover {
+    color: var(--color-accent-deep);
+  }
+
+  /*
+   * A working directory is one long unbreakable word, and a narrow pane is
+   * where it would otherwise push everything else sideways.
+   */
+  code {
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+}
+
+/*
+ * A tab panel that is leaving stays mounted until Base UI finishes the exit —
+ * with no transition declared, the next frame. Without this it paints beside
+ * the panel that replaced it for that frame, and the topic view's panels are
+ * tall enough that the flash reads as the page jumping. Outside the layers, so
+ * a panel that carries a `display` utility is hidden too.
+ */
+[role="tabpanel"][data-ending-style] {
+  display: none;
+}
+
+/* The selected-topic mosaic follows the resizable middle pane, not the viewport. */
+.topic-dashboard {
+  container-name: topic-dashboard;
+  container-type: inline-size;
+}
+
+/*
+ * The viewport is focusable because it scrolls, and Chromium hands it the
+ * focus whenever the window gets it back with nothing else focused — which
+ * drew a ring around the whole pane every time the operator came back to the
+ * tab. The rule is broader than that moment: a keyboard user tabbing into
+ * the pane gets no ring either. Accepted, because the ring said "this
+ * scrolls" about a pane of cards whose buttons and links are the tab stops
+ * that matter, and every one of those keeps its own.
+ */
+.topic-dashboard > .scroller:focus-visible {
+  outline: none;
+}
+
+/*
+ * The mosaic and the one sentence above it, centred together.
+ *
+ * The block shrinks to the mosaic's own tracks rather than filling the pane,
+ * which is what makes the sentence exactly as wide as the cards under it: a
+ * grid that filled the pane and centred its tracks would leave the sentence
+ * overhanging them on both sides.
+ */
+.topic-dashboard-body {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.topic-dashboard-mosaic {
+  display: grid;
+  grid-template-columns: minmax(0, 42rem);
+  gap: 0.75rem;
+  grid-template-areas: "status" "network" "details" "fleet" "links" "docker" "storage" "vault" "build" "snapshots" "ports" "resources" "processes";
+}
+
+.topic-dashboard-status {
+  grid-area: status;
+  max-width: 21rem;
+}
+
+.topic-dashboard-details {
+  grid-area: details;
+  max-width: 21rem;
+}
+
+.topic-dashboard-network {
+  grid-area: network;
+  max-width: 42rem;
+}
+
+.topic-dashboard-docker {
+  grid-area: docker;
+  max-width: 21rem;
+}
+
+.topic-dashboard-storage {
+  grid-area: storage;
+  max-width: 21rem;
+}
+
+.topic-dashboard-vault {
+  grid-area: vault;
+  max-width: 21rem;
+}
+
+.topic-dashboard-fleet {
+  grid-area: fleet;
+  max-width: 42rem;
+}
+
+.topic-dashboard-links {
+  grid-area: links;
+  max-width: 42rem;
+}
+
+.topic-dashboard-vault-build {
+  grid-area: build;
+  max-width: 21rem;
+}
+
+/*
+ * The one sentence about the three live cards, above the mosaic rather than in
+ * it: a row held open for a sentence that is usually absent is a gap over the
+ * cards for as long as nothing is wrong. It carries its own space below it, so
+ * there is none when it is not on the page.
+ */
+.topic-dashboard-alert {
+  margin-block-end: 0.75rem;
+  /* Defends the fit-content body: a long sentence wraps rather than widening
+   * the block past the cards it belongs to. Zero width contributes nothing to
+   * the body's sizing; the min-width fills whatever the mosaic settled on. */
+  width: 0;
+  min-width: 100%;
+}
+
+.topic-dashboard-resources {
+  grid-area: resources;
+}
+
+.topic-dashboard-processes {
+  /* Nothing goes below Processes in any layout: its long list can effectively
+   * hide every card after it. Keep it last in the DOM and grid templates. */
+  grid-area: processes;
+}
+
+.topic-dashboard-ports {
+  grid-area: ports;
+}
+
+.topic-dashboard-snapshots {
+  grid-area: snapshots;
+}
+
+/* The last readings rather than the current ones, said by the alert above. */
+.topic-dashboard-mosaic [data-quiet] {
+  opacity: 0.5;
+}
+
+@container topic-dashboard (min-width: 46rem) {
+  /*
+   * Two columns once there is room for two cards, and the compact Network
+   * summary takes the row its list used to. Details spans the two rows that
+   * leaves beside it: everything else keeps the column it had.
+   */
+  .topic-dashboard-mosaic {
+    grid-template-columns: repeat(2, minmax(0, 21rem));
+    grid-template-areas:
+      "status   network"
+      "details  docker"
+      "details  storage"
+      "fleet fleet"
+      "links links"
+      "vault    build"
+      "snapshots snapshots"
+      "ports ports"
+      "resources resources"
+      "processes processes";
+  }
+}
+
+@container topic-dashboard (min-width: 66rem) {
+  /*
+   * Three card columns here, not two: the summary that replaced the denial
+   * list keeps the list's 42rem, and a third track is what lets the status
+   * card sit beside it on the same row.
+   */
+  .topic-dashboard-mosaic {
+    grid-template-columns: repeat(3, minmax(0, 21rem));
+    grid-template-areas:
+      "status  network network"
+      "details docker  storage"
+      "details vault   build"
+      "fleet fleet fleet"
+      "links links links"
+      "snapshots snapshots snapshots"
+      "ports ports ports"
+      "resources resources resources"
+      "processes processes processes";
+  }
+}
+
+@layer components {
+  /* The ordinary button: the card's own colour, quiet, the same everywhere. */
+  .btn {
+    @apply inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-line-2 bg-card px-3 text-xs font-medium text-ink-2;
+  }
+
+  .btn:hover:not(:disabled) {
+    @apply bg-paper;
+  }
+
+  .btn:disabled {
+    @apply cursor-default opacity-45;
+  }
+
+  /* The one button on any screen that commits to something. */
+  .btn-primary {
+    @apply border-accent-edge bg-accent text-on-accent;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    @apply bg-accent-deep;
+  }
+
+  /* The button that undoes work, offered where the work is undone. */
+  .btn-danger {
+    @apply border-bad-edge bg-bad-fill text-on-bad;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    @apply bg-bad-ink;
+  }
+
+  /* Not really a button: a word you can click, sitting in running text. */
+  .btn-quiet {
+    @apply inline cursor-pointer border-0 bg-transparent p-0 text-xs text-dim underline decoration-line-2 underline-offset-2;
+  }
+
+  .btn-quiet:hover:not(:disabled) {
+    @apply text-ink;
+  }
+
+  /* Field's label layout. Standalone text controls use Input, not this class. */
+  .field {
+    @apply grid gap-1.5 text-2xs font-medium tracking-[0.07em] text-dim uppercase;
+    font-family: var(--font-mono);
+  }
+
+  .text-control {
+    @apply block h-8 w-full rounded-lg border border-line-2 bg-card px-2.5 font-mono text-sm tracking-normal text-ink normal-case outline-none placeholder:text-faint focus:border-accent disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .text-control[aria-invalid="true"],
+  .text-control[data-invalid] {
+    @apply border-bad-edge;
+  }
+
+  textarea.text-control {
+    @apply h-auto max-h-[50vh] resize-y overflow-y-auto py-2;
+    field-sizing: content;
+  }
+
+  /* A status dot. The colour is the whole message. */
+  .dot {
+    @apply size-1.5 shrink-0 rounded-full bg-idle;
+  }
+
+  .dot[data-connected="true"] {
+    @apply bg-running;
+  }
+
+  /* A healthy sandbox. */
+  .dot[data-state="healthy"] {
+    @apply bg-done;
+  }
+
+  /* What an option in a list is: a node that can be reached, or one that cannot. */
+  .dot[data-choice="bad"] {
+    @apply bg-bad;
+  }
+
+  .dot[data-choice="running"] {
+    @apply bg-running;
+  }
+  /* A topic whose agent waits for an approval, or a waiting option. */
+  .dot[data-state="waiting"],
+  .dot[data-choice="waiting"] {
+    @apply bg-waiting;
+  }
+}
+
+/*
+ * The viewport of a scroll area (`ui/scroll-area.tsx`) has no native bar: the
+ * one it shows is drawn over the content. Base UI would write this rule into
+ * the page itself, as a `<style>` element, and is told not to — a stylesheet
+ * is ours to ship, not the library's to inject — so the class it puts on the
+ * viewport is styled here.
+ */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}
+.base-ui-disable-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * The terminal fills whatever it is given, and xterm needs a sized element to
+ * measure itself against — which is not something a utility class can say from
+ * the outside, because the element it must size is the one xterm creates.
+ */
+.terminal-pane > div {
+  height: 100%;
+}
+
+/*
+ * A PDF page's selectable text (`ui/pdf-preview.tsx`): pdf.js places each run
+ * of text over the drawn canvas and sizes it from `--total-scale-factor`, set
+ * per page, and `--font-height`, `--scale-x` and `--rotate`, set per run. The
+ * text is transparent so the canvas shows through; only a selection is seen.
+ * These are the rules pdf.js's own viewer stylesheet gives `.textLayer`.
+ */
+.textLayer {
+  color-scheme: only light;
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: color-mix(in srgb, AccentColor, transparent 50%);
+  color: transparent;
+}
+.textLayer br::selection {
+  background: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/*
+ * No syntax-token rules here: the highlight style in `code-view.tsx` names the
+ * palette's `var(--color-*)` references, and CodeMirror puts them in the
+ * stylesheet it generates for its own classes. Every one of those variables is
+ * a `light-dark()` pair above, so both themes are already served.
+ */
+
+/*
+ * A rendered markdown file in the file pane. The type scale above tops out
+ * where a document's starts, so the headings get their own steps here — this
+ * is the one surface in the hub that is read rather than scanned.
+ */
+.markdown-body {
+  font-size: var(--text-base);
+  line-height: 1.65;
+  color: var(--color-ink);
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin: 1.4em 0 0.5em;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.markdown-body h1 {
+  font-size: 1.5rem;
+}
+
+.markdown-body h2 {
+  font-size: 1.2rem;
+  border-bottom: 1px solid var(--color-line);
+  padding-bottom: 0.3em;
+}
+
+.markdown-body h3 {
+  font-size: 1rem;
+}
+
+.markdown-body h1:first-child,
+.markdown-body h2:first-child {
+  margin-top: 0;
+}
+
+.markdown-body p,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body table,
+.markdown-body blockquote,
+.markdown-body pre {
+  margin: 0 0 0.9em;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.4em;
+}
+
+.markdown-body ul {
+  list-style: disc;
+}
+
+.markdown-body ol {
+  list-style: decimal;
+}
+
+.markdown-body code {
+  font-family: var(--font-code);
+  font-size: 0.85em;
+  background: var(--color-wash-2);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+
+.markdown-body pre {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+
+.markdown-body pre code {
+  background: none;
+  padding: 0;
+  font-size: var(--text-xs);
+}
+
+.markdown-body blockquote {
+  border-left: 3px solid var(--color-line-2);
+  padding-left: 0.9em;
+  color: var(--color-ink-3);
+}
+
+.markdown-body table {
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--color-line-2);
+  padding: 0.3em 0.7em;
+  text-align: left;
+}
+
+.markdown-body th {
+  background: var(--color-wash);
+}
+
+.markdown-body img {
+  max-width: 100%;
+}
+
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid var(--color-line-2);
+  margin: 1.4em 0;
+}
+
+/* The Listening ports card's badge: runtimes and containers in the category
+   colours, servers and unknown programs neutral. */
+.port-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--color-line-2);
+  border-radius: 999px;
+  padding: 0 0.45rem 0 0.375rem;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+
+.port-badge[data-kind="container"],
+.port-badge[data-kind="go"] {
+  border-color: currentcolor;
+  color: var(--color-category-blue);
+  background: var(--color-category-blue-wash);
+}
+
+.port-badge[data-kind="node"] {
+  border-color: currentcolor;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.port-badge[data-kind="python"] {
+  border-color: currentcolor;
+  color: var(--color-category-sand);
+  background: var(--color-category-sand-wash);
+}
+
+.port-badge[data-kind="ruby"],
+.port-badge[data-kind="java"] {
+  border-color: currentcolor;
+  color: var(--color-category-rose);
+  background: var(--color-category-rose-wash);
+}
+
+.port-badge[data-kind="php"] {
+  border-color: currentcolor;
+  color: var(--color-category-violet);
+  background: var(--color-category-violet-wash);
+}
+
+.color-choice {
+  display: inline-flex;
+  width: 1.55rem;
+  height: 1.55rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line-2);
+  border-radius: 999px;
+  padding: 0;
+  outline: none;
+}
+
+.color-choice[data-checked] {
+  border-color: currentcolor;
+  box-shadow: 0 0 0 1px currentcolor;
+}
+
+.color-choice[data-highlighted] {
+  outline: 2px solid currentcolor;
+  outline-offset: 1px;
+}
+
+.color-choice[data-color="blue"] {
+  color: var(--color-category-blue);
+  background: var(--color-category-blue-wash);
+}
+
+.color-choice[data-color="violet"] {
+  color: var(--color-category-violet);
+  background: var(--color-category-violet-wash);
+}
+
+.color-choice[data-color="rose"] {
+  color: var(--color-category-rose);
+  background: var(--color-category-rose-wash);
+}
+
+.color-choice[data-color="sand"] {
+  color: var(--color-category-sand);
+  background: var(--color-category-sand-wash);
+}
+
+.color-swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: currentcolor;
+}
+
+/*
+ * One segment per step of the operation a topic's row is reporting. The lit
+ * one slides while the node works: the hub reports which step it is on and
+ * nothing finer, so a bar that filled smoothly would be inventing a number.
+ */
+.op-segment {
+  height: 3px;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--color-line-2);
+}
+
+.op-segment[data-step-state="done"] {
+  background: var(--color-running);
+}
+
+.op-segment[data-step-state="failed"] {
+  background: var(--color-bad);
+}
+
+.op-segment[data-step-state="running"] {
+  background: linear-gradient(90deg, var(--color-running) 0 40%, var(--color-line-2) 40% 100%);
+  background-size: 250% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .op-segment[data-step-state="running"] {
+    animation: op-segment 1.4s linear infinite;
+  }
+}
+
+@keyframes op-segment {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -66% 0;
+  }
+}
+
+/*
+ * A topic whose environment became ready while the operator was looking at
+ * something else. One wash, once, on the row — the selection does not move,
+ * and nothing on the page does either, which is why this is not held back by
+ * reduced motion: it is the only thing that says the work is done.
+ */
+[data-topic-flash] {
+  animation: topic-ready 2.4s ease-out;
+}
+
+@keyframes topic-ready {
+  0%,
+  35% {
+    background-color: color-mix(in srgb, var(--color-running) 38%, transparent);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}
+
+/*
+ * The row a topic badge's popover line named. One wash, once, where the line
+ * landed: with two near-identical rows on screen, this is the only thing that
+ * says which one was meant. It goes out on its own rather than staying, so it
+ * never competes with the row it is pointing at.
+ */
+[data-landed] {
+  animation: landed 2s ease-out;
+}
+
+@keyframes landed {
+  0%,
+  30% {
+    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}

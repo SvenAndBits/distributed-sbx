@@ -1,0 +1,19 @@
+[Unit]
+Description=Verify managed Docker ext4 disks
+# docker.socket is pulled in by sockets.target, which precedes basic.target;
+# a unit with default dependencies orders after basic.target, and requiring
+# one from the socket closes a cycle systemd breaks by dropping a job at
+# random. So this unit depends on nothing but the mounts it verifies.
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/distributed-docker /var/lib/distributed-docker/docker/volumes
+# agentd mounts both disks by runtime device id before systemd starts. Golden
+# working clones share an ext4 UUID; never replace these paths with UUID= mounts.
+After=local-fs.target
+Before=docker.service docker.socket containerd.service sockets.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/distributed-docker-root
+TimeoutStartSec=90s
+RemainAfterExit=yes

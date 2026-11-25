@@ -1,0 +1,9 @@
+# esbuild's install script provisions its platform binary for tools that consume
+# Vite's optional esbuild peer. Vite itself uses Rolldown and Oxc.
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - react-resizable-panels@4.19.1
+# pdf.js renders on Node through this native canvas; the hub renders in the browser only.
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

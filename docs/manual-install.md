@@ -1,0 +1,321 @@
+# Installing by hand
+
+Use `distributed-doctor install` for guided installation. This guide covers manual installation,
+including running the hub daemon's container image yourself.
+
+## What ships
+
+Every release carries on its
+[releases page](https://github.com/SvenAndBits/distributed-sbx/releases): a `.deb` per daemon and
+for the doctor on amd64 and arm64, the desktop app's `.deb` for Linux amd64, binary tarballs for
+Linux and macOS, and the desktop app's `.dmg` for Apple Silicon. `SHA256SUMS` says what should have
+arrived. `make deb`, `make tarball` and `make brew` build the same things locally, into `dist/`.
+
+All Mac components require macOS 26 or later, including the doctor and helpers installed from
+tarballs. The Mac node ships for Apple Silicon only; Intel Macs get the hub and the doctor.
+
+The repository is private, so downloads authenticate through `gh`, installed and logged in to an
+account that can read it.
+
+## Packages
+
+On Debian and Ubuntu, the daemons and the doctor each install from a `.deb`:
+
+```sh
+gh release download --repo SvenAndBits/distributed-sbx \
+  --pattern 'distributed-*_amd64.deb' --pattern SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+sudo apt install ./distributed-hubd_*_amd64.deb ./distributed-node_*_amd64.deb
+```
+
+Nothing is enabled or started by the package — which unit a machine wants is not a package's
+decision. Each daemon ships two, a user unit and a system unit, and `setup` writes the configuration
+for whichever of them is meant.
+
+Override systemd resource settings with a drop-in for the selected unit.
+
+`distributed-doctor update` moves an installed package to a release: a daemon is restarted in the
+scope that runs it, and one nothing runs stays stopped. An env file you edited under
+`/etc/distributed` is kept as it is.
+
+On macOS there are no units and no `.deb`. Both daemons install from the Homebrew tap, whose
+formulae download through `gh`:
+
+```sh
+brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
+brew install distributed-hubd distributed-node distributed-doctor
+```
+
+launchd has no equivalent to the delegated cgroup policy; both daemons remain unprotected on macOS.
+
+A Homebrew service reads `~/.config/distributed/<daemon>.env` through `serve --env-file` — the same
+file a Linux user unit reads, and one a release leaves alone. `setup` and `enroll` write it and run
+`brew services restart`, so the commands below are the same as on Linux, without `sudo` and without
+`--service system`. `distributed-doctor update` copies the `DISTRIBUTED_*` settings a service used
+to carry in its formula into that file before it moves the daemon; after a plain `brew upgrade`,
+`distributed-doctor check` reports them and `fix` copies them.
+
+The macOS node's Claude Keychain check reads a fresh diagnostic from the running LaunchAgent.
+`distributed-doctor fix node.claude-keychain.read` offers a separate authorization question in an
+interactive desktop session. Unattended runs and SSH sessions retain the finding and show a manual
+command. System LaunchDaemon placement is unsupported for user-login Keychain access.
+
+`distributed-node claude-keychain check` reports an offline read through `/usr/bin/security` in the
+caller's account and security session. Shared-tool calls, including checks and background
+operations, can display macOS dialogs. `distributed-node claude-keychain authorize` intentionally
+initializes absent native storage without copying credentials or logging in. Run it in a logged-in
+desktop terminal. A successful read does not prove write permission, token validity or permanent
+authorization. Doctor verifies running-daemon access separately through its local socket.
+
+## The hub
+
+Its system unit is the ordinary case on Linux. It needs a TPM2: `setup` seals the database's key to
+it, and refuses a machine without one. On macOS the key is kept in your Keychain; after `brew
+upgrade` replaces the hub binary, macOS asks once to approve its Keychain access again. The `.deb`
+depends on the `libtss2` libraries `systemd-creds` reaches the TPM through; a hub installed from the
+tarball needs `libtss2-esys`, `libtss2-mu` and `libtss2-rc` installed, or `setup` reports no usable
+TPM2.
+
+Both hubd units carry CPUWeight=1000; the system unit uses OOMScoreAdjust=-500 and the user unit
+uses 100.
+
+```sh
+sudo distributed-hubd setup --service system
+```
+
+`setup` prints the hub's recovery code once. It is the second way into the database's key when the
+TPM or the Keychain is lost; keep it.
+
+The hub listens on `127.0.0.1:29300`. For anything beyond this machine — other nodes, the desktop
+app on another machine — put your own reverse proxy with a TLS certificate in front of it, and tell
+the hub the `https://` address it answers at:
+
+```sh
+sudo distributed-hubd setup --service system --public-url https://hub.example
+```
+
+The desktop app needs no origin setting. `--origins` (`DISTRIBUTED_ORIGINS`) is an allowlist of
+browser origins for a self-served build of the web bundle, used in development; no release ships the
+web bundle on its own.
+
+It prints its password once, on the first start. Missing it is no reason to start over —
+`distributed-hubd password` sets a new one against the same database, reading it from the terminal
+or from a pipe and never from an argument.
+
+```sh
+sudo distributed-hubd password
+```
+
+`--service` is worth typing on both: each package installs a user unit of the same name, and without
+it the choice falls to whichever is already turned on, or to whoever is running the command.
+
+## The relay
+
+The relay serves topic apps, each on an origin of its own below one host. The hub serves none
+without it. `setup` takes it as `--relay-host`, a DNS authority with an optional port, and
+`--relay-scheme`:
+
+- **on this machine**: `--relay-host proxy.distributed.localhost:29300 --relay-scheme http`. A
+  browser treats `.localhost` over plain `http` as a secure context, which no other name gets.
+- **public**: `--relay-host relay.example.com --relay-scheme https`, with wildcard DNS and a
+  wildcard certificate for `*.relay.example.com` at a front that preserves `Host`. It must not
+  contain the hub's own address.
+- **off**: `--relay-host ""`.
+
+For a relay on the same machine as the browser, add these settings to an otherwise configured hub:
+
+```text
+--addr 127.0.0.1:29300
+--relay-host proxy.distributed.localhost:29300
+--relay-scheme http
+```
+
+Keep the hub API and the app origins outside the relay namespace. The relay's session cookie is a
+`__Host-` cookie with `Secure`, `HttpOnly` and `SameSite=Lax`; Chromium, Firefox and Electron accept
+and deliver it on `http://*.proxy.distributed.localhost` without a CA or TLS proxy, and scripts on
+the page cannot read it. Safari and WebKit are not tested. A `.localhost` name resolves to the
+browser's own machine; command-line clients and containers resolve it independently. The browser
+connects to the hub's relay origin, not to the topic's sandbox.
+
+Local HTTP is cleartext. It does not authenticate the local listener or prevent another local
+process from taking its port, and cookies do not isolate ports. Do not expose this listener; hubd
+refuses an `http` relay host outside `.localhost`. HTTPS on `.localhost` also works once a locally
+generated CA is trusted, but installing a root CA grants machine-wide trust.
+
+[Relay architecture](../ARCHITECTURE.md#the-relay) describes the lease and trust boundaries.
+
+## The node
+
+Two units, and the choice is yours:
+
+- **the user unit**, for a machine you log into. The node runs as you and brokers your own Claude
+  Code and OpenCode logins into the sandboxes.
+
+  ```sh
+  distributed-node setup --project-dir ~/projects
+  loginctl enable-linger "$USER"             # if it should come up before you log in
+  ```
+
+- **the system unit**, for a machine that is a node and nothing else — a build box, a VM, a spare
+  desktop. It runs as its own user, out of `/var/lib/distributed`, and starts with none of your
+  logins.
+
+  ```sh
+  sudo distributed-node setup --project-dir /var/lib/distributed/projects
+  ```
+
+Both node units carry CPUWeight=1000 and delegate their cgroup so the node can give terminal
+processes and sandbox VMs a lower CPU weight and a higher OOM score than the daemon.
+
+`--project-dir` is not optional: it is where that machine keeps its checkouts, and the daemon
+refuses to start without one. Nothing guesses it — the hub is told this path when the node enrols
+and has never seen the filesystem it describes. `--data-dir` is optional: it names where topics'
+VMs, snapshots and Docker volumes go, `~/.distributed/data` by default
+([Sandboxing](sandboxing.md#where-sandbox-data-lives)).
+
+`setup` picks between the units by looking for the one that has been turned on rather than at who is
+running it. On a machine where neither has been turned on yet, `sudo` gets the system one and you
+get yours. Running both is the one case it will not guess at: name one with `--service system` or
+`--service user`.
+
+Then claim it. **Add node**, on the Nodes screen, prints this line with a token in it:
+
+```sh
+distributed-node enroll --hub wss://hub.example/enroll --enroll-token enr_...   # user unit
+sudo distributed-node enroll --hub wss://hub.example/enroll --enroll-token enr_...   # system
+```
+
+`enroll` uses the same rule as `setup`, and writes the credential in the data directory of whichever
+daemon it picked. The `sudo` matters for the system unit and only for it: that daemon runs as its
+own user out of `/var/lib/distributed`, so the credential has to be written there, and neither the
+environment file nor `systemctl` is yours to change.
+
+It binds nothing, so a machine already running a node takes the same line as one that has never had
+one. A machine the hub still recognises reconnects as the node it already is — its topics stay where
+they are, and the token is not spent — and one whose hub was reset falls back to the token. It
+restarts the daemon when it is done, which ends the terminals open on it; `--no-restart` leaves the
+choice of moment to you.
+
+Where the hub is on the same machine there is no line to fetch. `distributed-node enroll` with no
+`--hub` finds it on loopback, asks for the hub's password, and issues its own token:
+
+```sh
+distributed-node enroll --project-dir ~/projects
+```
+
+What `enroll` leaves behind is `~/.distributed/credentials.json` (under `/var/lib/distributed` for
+the system unit), which holds both the node's identity _and_ the hub that issued it.
+
+### Machine-readable node output
+
+Every `distributed-node` product command accepts `--json`. A completed command produces one JSON
+result on stdout, and a failure before that result produces one JSON error there instead. Prompts
+and daemon logs stay on stderr. Help and completion remain textual.
+
+```sh
+distributed-node --json --version
+distributed-node setup --json --project-dir /srv/projects
+distributed-node enroll --json --hub wss://hub.example/enroll --enroll-token enr_...
+```
+
+`serve --json` writes one startup object before it begins waiting: `nodeId`, `endpoint`, `token`,
+`credentials`, and `hub` when configured. The token is the same sensitive node API credential the
+human startup output already prints. `setup --json` reports its selected service, configuration
+path, service command, whether it started, and whether a hub is configured. `enroll --json` reports
+the node id, hub address, credential and configuration paths, selected service, restart command and
+whether the restart ran. `reset --json` reports the credential path and whether a file was deleted.
+A failure is `{"error":"..."}`. If `serve` fails after announcing that it started, its startup
+object remains the only stdout document; the later error is a daemon diagnostic on stderr and the
+process exits nonzero.
+
+## The desktop app
+
+The desktop app ships as a `.deb` for Debian and Ubuntu and as a Homebrew cask for Apple Silicon
+Macs.
+
+```sh
+sudo apt install ./distributed-app_*_amd64.deb
+```
+
+On a Mac it takes two commands rather than one:
+
+```sh
+brew install --cask distributed
+xattr -dr com.apple.quarantine "/Applications/Distributed.app"
+```
+
+The app is ad-hoc signed, not signed with an Apple Developer ID or notarized. If macOS reports that
+the Homebrew download is damaged, remove its quarantine attribute with the second command.
+
+The app holds one or more hubs as profiles, shown as tabs in its header: each has an alias, a colour
+and its own login and settings. Adding a hub is logging in to it, from the Hubs dialog behind the
+gear beside the tabs. Removing a profile logs out of its hub and deletes that profile's login and
+settings from the app; one profile per hub.
+
+The app keeps its logins in a cookie jar of its own, in the main process, which the page cannot
+read, so a login survives a restart. A hub reached over plain `http` has to be on loopback: the
+terminal's connection is a WebSocket, and a `ws://` to anywhere else is refused as mixed content. A
+hub behind a certificate has no such limit.
+
+`make app` builds the app for the platform you are on. Electron's supported Linux floor is Debian
+10, Ubuntu 18.04 or Fedora 32; distributed-sbx requires macOS 26 or later. Building on Debian or
+Ubuntu also needs `fakeroot` for the package and `xvfb` for its headless launch test.
+
+## Containers
+
+The hub daemon can also be run as a container. `make image` builds it; a release pushes it to
+`ghcr.io/svenandbits/distributed-sbx/distributed-hubd`. The repository is private, so pulling it
+needs `docker login ghcr.io` with a token that has `read:packages`. A node has no container image:
+it runs every topic in a microVM, which needs the sandbox runtime the `.deb`, the release tarballs
+and the Homebrew formula carry, on a machine with `/dev/kvm` or on Apple Silicon.
+
+### Containers the doctor manages
+
+`check` reports every container running the hubd image, or carrying the label
+`io.github.svenandbits.distributed-sbx.managed`.
+
+`update` recreates a container that carries the label from the release's image. The new container is
+created beside the old one with the same environment, labels, ports, volumes, restart policy,
+networks and their aliases, log settings, user, host name and working directory, and Docker's
+description of it is compared with the old one's. A setting the doctor did not carry is named and
+nothing changes; so is a fixed address or a link on a network, which two containers cannot share
+while the old one runs. Otherwise the old container is stopped and kept as
+`<name>-before-<version>`, the new one takes its name and starts, and the old one is removed. If
+`docker start` fails, the new container is removed and the old one is started again under its name.
+A container that starts and then exits is reported by the check that follows. A hub daemon's
+database is copied to `~/.local/state/distributed-doctor/<name>-before-<version>` first, with `.2`,
+`.3` and so on for each later attempt; earlier copies are kept. Labels and the environment reach
+`docker create` through files only you can read, and a log option that looks like a credential is
+refused. An anonymous volume is mounted by its name in the new container, so `docker rm --volumes`
+no longer removes it.
+
+A container without the label is reported and left to you, with the image to run. A `<name>-next`
+container left by an interrupted update is reported for removal and not updated, and so is a
+`<name>-before-<version>` one while a container holds `<name>`; when none does, the doctor offers to
+give it its name back.
+
+To have the doctor update a hubd container you started, start it with `--label
+io.github.svenandbits.distributed-sbx.managed=hubd`. `install` does not start hubd as a container:
+the hubd image has no data-encryption key unless `DISTRIBUTED_HUB_DEK` names a key file, and the
+doctor installs hubd only where the TPM or the Keychain holds that key.
+
+The hub's image is the binary and nothing else — no shell, no package manager, and an unprivileged
+user. It listens on 29300 inside the container, and its password goes to the log on the first start.
+
+```sh
+docker run -d --name distributed-hubd -p 127.0.0.1:29300:29300 \
+  -e DISTRIBUTED_PUBLIC_URL=https://hub.example \
+  -v distributed-hubd:/var/lib/distributed-hubd \
+  ghcr.io/svenandbits/distributed-sbx/distributed-hubd:latest
+docker logs distributed-hubd | grep 'shown once'
+```
+
+If that line has already scrolled away, set a new one against the same volume rather than starting
+over. The `ENTRYPOINT` takes a verb, so this works on an image with no shell in it:
+
+```sh
+docker stop distributed-hubd
+docker run --rm -i -v distributed-hubd:/var/lib/distributed-hubd \
+  ghcr.io/svenandbits/distributed-sbx/distributed-hubd:latest password
+docker start distributed-hubd
+```

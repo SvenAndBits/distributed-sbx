@@ -1,0 +1,18 @@
+{
+  "kind": "video",
+  "status": "ready",
+  "format": "webm",
+  "mimeType": "video/webm",
+  "media": {
+    "duration": 20,
+    "streams": [
+      {
+        "kind": "video",
+        "codec": "vp9",
+        "width": 1920,
+        "height": 1080,
+        "frameRate": 29.97
+      }
+    ]
+  }
+}

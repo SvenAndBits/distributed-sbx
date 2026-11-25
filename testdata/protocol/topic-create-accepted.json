@@ -1,0 +1,22 @@
+{
+  "topic": {
+    "id": "tpc_01HZ",
+    "name": "reverse tunnel",
+    "repo": "acme/payments-api",
+    "dir": "/home/operator/projects/payments-api",
+    "createdAt": "2026-07-28T12:00:00Z"
+  },
+  "lifecycle": {
+    "topicId": "tpc_01HZ",
+    "state": "preparing",
+    "generation": 1,
+    "revision": 1,
+    "profile": {},
+    "operation": {
+      "id": "opn_01HZ",
+      "kind": "prepare",
+      "status": "accepted",
+      "generation": 1
+    }
+  }
+}

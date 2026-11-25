@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Distributed">
+  <!--
+    Four machines and the hub between them. The shape is the whole idea of the
+    thing: work happening on computers you are not sitting at, and one place
+    that can see all of it.
+
+    The palette is the app's own — the deep green it uses for anything that
+    commits to something, on the warm paper everything else is drawn on.
+  -->
+  <rect width="512" height="512" rx="112" fill="#2b5a4d"/>
+  <g stroke="#efede8" stroke-width="18" stroke-linecap="round" opacity="0.55">
+    <line x1="256" y1="256" x2="146" y2="146"/>
+    <line x1="256" y1="256" x2="366" y2="146"/>
+    <line x1="256" y1="256" x2="146" y2="366"/>
+    <line x1="256" y1="256" x2="366" y2="366"/>
+  </g>
+  <g fill="#efede8">
+    <circle cx="146" cy="146" r="42"/>
+    <circle cx="366" cy="146" r="42"/>
+    <circle cx="146" cy="366" r="42"/>
+    <circle cx="366" cy="366" r="42"/>
+  </g>
+  <circle cx="256" cy="256" r="58" fill="#7fb896"/>
+</svg>

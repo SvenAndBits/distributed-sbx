@@ -1,0 +1,9 @@
+{
+  "kind": "document",
+  "status": "ready",
+  "format": "pdf",
+  "mimeType": "application/pdf",
+  "document": {
+    "version": "1.7"
+  }
+}

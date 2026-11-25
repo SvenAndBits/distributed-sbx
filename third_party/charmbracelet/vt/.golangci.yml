@@ -1,0 +1,12 @@
+version: "2"
+
+# Keep the exact pinned upstream source intact while linting the local reflow
+# extension. These files carry findings under distributed-sbx's stricter rules.
+linters:
+  exclusions:
+    paths:
+      - csi.go
+      - emulator_test.go
+      - key.go
+      - scrollback_test.go
+      - utf8.go

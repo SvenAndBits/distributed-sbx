@@ -1,0 +1,46 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - copyloopvar
+    - errorlint
+    - gocritic
+    - misspell
+    - nilerr
+    - noctx
+    - revive
+    - unconvert
+    - wrapcheck
+
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: true
+    wrapcheck:
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Join(
+        - .Wrap(
+        - .Wrapf(
+
+  exclusions:
+    rules:
+      # Test helpers legitimately return unwrapped errors and use t.Fatal.
+      - path: _test\.go
+        linters:
+          - wrapcheck
+
+      # Test helpers close response bodies from t.Cleanup, which bodyclose
+      # cannot follow, and a leaked body in a test process harms nothing.
+      - path: _test\.go
+        linters:
+          - bodyclose
+
+formatters:
+  enable:
+    - gofumpt

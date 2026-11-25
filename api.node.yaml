@@ -1,0 +1,405 @@
+openapi: 3.1.0
+
+info:
+  title: distributed-sbx node — guest API
+  version: "6"
+  summary: What a sandbox guest may ask of the node that runs its topic.
+  description: |
+    A node daemon serves two APIs. The first is the hub's, on a loopback
+    listener, presented with the node's own token: everything about the machine
+    and everything about the work on it — topic lifecycle, terminals, files, the
+    relay. One holder, one secret, generated at every start and told to the hub
+    over the enrollment socket. It is not described here.
+
+    This document is the second: the routes a sandbox guest reaches on the guest
+    listener. Each is presented with an ephemeral topic bearer delivered in the
+    guest environment, and the topic comes from that bearer alone — no route
+    takes a topic id. None of these routes exists on the hub listener, and none
+    of the hub's routes exists here.
+
+    `/vault/profiles`, `/vault/token`, `/vault/registry-token`,
+    `/vault/terraform`, `/fleet` and `/browser` take `DISTRIBUTED_VAULT_TOKEN`.
+    This bearer is bound to hubd's access epoch: archive invalidates existing
+    bearers even if the node misses the archive and subsequent unarchive. A new
+    terminal launch acquires a current-epoch bearer.
+
+    `/mcp/tools` and `/mcp/calls` take `DISTRIBUTED_MCP_TOKEN`, a separate
+    ephemeral topic bearer. The node authenticates the calling topic and
+    forwards to hubd, which checks enablement and tool permissions at call time.
+    MCP targets may span the instance.
+
+    The wire types are the Go structs in `protocol/` and `vault/`. The REST
+    surface is not frozen: a node, a hub and the app are upgraded together, so a
+    design that turns out wrong is changed everywhere and the old path deleted.
+
+    Every failure *the handlers produce* is the JSON `ErrorResponse` below, but a
+    request that never reaches one is not. A method no route takes, and a path
+    that is not here, are answered by Go's own router as `text/plain` — `405`
+    and `404` respectively. A client that parses every body as JSON should check
+    the content type first.
+
+servers:
+  - url: "{endpoint}"
+    description: |
+      The node's guest listener, as the guest environment names it in
+      `DISTRIBUTED_ENDPOINT`.
+    variables:
+      endpoint:
+        default: http://127.0.0.1:29777
+
+security:
+  - vaultToken: []
+
+paths:
+  /mcp/tools:
+    get:
+      operationId: mcpTools
+      summary: List the calling sandbox topic's hub MCP tools.
+      security: [{ mcpToken: [] }]
+      responses:
+        "200":
+          description: MCP tools/list result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tools]
+                properties:
+                  tools:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, inputSchema]
+                      properties:
+                        name: { type: string }
+                        description: { type: string }
+                        inputSchema: { type: object, additionalProperties: true }
+        "401": { description: Invalid or retired topic MCP credential. }
+        "502": { description: Hub MCP request failed. }
+  /mcp/calls:
+    post:
+      operationId: mcpCall
+      summary: Forward a hub MCP tool call from a sandbox topic.
+      security: [{ mcpToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, arguments]
+              properties:
+                name: { type: string, minLength: 1 }
+                arguments: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: MCP tools/call result, including readable tool errors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [content]
+                properties:
+                  content:
+                    type: array
+                    items:
+                      type: object
+                      required: [type, text]
+                      properties:
+                        type: { type: string, const: text }
+                        text: { type: string }
+                  isError: { type: boolean }
+        "400": { description: Invalid call request. }
+        "401": { description: Invalid or retired topic MCP credential. }
+        "502": { description: Hub MCP request failed. }
+  /browser:
+    post:
+      operationId: requestBrowser
+      summary: Ask the operator to open a browser URL for the sandbox topic.
+      security:
+        - vaultToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrowserRequest"
+      responses:
+        "204":
+          description: The hub durably accepted the request for the bearer's topic
+        "400":
+          $ref: "#/components/responses/Malformed"
+        "401": { $ref: "#/components/responses/VaultUnauthorized" }
+        "502":
+          description: The hub could not accept the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: The node is not enrolled with a hub
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /vault/profiles:
+    get:
+      operationId: vaultProfiles
+      summary: Discover the sandbox topic's usable agent cloud profiles.
+      security:
+        - vaultToken: []
+      responses:
+        "200":
+          description: Live enabled, non-retired agent grants; empty when the GCP auth integration is off. An archived or stale-epoch bearer is refused.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profiles]
+                properties:
+                  profiles:
+                    type: array
+                    items: { $ref: "#/components/schemas/VaultGrant" }
+        "401": { $ref: "#/components/responses/VaultUnauthorized" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /vault/token:
+    post:
+      operationId: vaultToken
+      summary: Obtain a short-lived Google token for an approved agent grant.
+      security:
+        - vaultToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grantId]
+              properties:
+                grantId: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: A derived access token; never an operator refresh credential.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, expireTime]
+                properties:
+                  accessToken: { type: string }
+                  expireTime: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Malformed" }
+        "401": { $ref: "#/components/responses/VaultUnauthorized" }
+        "403":
+          description: The grant is not a currently usable agent grant of this topic.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /vault/registry-token:
+    post:
+      operationId: vaultRegistryToken
+      summary: Obtain a short-lived registry credential for a guest Docker pull.
+      description: |
+        Answers the guest's `docker-credential-distributed` helper. The host is
+        the registry authority Docker asked about; the topic comes from the
+        bearer. Only a registry mapping the operator approved with guest access
+        answers, and the hub's own static registry credentials never do.
+      security:
+        - vaultToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [host]
+              properties:
+                host: { type: string, minLength: 1, example: europe-docker.pkg.dev }
+      responses:
+        "200":
+          description: A derived access token, used as the password beside the username `oauth2accesstoken`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, expireTime]
+                properties:
+                  accessToken: { type: string }
+                  expireTime: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Malformed" }
+        "401": { $ref: "#/components/responses/VaultUnauthorized" }
+        "403":
+          description: No registry mapping of this topic is approved to reach the guest for that exact host.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /vault/terraform:
+    post:
+      operationId: topicVaultTerraform
+      summary: Render the IAM Terraform for the sandbox topic from the hub's current configuration.
+      security:
+        - vaultToken: []
+      responses:
+        "200":
+          description: Every configured Terraform file, with its `terraform.output` path.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerraformFiles" }
+        "401": { $ref: "#/components/responses/VaultUnauthorized" }
+        "404":
+          description: The hub does not hold the caller's topic for this node.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: The hub refused generation for this topic; the error states the requirement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500":
+          description: The hub failed to render the Terraform.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: This node is not enrolled, the hub is unreachable, or the topic's node is not connected to the hub.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /fleet:
+    get:
+      operationId: listTopicFleet
+      summary: Discover the sandbox topic's current machines and publish their public SSH configuration.
+      security:
+        - vaultToken: []
+      responses:
+        "200":
+          description: Public configuration path and current machine entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FleetListing" }
+        "401": { $ref: "#/components/responses/VaultUnauthorized" }
+        "503": { $ref: "#/components/responses/NoHub" }
+
+components:
+  securitySchemes:
+    mcpToken:
+      type: http
+      scheme: bearer
+      description: Ephemeral sandbox-topic MCP bearer from DISTRIBUTED_MCP_TOKEN.
+    vaultToken:
+      type: http
+      scheme: bearer
+      description: Ephemeral sandbox-topic bearer from DISTRIBUTED_VAULT_TOKEN, distinct from the MCP bearer.
+  responses:
+    VaultUnauthorized:
+      description: No current sandbox-topic vault bearer, including an archived or stale access epoch; the node token is refused.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    VaultUnavailable:
+      description: The cloud broker could not authorize or issue credentials. Error is redacted.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Malformed:
+      description: The body is not the JSON object this route takes, or carries a field it does not know.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NoHub:
+      description: This node has no Hub control path.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  schemas:
+    FleetListing:
+      type: object
+      required: [configPath, machines]
+      properties:
+        configPath: { type: string }
+        machines:
+          type: array
+          items:
+            type: object
+            required: [id, name, aliases, description, account, target]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              aliases:
+                type: array
+                items: { type: string }
+              description: { type: string }
+              account: { type: string }
+              target: { type: string }
+    TerraformFiles:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            type: object
+            required: [path, content]
+            properties:
+              path:
+                type: string
+                description: The configured `terraform.output`, absolute or relative to the repository root.
+              content: { type: string }
+    VaultGrant:
+      type: object
+      required: [id, kind, gcp, network, retired]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [agent] }
+        name: { type: string }
+        host: { type: string }
+        retired: { type: boolean }
+        issuedUntil: { type: string, format: date-time }
+        gcp:
+          type: object
+          required: [serviceAccount, defaultProject, create, bindings]
+          properties:
+            serviceAccount: { type: string }
+            defaultProject: { type: string }
+            create: { type: boolean, const: false }
+            bindings:
+              type: [array, "null"]
+              maxItems: 0
+              items: { type: object }
+        network:
+          type: object
+          required: [allow]
+          properties:
+            allow:
+              type: array
+              items: { type: string }
+    BrowserRequest:
+      type: object
+      required: [id, url]
+      properties:
+        id:
+          type: string
+          minLength: 16
+          maxLength: 64
+          pattern: "^[A-Za-z0-9-]+$"
+        url:
+          type: string
+          maxLength: 8192
+          format: uri
+
+    ErrorResponse:
+      type: object
+      description: |
+        The body of every failure a handler produces — not of a `404` or `405`
+        from the router in front of them, which is `text/plain`. The status says
+        what kind of failure it was; this says what actually went wrong, in
+        words meant for whoever reads them.
+      required: [error]
+      properties:
+        error: { type: string }
