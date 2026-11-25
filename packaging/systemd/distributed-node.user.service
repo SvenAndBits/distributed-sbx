@@ -1,0 +1,70 @@
+[Unit]
+# The node as you, which is the one to reach for first.
+#
+#   distributed-node setup --project-dir ~/projects
+#   distributed-node enroll --hub wss://hub.example/enroll --enroll-token enr_...
+#
+# An agent on a node is a program working in your repositories with your tools.
+# Run as you, it finds the ssh keys, the `gh`/`glab` logins and the checkouts that are
+# already there. Run as a system user, it finds none of them and has to be
+# given each one back by hand — so the system unit of the same name is for a
+# machine that is a node and nothing else.
+#
+# Enable lingering if it should come up before you log in:
+#
+#   loginctl enable-linger $USER
+Description=distributed-sbx node
+Documentation=https://github.com/SvenAndBits/distributed-sbx
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+# Where the harnesses are. systemd's user manager reads no shell profile, so a
+# PATH is spelled out here or the node inherits one with nothing on it but the
+# system directories — and every harness installer puts its program under your
+# home. These are where the ones this project knows about land; anything else
+# goes in node.env, which is read after this and may replace it.
+Environment=PATH=%h/.local/bin:%h/bin:%h/.opencode/bin:/usr/local/bin:/usr/bin:/bin
+
+# Where the sandbox runtime the package carries is, for a node built with
+# sandbox support.
+#
+# The node resolves this by itself (`setup.LocateRuntime`) and would find the
+# same tree with none of these set. They are spelled out all the same, because
+# the unit is the one place that knows this node came from a package: an
+# operator reading it sees which runtime the daemon uses, and a node.env line
+# below replaces any of them for a machine where the runtime is somewhere else.
+#
+#   MICROSANDBOX_FFI_PATH  the cdylib the SDK dlopens at the first VM
+#   MSB_PATH               the runtime binary the SDK spawns
+#
+# The kernel bundle beside them is deliberately not named here. Its filename
+# carries libkrunfw's own version, which belongs to the fork and moves with it —
+# a version written into a unit is one that goes stale silently, as a daemon
+# pointed at a file that is not there. The runtime finds it under ../lib from
+# the msb above, and the node fills MSB_LIBKRUNFW_PATH in from whatever it found
+# in the tree.
+#
+# Harmless on the untagged build, which loads nothing and reports "this build
+# has no sandbox support" whatever these say. `distributed-node
+# sandbox-capability` is what tells you which build you have.
+Environment=MICROSANDBOX_FFI_PATH=/usr/lib/distributed/runtime/lib/libmicrosandbox_go_ffi.so
+Environment=MSB_PATH=/usr/lib/distributed/runtime/bin/msb
+
+EnvironmentFile=-%h/.config/distributed/node.env
+ExecStart=/usr/bin/distributed-node serve
+Restart=always
+RestartSec=1
+
+# Give the node more CPU time than ordinary services under load.
+CPUWeight=1000
+# The node creates a high-weight daemon leaf and a lower-weight workloads group
+# for terminal processes and sandbox VMs; delegation lets it manage that subtree.
+Delegate=yes
+# Keep the daemon's OOM score below node workloads without requiring root privileges.
+OOMScoreAdjust=100
+
+[Install]
+WantedBy=default.target

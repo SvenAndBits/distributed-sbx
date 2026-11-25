@@ -1,0 +1,414 @@
+{
+  "cols": 100,
+  "rows": 30,
+  "lines": [
+    {
+      "text": ""
+    },
+    {
+      "text": "╭─── Claude Code v2.1.220 ─────────────────────────────────────────────────────────────────────────╮",
+      "runs": [
+        {
+          "x": 0,
+          "len": 4,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 5,
+          "len": 11,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 17,
+          "len": 8,
+          "fg": "rgb:999999"
+        },
+        {
+          "x": 26,
+          "len": 74,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│                                                    │ Tips for getting started                    │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 55,
+          "len": 24,
+          "fg": "rgb:d77757",
+          "attrs": "b"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│                  Welcome back Dev!                 │ Run /init to create a CLAUDE.md file with … │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 19,
+          "len": 17,
+          "attrs": "b"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│                                                    │ ─────────────────────────────────────────── │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 55,
+          "len": 43,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│                       ▐▛███▜▌                      │ What's new                                  │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 23,
+          "len": 2,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 25,
+          "len": 5,
+          "fg": "rgb:d77757",
+          "bg": "rgb:000000"
+        },
+        {
+          "x": 30,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 55,
+          "len": 10,
+          "fg": "rgb:d77757",
+          "attrs": "b"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│                      ▝▜█████▛▘                     │ Bug fixes and reliability improvements      │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 23,
+          "len": 2,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 25,
+          "len": 5,
+          "fg": "rgb:d77757",
+          "bg": "rgb:000000"
+        },
+        {
+          "x": 30,
+          "len": 2,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│                        ▘▘ ▝▝                       │ Added Claude Opus 5 (`claude-opus-5`), now… │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 23,
+          "len": 9,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│      Opus 5 with medium effort · Claude Max ·      │ Added `sandbox.network.strictAllowlist` se… │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 7,
+          "len": 41,
+          "fg": "rgb:999999"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│      user1@example.invalid's Organization          │ /release-notes for more                     │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 7,
+          "len": 36,
+          "fg": "rgb:999999"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 55,
+          "len": 23,
+          "fg": "rgb:999999",
+          "attrs": "i"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "│            ~/projects/distributed/daemon           │                                             │",
+      "runs": [
+        {
+          "x": 0,
+          "len": 1,
+          "fg": "rgb:d77757"
+        },
+        {
+          "x": 13,
+          "len": 29,
+          "fg": "rgb:999999"
+        },
+        {
+          "x": 53,
+          "len": 1,
+          "fg": "rgb:d77757",
+          "attrs": "d"
+        },
+        {
+          "x": 99,
+          "len": 1,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": "╰──────────────────────────────────────────────────────────────────────────────────────────────────╯",
+      "runs": [
+        {
+          "x": 0,
+          "len": 100,
+          "fg": "rgb:d77757"
+        }
+      ]
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": "                                                                                 ◐ medium · /effort",
+      "runs": [
+        {
+          "x": 81,
+          "len": 18,
+          "fg": "rgb:999999"
+        }
+      ]
+    },
+    {
+      "text": "────────────────────────────────────────────────────────────────────────────────────────────────────",
+      "runs": [
+        {
+          "x": 0,
+          "len": 100,
+          "fg": "rgb:888888"
+        }
+      ]
+    },
+    {
+      "text": "❯ Try \"fix lint errors\"",
+      "runs": [
+        {
+          "x": 2,
+          "len": 21,
+          "attrs": "d"
+        }
+      ]
+    },
+    {
+      "text": "────────────────────────────────────────────────────────────────────────────────────────────────────",
+      "runs": [
+        {
+          "x": 0,
+          "len": 100,
+          "fg": "rgb:888888"
+        }
+      ]
+    },
+    {
+      "text": "  ⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker · restart with CLAUDE_COD…",
+      "runs": [
+        {
+          "x": 2,
+          "len": 71,
+          "fg": "rgb:ffc107"
+        },
+        {
+          "x": 73,
+          "len": 27,
+          "fg": "rgb:999999"
+        }
+      ]
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": "  ⏸ manual mode on",
+      "runs": [
+        {
+          "x": 2,
+          "len": 16,
+          "fg": "rgb:999999"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+# Releasing
+
+A release is cut by hand: in the repository's **Actions** tab, select **Release** and **Run
+workflow** on `main`. `.github/workflows/release.yml` runs only on that dispatch, only from `main`,
+and one run at a time. It builds on GitHub-hosted runners, boots no VM and runs no smoke suite.
+
+## What a run does
+
+1. **Prepare and tag.** knope's `prepare-release` workflow (`knope.toml`) reads `.changeset/`,
+   computes the version, writes a `## X.Y.Z (YYYY-MM-DD)` section at the top of `CHANGELOG.md` (that
+   heading shape is how the next release finds the insertion point), deletes the change files and
+   writes the versioned manifests. The run commits that to `main` as `chore: release vX.Y.Z`, tags
+   it `vX.Y.Z` and pushes both atomically. This is the only commit the workflow adds; every later
+   job builds the tag. A run without change files fails here and publishes nothing.
+2. **Build.** Each artifact is built on the cheapest runner that can produce it:
+   - The sandbox-capable Linux node (`make sandbox-node`) is a cgo binary linked against the
+     target's glibc, so it is built outside devbox on a runner of its own architecture
+     (`ubuntu-24.04`, `ubuntu-24.04-arm`), in an `ubuntu:22.04` container that keeps the node
+     package's glibc floor at 2.35.
+   - One `macos-26` runner (Apple Silicon, macOS 26 SDK) builds the Apple Silicon node, the macOS
+     hubd for arm64 and amd64 (`make darwin-hubd`, cgo against the Security framework) and the
+     desktop app's `.dmg` (`make app`).
+   - One `ubuntu-24.04` job packages everything inside devbox: it fetches the sandbox runtimes
+     (`packaging/runtime-fetch.sh`), builds the guest image for amd64 and arm64 (`make
+     guest-image`), then runs `make deb`, `make tarball`, `make brew` and `make app` for the Linux
+     desktop app. Every hand-in from the other runners is verified again before it is packaged.
+3. **Images.** The hubd image for `linux/amd64` and `linux/arm64`, and the sandbox image when its
+   version is new (see [The sandbox image](#the-sandbox-image)).
+4. **Publish.** Once every asset and the hubd image are built: `SHA256SUMS` over all assets, the
+   desktop cask (`packaging/homebrew/cask.sh`), the GitHub release for the tag with the changelog
+   section as its notes, the hubd image's `latest` tag, and the formulae and cask pushed to the tap.
+
+If a job fails after the tag is pushed, use **Re-run failed jobs** on the same run: only the failed
+jobs and the jobs that depend on them run again, from the tag. Every step of the publish job can be
+repeated: an existing release gets its assets replaced (`gh release upload --clobber`) and its
+title, notes and latest mark set again, the hubd image's `latest` is written again, and a tap that
+already holds the rendered files is left as it is. **Re-run all jobs** instead runs prepare again on
+the commit the run was dispatched from, which still has the change files: knope prepares the same
+version again and the job fails creating the tag, which already exists, so nothing is pushed or
+rebuilt. Nothing is public until the publish job creates the release.
+
+`PACKAGING_REHEARSAL=1` builds packages without the hand-ins, with nodes that cannot sandbox; a
+release never sets it.
+
+## What is published where
+
+| What                                                                                      | Where                                                  |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `.deb` for node, hubd and doctor (amd64, arm64); desktop app `.deb` (amd64)               | the GitHub release `vX.Y.Z`                            |
+| Tarballs for node (Linux amd64/arm64, macOS arm64), hubd and doctor (Linux and macOS)     | the GitHub release                                     |
+| Desktop app `.dmg` and `.app.tar.gz` (Apple Silicon)                                      | the GitHub release                                     |
+| `SHA256SUMS` over every asset                                                             | the GitHub release                                     |
+| hubd image, `X.Y.Z` and `latest`                                                          | `ghcr.io/svenandbits/distributed-sbx/distributed-hubd` |
+| Sandbox image, `X.Y.Z`, `X.Y.Z-amd64`, `X.Y.Z-arm64` and `latest`                         | `ghcr.io/svenandbits/distributed-sandbox`              |
+| Formulae `distributed-node`, `distributed-hubd`, `distributed-doctor`; cask `distributed` | the private tap `SvenAndBits/homebrew-distributed-sbx` |
+
+The repository, the tap and both container packages are private. Packages pushed by the workflow are
+created private and linked to this repository.
+
+The doctor finds a release with `gh release view --repo SvenAndBits/distributed-sbx` (`ReleaseRepo`
+in `doctor/update.go`): the release GitHub marks latest. On Linux it downloads the `.deb`s with `gh
+release download`; on macOS it installs from the tap, which it derives from the same name with
+`homebrew-` before the repository. Container installs pull `distributed-hubd` at the release's
+version. The formulae and the cask download their assets through `gh`
+(`packaging/homebrew/github_cli_download_strategy.rb`), because Homebrew's own downloader cannot
+authenticate to a private repository. So an operator needs `gh auth login` with access to the
+repository, `gh auth setup-git` so `brew tap` can clone the private tap, and `docker login ghcr.io`
+with a token that can read packages before pulling either image.
+
+## Secrets and settings
+
+The workflow refuses to run in a repository other than `ReleaseRepo`: the formulae, the doctor and
+the image names all point there.
+
+| Secret or setting                                                  | Purpose                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TAP_TOKEN` (repository secret)                                    | Pushes the formulae and the cask to the tap, which the workflow's own token cannot write. A fine-grained token for `SvenAndBits/homebrew-distributed-sbx` only, with **Contents: read and write**. Prepare checks before anything is tagged that the token can push to the tap repository (`gh api repos/<tap> --jq .permissions.push`). |
+| The tap repository `SvenAndBits/homebrew-distributed-sbx`          | Must exist, private; it may be empty. The workflow replaces `Formula/`, `Casks/`, `lib/` and `README.md` and pushes to `main`.                                                                                                                                                                                                           |
+| `GITHUB_TOKEN` permissions                                         | Requested per job in the workflow: `contents: write` to push the release commit, the tags and the release; `packages: write` to push the images. No repository default needs changing.                                                                                                                                                   |
+| Branch and tag rules on `main` and `v*`                            | The workflow pushes the release commit straight to `main` and creates the `v*` and `sandbox-image/*` tags. A ruleset that requires pull requests or status checks on `main`, or restricts tag creation, makes the prepare step fail.                                                                                                     |
+| Actions minutes                                                    | The repository is private, so every job is billed; the macOS job draws macOS minutes.                                                                                                                                                                                                                                                    |
+| Package access for `distributed-sandbox`, if it was pushed by hand | A package created outside this workflow is not linked to the repository. Grant the repository **Write** under the package's **Manage Actions access**, or the push is refused.                                                                                                                                                           |
+
+The sandbox runtime comes from the public `gitii-labs/microsandbox` release that
+`setup/microsandbox.go` pins, and its Go SDK from the public module proxy; neither needs a token.
+
+## Versioning
+
+**Versioned manifests.** `web/package.json`, `app/package.json` and the Claude Code plugin's
+`plugin.json` are in `versioned_files`; knope writes them together and refuses a release where they
+disagree. Nothing is built from them — binaries take their version from `git describe` via the
+Makefile, and the workflow passes the tag's version explicitly; they exist so a build outside `make`
+does not say `0.0.0`. The release takes the greater of the newest tag and the manifests, so a
+manifest ahead of the tag silently decides the next version: `check-version-base.sh` requires
+`web/package.json` to equal the newest tag before preparing. Hence version fields change only in the
+release commit.
+
+**First release.** Before the first release there is no `v*` tag and the manifests hold
+`1.0.0-alpha.0`. Knope takes a stable release from a pre-release of 1.0.0 to `1.0.0` whatever the
+change types; from a `0.x` base it would bump a major change to the next minor instead.
+`check-version-base.sh` accepts exactly this base while no tag is reachable. To see what a run would
+do, run `knope prepare-release --dry-run` in a clone of `main`.
+
+**`go.mod` stays out of `versioned_files`.** Knope would append `// vX.Y.Z` to the module line,
+guarding nothing, and `knope --validate` in `make lint` would then resolve the version from tags and
+fail in every shallow checkout. Instead `packaging/release/prepare-go-major.sh` runs during
+`prepare-release`: when the next major differs from the module path (a path without a `/vN` suffix
+is major 1), pinned `gomajor` rewrites `go.mod` and imports, and the script's own postconditions
+(new module line, no old path in any tracked Go file) decide validity, since `gomajor`'s exit codes
+are not reliable. See [The protocol contract](../ARCHITECTURE.md#the-protocol-contract) for when the
+path carries a major suffix.
+
+## The sandbox image
+
+The default sandbox image has its own version line: `packaging/sandbox-image/VERSION` names the
+version the recipe publishes as. The tag `sandbox-image/vX.Y.Z` marks a published version: the
+workflow pushes it only after `X.Y.Z` and `latest` point at the multi-architecture index on the
+registry. A release publishes the image only when that tag does not exist yet
+(`packaging/sandbox-image/publication.sh decide`); otherwise the image jobs are skipped. A `VERSION`
+below the newest published version fails the image jobs. Publishing builds and checks each
+architecture on a runner of that architecture (`check.sh` on both, the managed-service proof
+`prove.sh` on amd64), pushes `X.Y.Z-amd64` and `X.Y.Z-arm64`, points `X.Y.Z` and `latest` at the
+index of both, and then pushes the tag (`publication.sh record`).
+
+A failure in these jobs does not hold the release back. **Re-run failed jobs** completes the
+publication: the per-architecture pushes, the index and the tag can be repeated by the same run. If
+the run is not re-run, the version stays unpublished and the next release builds and publishes it. A
+version another run already published is never pushed again. To publish a rebuilt image, raise
+`VERSION` in a pull request before the release.
+
+## Builds
+
+All Mac components require macOS 26 or later, including the pure-Go doctor and tarball helpers.
+Every Mac daemon/doctor tarball declares this support minimum in `distributed-platform.json`. The
+Mac node ships for Apple Silicon only; Intel macOS gets hubd and the doctor.
+
+**macOS hubd** is built on a Mac with cgo — `make darwin-hubd`. `packaging/tarballs.sh` will not
+produce those binaries itself and `packaging/darwin-hubd-verify.sh` refuses a `CGO_ENABLED=0` one.
+
+**The sandbox runtime** is not built here. The microsandbox fork publishes it as a release, one
+tarball per platform; `setup/microsandbox.go` pins the tag (`MicrosandboxRuntimeTag`) and the commit
+it was built from (`MicrosandboxForkRef`), `packaging/runtime.sha256` pins each tarball's checksum,
+and `packaging/runtime-fetch.sh` downloads, checks and verifies it. Moving to a new fork release
+changes those three files and the `go.mod` replacement together.
+
+**Signing.** Nothing is signed with a certificate. The packages are unsigned. The macOS app is
+ad-hoc signed and not notarized: macOS refuses to open it from a quarantined download, typically
+reporting it as damaged, until the quarantine attribute is removed (the cask's caveat gives the
+command). Nothing launches the packaged Mac app in the release; it is signed, mounted out of its own
+`.dmg` and checked for its fuses. The Linux app is launched once under xvfb by `make app`.
+
+## Pre-releases
+
+Every pre-release requires prior operator approval. The operator creates it manually or explicitly
+tasks an agent to create it. Pre-releases are not part of normal feature development or routine
+branch testing. This checkout has no pre-release workflow.

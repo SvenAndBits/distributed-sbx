@@ -1,0 +1,26 @@
+{
+  "kind": "archive",
+  "status": "ready",
+  "format": "zip",
+  "mimeType": "application/zip",
+  "archive": {
+    "entries": [
+      {
+        "name": "empty/",
+        "size": 0,
+        "mode": "drwxr-xr-x",
+        "directory": true
+      },
+      {
+        "name": "hello.txt",
+        "size": 40,
+        "compressedSize": 20,
+        "modifiedAt": "2026-07-28T12:00:00Z",
+        "mode": "-rw-r--r--",
+        "directory": false
+      }
+    ],
+    "totalSize": 40,
+    "compressedSize": 20
+  }
+}

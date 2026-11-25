@@ -1,0 +1,200 @@
+name: CI
+
+# One job on a GitHub-hosted runner, on pull requests and on pushes to main.
+# The run on main exists to save the caches every pull request restores: a
+# pull request can read main's caches but not another pull request's. `.agents/testing.md`
+# lists what `make ci` covers here and which suites run only by hand.
+on:
+  pull_request:
+    # Decision records and agent guidance: no build input reads them. dprint
+    # still checks their formatting in the next pull request that runs CI.
+    paths-ignore:
+      - 'docs/adr/**'
+      - 'docs/idl/**'
+      - '.agents/**'
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/adr/**'
+      - 'docs/idl/**'
+      - '.agents/**'
+
+# A new push to a pull request cancels the run for the push before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      # A restored build cache must not turn into cached test passes.
+      GO_TEST_FLAGS: -count=1
+      # No race detector here: it is most of the job's time. Local runs keep it.
+      RACE: "0"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # What the branch added is only visible against the base.
+          fetch-depth: 0
+
+      # The two checks that need no toolchain run first, so a pull request
+      # without a change file fails in seconds.
+      - name: Validate change files
+        # A push to main has no base to compare against; its pull request passed this.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+
+          # Read into variables rather than piped into `grep -q`: `grep -q`
+          # leaves on its first match, the writer dies of SIGPIPE, and
+          # `pipefail` turns that into a failed step.
+          changed="$(git diff --name-only --diff-filter=A "$BASE_SHA...HEAD")"
+
+          # Directly in `.changeset/`, not below it: the release does not
+          # recurse, so a file in a subdirectory would never be released.
+          added="$(grep -E '^\.changeset/[^/]+\.md$' <<<"$changed" || true)"
+
+          if [ -z "$added" ]; then
+            echo "This pull request adds no change file."
+            echo
+            echo "Run 'make change' and briefly describe the changed behavior,"
+            echo "relevant limits, and required action."
+            exit 1
+          fi
+
+          # Release tooling does not reject unsupported types or keys and can
+          # omit their descriptions.
+          for file in $added; do
+            if [ "$(head -n 1 "$file")" != "---" ]; then
+              echo "$file: no front matter — the first line must be exactly ---"
+              exit 1
+            fi
+
+            types="$(sed -n '2,/^---$/p' "$file" \
+              | sed -n 's/^default:[[:space:]]*\([a-z]*\).*/\1/p')"
+            read -r type <<<"$types"
+
+            case "$type" in
+              major|minor|patch|upgrading|housekeeping)
+                echo "$file: $type"
+                ;;
+              "")
+                echo "$file: no 'default:' line in the front matter."
+                echo "It must be lowercase, and one of: major, minor, patch,"
+                echo "upgrading, housekeeping."
+                exit 1
+                ;;
+              *)
+                echo "$file: invalid change type '$type'."
+                echo "One of: major, minor, patch, upgrading, housekeeping."
+                exit 1
+                ;;
+            esac
+
+            # `make change` writes this placeholder; it would otherwise appear
+            # in the release notes.
+            if grep -qxF \
+              'Describe the changed behavior, relevant limits, and required action in one or two sentences.' \
+              "$file"; then
+              echo "$file: change description is still a placeholder."
+              echo "Replace it with a description of the changed behavior."
+              exit 1
+            fi
+          done
+
+      # Release tooling finds the insertion point by the latest release
+      # heading. An unrecognized format can place new notes under an older
+      # release.
+      - name: Validate latest changelog heading
+        run: |
+          set -euo pipefail
+
+          heading="$(grep -m 1 -E '^## ' CHANGELOG.md || true)"
+
+          if ! grep -qE '^## [0-9]+\.[0-9]+\.[0-9]+ \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$' \
+            <<<"$heading"; then
+            echo "The newest heading in CHANGELOG.md is:"
+            echo "  $heading"
+            echo
+            echo "Expected format: '## 2.3.0 (2026-08-05)'."
+            echo "Release automation needs this format to insert the next release in the correct section."
+            exit 1
+          fi
+
+          echo "$heading"
+
+      - name: Validate worktree bootstrap syntax
+        run: |
+          python3 -c 'import tomllib; from pathlib import Path; tomllib.loads(Path(".config/wt.toml").read_text())'
+          bash -n .config/worktree-setup.sh
+
+      # The Nix store, the Go build cache and node_modules fill the
+      # runner's root disk: the first run left under 1.25 GiB free, which
+      # daemon/sandbox/storage's admission test needs. These preinstalled
+      # toolchains are unused here.
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Nix and the devbox toolchain. The cache holds the Nix store, keyed by
+      # devbox.json and devbox.lock.
+      - uses: jetify-com/devbox-install-action@22b0f5500b14df4ea357ce673fbd4ced940ed6a1 # v0.13.0
+        with:
+          enable-cache: 'true'
+          devbox-version: 0.19.0
+
+      - name: Locate dependency caches
+        id: dirs
+        run: |
+          echo "gocache=$HOME/.cache/go-build" >> "$GITHUB_OUTPUT"
+          echo "gomodcache=$HOME/go/pkg/mod" >> "$GITHUB_OUTPUT"
+          echo "GOCACHE=$HOME/.cache/go-build" >> "$GITHUB_ENV"
+          echo "GOMODCACHE=$HOME/go/pkg/mod" >> "$GITHUB_ENV"
+          echo "pnpm=$(devbox run -- pnpm store path --silent | tail -n 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Go caches
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.gocache }}
+            ${{ steps.dirs.outputs.gomodcache }}
+          # The commit in the key lets each run save a newer build cache; the
+          # prefixes restore the closest older one.
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum', 'third_party/charmbracelet/vt/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum', 'third_party/charmbracelet/vt/go.sum') }}-
+            go-${{ runner.os }}-
+
+      # The pnpm store and Electron's download, which `make setup` installs
+      # for the desktop shell.
+      - name: Restore the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dirs.outputs.pnpm }}
+            ~/.cache/electron
+          key: pnpm-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Setup
+        run: devbox run -- make setup
+
+      - name: CI
+        run: devbox run -- make ci
+
+      # Stop if a test or generator changed tracked or untracked inputs.
+      - name: Report disk use
+        if: always()
+        run: df -h /
+
+      - name: Verify the checkout is clean
+        run: bash packaging/clean-worktree.sh

@@ -1,0 +1,7 @@
+{
+  "topicId": "tpc_01HZ",
+  "request": {
+    "id": "0123456789abcdef0123456789abcdef",
+    "url": "https://example.com/login?state=abc"
+  }
+}

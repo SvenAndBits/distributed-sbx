@@ -1,0 +1,49 @@
+{
+  "project": {
+    "provider": "github",
+    "instance": "https://enterprise.example",
+    "namespace": "acme/payments-api",
+    "upstreamId": null
+  },
+  "topicId": "tpc_01J0",
+  "generation": 4,
+  "mode": "hard",
+  "dir": "/srv/work/payments-api",
+  "effectiveSandboxConfig": {
+    "yaml": "bmV0d29yazoKICBhbGxvdzoKICAgIC0gYXBpLmV4YW1wbGUuY29tCg==",
+    "runtimeConfigHash": "v1:runtime",
+    "fileHash": "sha256:file",
+    "hubGeneration": 1758800000123,
+    "hubAllow": [
+      "api.example.com"
+    ]
+  },
+  "cleanup": {
+    "terminals": [
+      "trm_01J0"
+    ],
+    "vms": [
+      "distributed-topic-tpc_01J0-g3"
+    ],
+    "snapshots": [
+      "distributed-topic-tpc_01J0-g3"
+    ],
+    "prepared": [
+      "tpc_01J0-g3"
+    ],
+    "output": [
+      "tpc_01J0-g3"
+    ],
+    "signing": [
+      "tpc_01J0-g3"
+    ],
+    "sentinels": [
+      "tpc_01J0-g3"
+    ],
+    "minted": [
+      "tpc_01J0-g3"
+    ]
+  },
+  "imageTag": "2.1.0",
+  "mcp": true
+}

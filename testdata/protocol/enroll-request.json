@@ -1,0 +1,10 @@
+{
+  "instanceId": "ins_01HZ",
+  "name": "beefy-vm",
+  "platform": "linux/amd64",
+  "version": "0.1.0",
+  "projectDir": "/home/operator/projects",
+  "home": "/home/operator",
+  "canCheckout": true,
+  "token": "tok_4d2f8a"
+}

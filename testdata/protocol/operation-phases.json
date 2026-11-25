@@ -1,0 +1,13 @@
+{
+  "prepare": [
+    "preparing the image",
+    "creating the VM",
+    "cloning",
+    "running setup"
+  ],
+  "restart": [
+    "updating the checkout",
+    "reading the configuration",
+    "restarting the VM"
+  ]
+}

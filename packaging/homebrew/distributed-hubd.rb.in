@@ -1,0 +1,90 @@
+# The hub daemon, as a Homebrew formula.
+#
+# Rendered from this file by `packaging/homebrew/render.sh`, which fills in the
+# version and the checksums from the release's own SHA256SUMS. Do not edit the
+# copy in the tap: it is overwritten by the next release.
+#
+# The daemon only. The hub's app ships as the desktop app.
+require_relative "../lib/github_cli_download_strategy"
+
+class DistributedHubd < Formula
+  desc "The hub daemon: node registry, enrollment, and the tunnels nodes dial out on"
+  homepage "https://github.com/SvenAndBits/distributed-sbx"
+  version "@VERSION@"
+  license :cannot_represent
+
+  depends_on macos: :tahoe
+
+  on_macos do
+    on_arm do
+      url "https://github.com/SvenAndBits/distributed-sbx/releases/download/v@VERSION@/distributed-hubd_@VERSION@_darwin_arm64.tar.gz",
+          using: GitHubCliDownloadStrategy
+      sha256 "@SHA_DARWIN_ARM64@"
+    end
+    on_intel do
+      url "https://github.com/SvenAndBits/distributed-sbx/releases/download/v@VERSION@/distributed-hubd_@VERSION@_darwin_amd64.tar.gz",
+          using: GitHubCliDownloadStrategy
+      sha256 "@SHA_DARWIN_AMD64@"
+    end
+  end
+
+  # No `depends_on "gh"`, deliberately: the download happens before dependencies
+  # are installed, and this download needs `gh` to authenticate. Declaring it
+  # would be a dependency that arrives too late to be the one that is needed.
+  # The tap's README says to install and log into `gh` first.
+
+  def install
+    bin.install "distributed-hubd"
+  end
+
+  def caveats
+    <<~TEXT
+      The hub serves no TLS and no UI. Put it behind a reverse proxy, or keep it
+      on a network you trust.
+
+      Configure it, and start it, with:
+        distributed-hubd setup --origins https://app.example --public-url https://hub.example
+
+      That writes ~/.config/distributed/hubd.env, which this service reads,
+      and restarts the service. The first run also bootstraps encryption at
+      rest: it mints the hub's key, wraps it to a key kept in your login
+      Keychain, lays the wrapped key beside the database, and prints a
+      recovery code shown once and never again — keep it.
+
+      The password is printed once, on the first start:
+        grep 'shown once' #{var}/log/distributed-hubd.log
+
+      If that has gone, set a new one rather than starting over:
+        distributed-hubd password
+
+      If the hub stops being able to open its secrets — a Keychain item lost, or
+      a database carried here from another Mac — the recovery code from setup is
+      what puts it back:
+        distributed-hubd recover
+    TEXT
+  end
+
+  # The hub's settings live in ~/.config/distributed/hubd.env, which
+  # `distributed-hubd setup` writes and this service reads with --env-file: the
+  # same file a Linux user unit reads, and one a release never touches.
+  # DISTRIBUTED_ORIGINS and DISTRIBUTED_PUBLIC_URL are the two an operator has
+  # to set, and neither has a default this formula could invent: the first is a
+  # security boundary and the second is a name only the operator knows.
+  service do
+    run [opt_bin/"distributed-hubd", "serve", "--env-file", "#{Dir.home}/.config/distributed/hubd.env"]
+    keep_alive true
+    working_dir var
+    log_path var/"log/distributed-hubd.log"
+    error_log_path var/"log/distributed-hubd.log"
+    # The database is not named here, so it stays at its default under
+    # ~/.distributed — the same file the binary opens when you run it by hand.
+    # A service pointed at Homebrew's var instead would be a second, empty hub
+    # with a password of its own, which is a confusing way to find out that the
+    # nodes you enrolled are somewhere else.
+    environment_variables PATH: std_service_path_env
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/distributed-hubd --version")
+  end
+end

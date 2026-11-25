@@ -1,0 +1,19 @@
+{
+  "name": "distributed-sbx",
+  "owner": {
+    "name": "SvenAndBits"
+  },
+  "metadata": {
+    "description": "Skills for configuring distributed-sbx sandboxes from Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "distributed",
+      "source": "./plugins/distributed",
+      "description": "Configure distributed-sbx sandboxes, GCP cloud profiles, registry build authentication and Terraform IAM generation in .distributed/sandbox.yaml.",
+      "author": {
+        "name": "SvenAndBits"
+      }
+    }
+  ]
+}

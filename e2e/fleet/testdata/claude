@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Replace only the paid harness; preparation, PTY, session credentials, Fleet
+# helper, ordinary ssh, hub authorization and the target sshd are production.
+set -eu
+printf '%s\n' "$@" > .fleet-harness-args
+stty -echo
+printf 'FLEET_COMMAND_READY %s\n' "$0"
+while IFS= read -r command; do
+  eval "$command"
+done

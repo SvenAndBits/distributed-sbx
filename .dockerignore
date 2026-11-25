@@ -1,0 +1,39 @@
+# Only what the images copy is included; everything else would just make the
+# build context bigger and the cache easier to miss.
+*
+!.distributed
+.distributed/*
+!.distributed/Dockerfile
+!devbox.json
+!devbox.lock
+!packaging
+packaging/*
+!packaging/devbox
+!packaging/devbox/**
+!packaging/opencode
+!packaging/opencode/install.sh
+!packaging/sandbox-image
+!packaging/sandbox-image/rootfs
+!packaging/sandbox-image/rootfs/**
+!packaging/sandbox-image/VERSION
+!go.mod
+!go.sum
+!daemon
+!vault
+!sshkeys
+!projectidentity
+!fleet
+# The hubd image copies daemon/sandbox/, but never a local `node_modules/`: it
+# is a cache key that changes whenever somebody runs the tests.
+daemon/sandbox/opencodelogin/node_modules
+!hubd
+!protocol
+!filedetails
+!relayhttp
+!tunnel
+!setup
+!logging
+!third_party
+!third_party/charmbracelet
+!third_party/charmbracelet/vt
+!third_party/charmbracelet/vt/**

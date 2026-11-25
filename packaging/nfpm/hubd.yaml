@@ -1,0 +1,72 @@
+# The hub daemon, as a .deb.
+#
+# The app is not in here. It ships as the desktop app, and a hub that shipped
+# a copy of it would be a hub deciding which version of the app its operator
+# runs.
+name: distributed-hubd
+arch: ${ARCH}
+version: ${VERSION}
+section: devel
+priority: optional
+maintainer: SvenAndBits <noreply@github.com>
+description: |
+  The distributed-sbx hub daemon: the operator's database, the nodes enrolled
+  against it and the tunnels that reach them. It serves the API the web
+  app talks to, over plain HTTP, and belongs behind a reverse proxy.
+homepage: https://github.com/SvenAndBits/distributed-sbx
+license: Proprietary
+
+# The TSS libraries `systemd-creds` dlopens to reach the TPM2. `setup` seals
+# the hub's database key to the TPM through it, and without all three
+# `systemd-creds has-tpm2` answers "no" on a machine that has one — systemd
+# only recommends them, and a minimal Ubuntu server install leaves `rc` out.
+# Two names each: Debian 13 and Ubuntu 24.04 carry the time64 names, Debian
+# 12 and Ubuntu 22.04 the older ones. The names carry sonames, so a tpm2-tss
+# bump renames them; `make deb` installs on a current release in CI.
+depends:
+  - ca-certificates
+  - libtss2-esys-3.0.2-0t64 | libtss2-esys-3.0.2-0
+  - libtss2-mu-4.0.1-0t64 | libtss2-mu0
+  - libtss2-rc0t64 | libtss2-rc0
+
+# pam_systemd, which the operator's user manager needs to open its session.
+# Only the user unit below runs under that manager; the system unit, which is
+# how a packaged hub normally runs, does not need it. Recommended rather than
+# required, so apt brings it along by default and a system-unit hub on a
+# machine without it still installs.
+recommends:
+  - libpam-systemd
+
+contents:
+  - src: dist/staged/distributed-hubd
+    dst: /usr/bin/distributed-hubd
+    file_info:
+      mode: 0755
+
+  - src: packaging/systemd/distributed-hubd.service
+    dst: /usr/lib/systemd/system/distributed-hubd.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/distributed-hubd.user.service
+    dst: /usr/lib/systemd/user/distributed-hubd.service
+    file_info:
+      mode: 0644
+
+  # Kept on upgrade: the origins and the public address are this installation's,
+  # and getting them back as comments after an upgrade would take the hub down.
+  - src: packaging/hubd.env
+    dst: /etc/distributed/hubd.env
+    type: config|noreplace
+    file_info:
+      mode: 0644
+
+  # The licence the package's own metadata claims, where dpkg -L points and
+  # where Debian policy says to look for it.
+  - src: LICENSE
+    dst: /usr/share/doc/distributed-hubd/copyright
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: packaging/scripts/hubd-postinstall.sh
+  preremove: packaging/scripts/hubd-preremove.sh

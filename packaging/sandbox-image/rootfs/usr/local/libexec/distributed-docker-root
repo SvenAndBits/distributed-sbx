@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+/usr/local/libexec/distributed-docker-storage
+root=/var/lib/distributed-docker/docker
+# Docker makes its root a shared mount. Its non-recursive bind hides the nested
+# volumes disk unless root is already a mount. Preserve that disk with rbind.
+if ! mountpoint --quiet "$root"; then
+  mount --rbind "$root" "$root"
+fi
+mount --make-rshared "$root"
+/usr/local/libexec/distributed-docker-storage

@@ -1,0 +1,96 @@
+{
+  "cols": 100,
+  "rows": 30,
+  "lines": [
+    {
+      "text": "                                        --worktree). Uses iTerm2 native panes when available; use"
+    },
+    {
+      "text": "                                        --tmux=classic for traditional tmux."
+    },
+    {
+      "text": "  --tools \u003ctools...\u003e                    Specify the list of available tools from the built-in set."
+    },
+    {
+      "text": "                                        Use \"\" to disable all tools, \"default\" to use all tools, or"
+    },
+    {
+      "text": "                                        specify tool names (e.g. \"Bash,Edit,Read\")."
+    },
+    {
+      "text": "  --verbose                             Override verbose mode setting from config"
+    },
+    {
+      "text": "  -v, --version                         Output the version number"
+    },
+    {
+      "text": "  -w, --worktree [name]                 Create a new git worktree for this session (optionally"
+    },
+    {
+      "text": "                                        specify a name)"
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": "Commands:"
+    },
+    {
+      "text": "  agents [options]                      Manage background agents"
+    },
+    {
+      "text": "  auth                                  Manage authentication"
+    },
+    {
+      "text": "  auto-mode                             Inspect or reset auto mode classifier configuration"
+    },
+    {
+      "text": "  doctor                                Check the health of your Claude Code installation. Reads"
+    },
+    {
+      "text": "                                        settings files in the current directory without a trust"
+    },
+    {
+      "text": "                                        prompt. For a full checkup that can also fix issues, run"
+    },
+    {
+      "text": "                                        /doctor in a session."
+    },
+    {
+      "text": "  gateway [options]                     Run the enterprise auth/telemetry gateway"
+    },
+    {
+      "text": "  install [options] [target]            Install Claude Code native build. Use [target] to specify"
+    },
+    {
+      "text": "                                        version (stable, latest, or specific version)"
+    },
+    {
+      "text": "  mcp                                   Configure and manage MCP servers"
+    },
+    {
+      "text": "  plugin|plugins                        Manage Claude Code plugins"
+    },
+    {
+      "text": "  project                               Manage Claude Code project state"
+    },
+    {
+      "text": "  setup-token                           Set up a long-lived authentication token (requires Claude"
+    },
+    {
+      "text": "                                        subscription)"
+    },
+    {
+      "text": "  ultrareview [options] [target]        Run a cloud-hosted multi-agent code review of the current"
+    },
+    {
+      "text": "                                        branch (or a PR number / base branch) and print the findings"
+    },
+    {
+      "text": "  update|upgrade                        Check for updates and install if available"
+    },
+    {
+      "text": ""
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "dirs": [
+    "/srv/projects/build-runners"
+  ],
+  "fromProject": {
+    "provider": "github",
+    "instance": "https://github.com",
+    "namespace": "Oldco/build-runners",
+    "upstreamId": null
+  },
+  "toProject": {
+    "provider": "github",
+    "instance": "https://github.com",
+    "namespace": "newco/build-runners",
+    "upstreamId": null
+  },
+  "source": {
+    "sshCloneUrl": "git@github.com:newco/build-runners.git",
+    "httpsCloneUrl": "https://github.com/newco/build-runners.git"
+  }
+}

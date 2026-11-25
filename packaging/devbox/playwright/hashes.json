@@ -1,0 +1,22 @@
+{
+  "chromium": {
+    "x86_64-linux": "sha256-2tXkM8xiP4vn7zAG24LWqB8pMlFZD/gueiNlNY46j2M=",
+    "aarch64-linux": "sha256-ptxdNg/7psmgOqC2TqoCS1Rzm25KxXAReMcOINmY8RA=",
+    "aarch64-darwin": "sha256-Uo0630DanBs7HIi9InF+KRe+OBbal0jgVsH2wSHvdWw="
+  },
+  "chromium-headless-shell": {
+    "x86_64-linux": "sha256-CJB0HhSaPLj84F9wPn633mn4JzR6IyJcW4QK21YSMnY=",
+    "aarch64-linux": "sha256-SqW6vOF+X7XbWVAdmezjL1xPufEF6B69IoDKiB8lql4=",
+    "aarch64-darwin": "sha256-du/uCxVK8RTqRC+m5rqiVC8J0rX5EZj9YGHAyo7L0Ik="
+  },
+  "firefox": {
+    "x86_64-linux": "sha256-ucbiiO5F8NJAkELa5fkPtmrUEbJ/EgQzJSAEeLpjAqQ=",
+    "aarch64-linux": "sha256-H2WU+P1XuXrSs2qZwNIkAOP2o5KS76SvALEZ/YuEHSs=",
+    "aarch64-darwin": "sha256-Hb3JLggEQzrNFGrmCQHN4QbGQXCifHL6SYOtQtVLPH4="
+  },
+  "ffmpeg": {
+    "x86_64-linux": "sha256-5+WbgtmcKkTaSurejqzkkglNI/0dW7ePxbltOeCiakI=",
+    "aarch64-linux": "sha256-OTpALfzK0fIjWHaywNVGWwwAaRncYElcV//En3/oOVI=",
+    "aarch64-darwin": "sha256-runukRDgLHIcOLqR/O8Kd3N7q73hXUc1YAPsdj3uqvs="
+  }
+}

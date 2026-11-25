@@ -1,0 +1,14 @@
+{
+  "topicId": "tpc_01J0",
+  "environmentGeneration": 7,
+  "generation": 4,
+  "appliedAt": "2026-07-28T12:00:00Z",
+  "allow": [
+    "api.example.com",
+    "uploads.example.com:8443"
+  ],
+  "fleetAllow": [
+    "[2001:db8::2]:2222",
+    "10.20.30.40:22"
+  ]
+}

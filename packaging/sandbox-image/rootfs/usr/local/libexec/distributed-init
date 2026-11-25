@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+# Mask first: a missing/invalid caller boot setting must never restore ON from disk.
+systemctl --root=/ mask docker.service docker.socket containerd.service
+# Defend restored roots: PID files and sockets must live in runtime-owned tmpfs.
+[[ $(findmnt --first-only -T /run -n -o FSTYPE) == tmpfs ]] || {
+  echo 'managed sandbox init: runtime must provide ephemeral /run' >&2
+  exit 1
+}
+# Defend the caller contract: only one explicit applied setting may reach init.
+if [[ $# != 1 || ( ${1-} != on && ${1-} != off ) ]]; then
+  echo 'managed Docker: expected exactly one init argument: on|off' >&2
+  exit 1
+fi
+if [[ $1 == on ]]; then
+  systemctl --root=/ unmask docker.service docker.socket containerd.service
+  systemctl --root=/ enable docker.service docker.socket containerd.service
+fi
+exec /sbin/init

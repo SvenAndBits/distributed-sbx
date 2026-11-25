@@ -1,0 +1,109 @@
+{
+  "conversion": "wawoff2 2.0.1; full upstream glyph coverage",
+  "sources": [
+    {
+      "url": "https://github.com/uswds/public-sans/releases/download/v2.001/public-sans-v2.001.zip",
+      "sha256": "88cacdf7cd03b31af8f1f83e1f51e0eb5a6052565a6c014c90c385f1ff2d13a5",
+      "faces": [
+        {
+          "entry": "fonts/variable/PublicSans[wght].ttf",
+          "sourceSha256": "d75a7dc1a27eb9e336d5b33f55489d2ecb5621bf694d5c43b2415bce2ca830a8",
+          "file": "public-sans-variable.woff2",
+          "sha256": "08dc882fb42493929c7ee031daa77d015dc8d471a2da0b602a2b1f9f1f70c5c8"
+        }
+      ],
+      "licence": {
+        "entry": "OFL.txt",
+        "file": "LICENSE-public-sans",
+        "sha256": "157a9e77f7580246e97c769490e2e977ae94399f9d30f4556015c41fe8c28bac"
+      }
+    },
+    {
+      "url": "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+      "sha256": "6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf",
+      "faces": [
+        {
+          "entry": "fonts/variable/JetBrainsMono[wght].ttf",
+          "sourceSha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "file": "jetbrains-mono-variable.woff2",
+          "sha256": "e190ee6595a3b9bd25278613a6f5d3766ee1a708f300ed44fa63dbe84051498f"
+        }
+      ],
+      "licence": {
+        "entry": "OFL.txt",
+        "file": "LICENSE-jetbrains-mono",
+        "sha256": "30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad"
+      }
+    },
+    {
+      "url": "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/CascadiaMono.zip",
+      "sha256": "de0cf0969685720f958788400cce5a065d6bb49ff1f865c964341a604b01cbd8",
+      "faces": [
+        {
+          "entry": "CaskaydiaMonoNerdFont-Regular.ttf",
+          "sourceSha256": "11da96738758218cd47c1b885544259b6189b3d5b3b4f2e58d8fd7443e5ac549",
+          "file": "caskaydia-mono-nf-regular.woff2",
+          "sha256": "cb344391d7e52a439c9c732a319f7aef67888eb1edccac9c2a0fce20dbd37d1a"
+        },
+        {
+          "entry": "CaskaydiaMonoNerdFont-Bold.ttf",
+          "sourceSha256": "ecb33715f3c82b238cdb4f0e289760570c86a441feb2a541daaee89ac140814b",
+          "file": "caskaydia-mono-nf-bold.woff2",
+          "sha256": "23b3638c772946f4b8ea7d59bec08e43cba9694f4fd727653d9afd3408726759"
+        },
+        {
+          "entry": "CaskaydiaMonoNerdFont-Italic.ttf",
+          "sourceSha256": "3b1a19f8a9cf3539a41012311742a41125475b0d05a0a1c37ff4f4afab7f13eb",
+          "file": "caskaydia-mono-nf-italic.woff2",
+          "sha256": "f6389e268ea1fba320cd182112e78c83a5feed355cd05f1eedc7ac8a3d94d2d4"
+        },
+        {
+          "entry": "CaskaydiaMonoNerdFont-BoldItalic.ttf",
+          "sourceSha256": "afe1e56ac5957c61236c2e7d3d7c604d6fd834dc5f73a17787d5f90faea1eb2b",
+          "file": "caskaydia-mono-nf-bold-italic.woff2",
+          "sha256": "a2048e82d2608a30ed1915e1011da3c583b9200a7ecddbe581c95546c11df1ee"
+        }
+      ],
+      "licence": {
+        "entry": "LICENSE",
+        "file": "LICENSE-caskaydia-mono-nf",
+        "sha256": "82c05d6c53dfa0c9025985c19e371810020b74ed2c61d51d370f2a8ab2506d52"
+      }
+    },
+    {
+      "url": "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/Mononoki.zip",
+      "sha256": "6f091b7380eb6e22999d36d758a4c9495d16ae694284f8f718182b7b15ce1874",
+      "faces": [
+        {
+          "entry": "MononokiNerdFont-Regular.ttf",
+          "sourceSha256": "25f8b3024247ff93a0cd93d54d71447c23e087faf12cda8f5938bfb58d8d03d3",
+          "file": "mononoki-nerd-font-regular.woff2",
+          "sha256": "48bb856f1f2bf2f7b28749e4620de42d951c9717599bc47cc50ae25b03781298"
+        },
+        {
+          "entry": "MononokiNerdFont-Bold.ttf",
+          "sourceSha256": "38a6c903b97c16c0d307f236fc8f9a066d28c0abd4b3def06d6c9e4d6a7e0af0",
+          "file": "mononoki-nerd-font-bold.woff2",
+          "sha256": "ebff4ca391ae9843262d2b4edd212f4364d48da02cd49a8f7d9a27d8cb718b4b"
+        },
+        {
+          "entry": "MononokiNerdFont-Italic.ttf",
+          "sourceSha256": "84b58c06e97f824916974915eee02a8c5abbef40728aebe405b77af64054c35e",
+          "file": "mononoki-nerd-font-italic.woff2",
+          "sha256": "7442efb6b48902390dc7b9b1c5cfc7ee243e3cffdd950c611c6e8d2598bba6d0"
+        },
+        {
+          "entry": "MononokiNerdFont-BoldItalic.ttf",
+          "sourceSha256": "7319b4afe0adb738ee2b0d9d5dcd3edcaee9772438cae8f8e6fde9ec53abf475",
+          "file": "mononoki-nerd-font-bold-italic.woff2",
+          "sha256": "58d316151a62bd2a95410819a503d927d90fe17eb9cf37069c327055cdcae3c0"
+        }
+      ],
+      "licence": {
+        "entry": "LICENSE.txt",
+        "file": "LICENSE-mononoki-nerd-font",
+        "sha256": "111f0c5ea125edf211fd4e2a27d7f9bf8b9723e09278be681aa7ab846d8cf987"
+      }
+    }
+  ]
+}

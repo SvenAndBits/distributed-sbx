@@ -1,0 +1,46 @@
+# The doctor, as a .deb.
+#
+# A package of one binary, and the shortest definition here for a reason: the
+# doctor is not a daemon. It has no unit in either scope, no environment file,
+# nothing to enable and nothing to restart — so there is no post-install script,
+# and nothing to keep across an upgrade.
+#
+# It deliberately depends on neither daemon. The doctor's whole subject is what
+# is on a machine, and "nothing is installed here" is one of the answers it
+# exists to give: a package that dragged in a node would install the thing it
+# was asked to look for.
+#
+# `libc6` and nothing more, like the hub's own static build. The doctor is pure
+# Go with no cgo on any platform — it reads the hub's database through
+# modernc.org/sqlite, which is Go rather than a binding — so it cross-compiles
+# to every architecture from one machine, and the exceptions the node and the
+# macOS hub need do not apply to it.
+name: distributed-doctor
+arch: ${ARCH}
+version: ${VERSION}
+section: devel
+priority: optional
+maintainer: SvenAndBits <noreply@github.com>
+description: |
+  The distributed-sbx doctor: what is installed on this machine, and what is
+  wrong with how it fits together. It reads the services, their
+  configuration and the hub's schema, reports what it finds and changes
+  nothing.
+homepage: https://github.com/SvenAndBits/distributed-sbx
+license: Proprietary
+
+depends:
+  - libc6
+
+contents:
+  - src: dist/staged/distributed-doctor
+    dst: /usr/bin/distributed-doctor
+    file_info:
+      mode: 0755
+
+  # The licence the package's own metadata claims, where dpkg -L points and
+  # where Debian policy says to look for it.
+  - src: LICENSE
+    dst: /usr/share/doc/distributed-doctor/copyright
+    file_info:
+      mode: 0644

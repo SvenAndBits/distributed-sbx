@@ -1,0 +1,37 @@
+{
+  "topicId": "tpc_01HZ",
+  "operationId": "clup_01HZ",
+  "generation": 2,
+  "resources": {
+    "dockerWorking": [
+      "distributed-docker-working-tpc_01HZ-g2"
+    ],
+    "dockerVolumes": [
+      "distributed-docker-volumes-tpc_01HZ-v1"
+    ],
+    "terminals": [
+      "trm_01HZ"
+    ],
+    "vms": [
+      "tpc_01HZ-g2"
+    ],
+    "snapshots": [
+      "tpc_01HZ-g2-disk"
+    ],
+    "prepared": [
+      "tpc_01HZ"
+    ],
+    "output": [
+      "tpc_01HZ.log"
+    ],
+    "signing": [
+      "tpc_01HZ.key"
+    ],
+    "sentinels": [
+      "tpc_01HZ.anthropic"
+    ],
+    "minted": [
+      "tpc_01HZ.minted"
+    ]
+  }
+}

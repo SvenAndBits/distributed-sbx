@@ -1,0 +1,166 @@
+# The service catalog shipped in the node binary. Data, updated with each
+# release. This catalog is shared by hubd and the node.
+services:
+  anthropic:
+    network:
+      allow:
+        - downloads.claude.ai
+    oauth:
+      # The endpoint both Claude Code 2.1.x and the opencode-anthropic-auth
+      # plugin exchange and refresh at. console.anthropic.com is retired: it is
+      # contacted by neither, and while it was catalogued here the proxy loaded
+      # no grant for the login connection and forwarded the response untouched.
+      # It needs no network.allow entry — the token endpoint's host is opened by
+      # networkPolicy for being the token endpoint.
+      tokenEndpoint: https://platform.claude.com/v1/oauth/token
+      inject:
+        - { domain: api.anthropic.com, scheme: bearer }
+      fields: { access: access_token, refresh: refresh_token }
+      # Claude Code's `claude setup-token` — and the API-key creation it offers
+      # after a login — POSTs the OAuth access token here and is answered with a
+      # brand-new, long-lived API key in `raw_key`. That key is not this grant's
+      # token, so nothing the scrubber already knows would redact it: without
+      # this entry it reaches the guest in the clear and Claude Code writes it
+      # into its own files on the topic's disk. With it, the node keeps the key
+      # and the guest's files hold a sentinel, which the proxy substitutes back
+      # on the way out.
+      mint:
+        - host: api.anthropic.com
+          path: /api/oauth/claude_cli/create_api_key
+          field: raw_key
+      source:
+        native: claude-code
+        path: ~/.claude/.credentials.json
+        object: claudeAiOauth
+        access: accessToken
+        refresh: refreshToken
+        expires: expiresAt
+        # Where the granted scopes go when a login inside a sandbox creates
+        # this document. Claude Code refuses an object without them, and the
+        # commit that ends that login is the only place the node learns them.
+        scopes: scopes
+        # The rest of the login Claude Code writes beside its two tokens, and
+        # the only fields of this object that may reach a guest. Named one by
+        # one rather than "everything but the tokens": a provider is free to
+        # put another credential in here, and nothing on the node could tell it
+        # from an account fact.
+        carry: [scopes, subscriptionType, rateLimitTier, refreshTokenExpiresAt]
+      # Claude Code reads only its own credential authority.
+      seed:
+        - path: ~/.claude/.credentials.json
+          object: claudeAiOauth
+          access: accessToken
+          refresh: refreshToken
+          expires: expiresAt
+  opencode-anthropic:
+    oauth:
+      tokenEndpoint: https://platform.claude.com/v1/oauth/token
+      inject:
+        - { domain: api.anthropic.com, scheme: bearer }
+      fields: { access: access_token, refresh: refresh_token }
+      opencode:
+        integration: anthropic
+        method: claude-max
+        carry: [scopes]
+  # A device flow whose poll answers with more than tokens. The user code and
+  # the poll live under accounts/deviceauth; the exchange that turns the poll's
+  # authorization code into a grant is the ordinary oauth/token endpoint.
+  #
+  # `pollSecrets` names the two extra secrets the poll hands back. The runtime
+  # replaces them with sentinels for the connection they arrived on and no
+  # other, so the exchange has to be made on that same connection: a harness
+  # that opens a fresh connection to trade them posts the sentinels, and the
+  # exchange fails. Nothing here can widen that scope — a secret remembered
+  # across connections would be a secret the runtime holds for a whole sandbox
+  # on the strength of one response body.
+  openai:
+    oauth:
+      flow: device
+      tokenEndpoint: https://auth.openai.com/oauth/token
+      device:
+        codeEndpoint: https://auth.openai.com/api/accounts/deviceauth/usercode
+        pollEndpoint: https://auth.openai.com/api/accounts/deviceauth/token
+        # Response-field protection also runs on the final token exchange.
+        # Native V2 extracts account metadata from the sentinel access JWT;
+        # its otherwise-unused ID token must not reach the guest unchanged.
+        pollSecrets: [authorization_code, code_verifier, id_token]
+      inject:
+        - { domain: chatgpt.com, scheme: bearer }
+        - { domain: api.openai.com, scheme: bearer }
+      fields: { access: access_token, refresh: refresh_token }
+      # The access token is a JWT the client decodes to read the account it is
+      # signed in as; an opaque sentinel fails it before the first request.
+      tokenShape: jwt
+      opencode:
+        integration: openai
+        method: chatgpt-headless
+        methods: [chatgpt-headless, chatgpt-browser]
+        carry: [accountID]
+  # A device flow with no refresh grant at all: GitHub answers the poll with one
+  # `access_token` in JSON and nothing to renew it with, so the access and
+  # refresh fields name the same key. Every rotation is a fresh device login,
+  # and a container seeded for this service gets a zero expiry rather than a
+  # date it could trust.
+  #
+  # V2 stores that GitHub OAuth token as both access and refresh with expiry 0.
+  # Login checks entitlement at api.github.com before calling Copilot's API.
+  github-copilot:
+    oauth:
+      flow: device
+      tokenEndpoint: https://github.com/login/oauth/access_token
+      device:
+        # The poll endpoint is the token endpoint, which is what most device
+        # flows do and what the catalog allows.
+        codeEndpoint: https://github.com/login/device/code
+        pollEndpoint: https://github.com/login/oauth/access_token
+      inject:
+        - { domain: api.githubcopilot.com, scheme: bearer }
+        - { domain: api.github.com, scheme: bearer }
+      fields: { access: access_token, refresh: access_token }
+      opencode:
+        integration: github-copilot
+        method: device
+        carry: [apiEndpoint]
+  # A device flow whose endpoints speak form-encoded requests, and whose access
+  # token is a JWT the client reads its own claims out of.
+  xai:
+    oauth:
+      flow: device
+      tokenEndpoint: https://auth.x.ai/oauth2/token
+      device:
+        codeEndpoint: https://auth.x.ai/oauth2/device/code
+        pollEndpoint: https://auth.x.ai/oauth2/token
+        # The native device flow requests openid but does not consume ID tokens.
+        pollSecrets: [id_token]
+      inject:
+        - { domain: api.x.ai, scheme: bearer }
+      fields: { access: access_token, refresh: refresh_token }
+      tokenShape: jwt
+      opencode:
+        integration: xai
+        method: device
+  # Catalogued but not configured in the runtime until its host source and
+  # guest seed mappings are known.
+  opencode:
+    oauth:
+      tokenEndpoint: https://console.opencode.ai/auth/device/token
+      inject:
+        - { domain: console.opencode.ai, scheme: bearer }
+      fields: { access: access_token, refresh: refresh_token }
+  # The repo service — git and gh — not a model provider.
+  github:
+    static:
+      env: GITHUB_TOKEN
+      inject:
+        - { domain: github.com }
+        - { domain: api.github.com }
+  # Refused: providers whose credential no proxy can stand in for. A project
+  # naming one fails its config check with the reason, rather than booting a
+  # guest whose calls are unauthenticated or, worse, carry the real secret.
+  # The reason is the documentation — there is nothing else to say about them.
+  amazon-bedrock:
+    refused: "Bedrock signs each request body with SigV4; a proxy cannot substitute what it cannot sign"
+  google-vertex:
+    refused: "Vertex mints its credential out of band through application-default credentials or the metadata service; nothing crosses the proxy"
+  digitalocean:
+    refused: "opencode's DigitalOcean flow is the implicit grant: the token arrives in a browser URL fragment, never in a response the proxy sees"

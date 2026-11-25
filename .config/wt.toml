@@ -1,0 +1,1 @@
+post-create = "bash .config/worktree-setup.sh {{ primary_worktree_path }} {{ worktree_path }}"

@@ -1,0 +1,46 @@
+{
+  "dockerWorking": {
+    "outcome": "removed"
+  },
+  "dockerVolumes": {
+    "outcome": "failed",
+    "code": "busy",
+    "message": "retained disk remains attached",
+    "leftovers": [
+      "distributed-docker-volumes-tpc_01HZ-v1"
+    ]
+  },
+  "topicId": "tpc_01HZ",
+  "operationId": "clup_01HZ",
+  "generation": 2,
+  "completedAt": "2026-07-28T12:00:00Z",
+  "terminals": {
+    "outcome": "removed"
+  },
+  "vms": {
+    "outcome": "absent"
+  },
+  "snapshots": {
+    "outcome": "failed",
+    "code": "busy",
+    "message": "the runtime still holds the snapshot",
+    "leftovers": [
+      "tpc_01HZ-g2-disk"
+    ]
+  },
+  "prepared": {
+    "outcome": "removed"
+  },
+  "output": {
+    "outcome": "removed"
+  },
+  "signing": {
+    "outcome": "absent"
+  },
+  "sentinels": {
+    "outcome": "removed"
+  },
+  "minted": {
+    "outcome": "removed"
+  }
+}

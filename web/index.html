@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Distributed</title>
+    <meta name="description" content="Sandboxed topics across machines" />
+
+    <!--
+      The policy travels with the bundle rather than with a server, because this
+      app has no server of its own: it is a folder of files, and whoever serves
+      it is not ours to configure. A `<meta>` policy is enforced by the browser
+      exactly as a header is, with one exception noted below.
+
+      `script-src 'self'` is the point of the whole thing. Everything this app
+      executes is a file in this folder — there is no CDN, no analytics, no
+      inline script, and no `eval` — so anything else trying to run is a bug or
+      an injection, and the browser refuses it either way.
+
+      `connect-src` and `media-src` cannot be narrowed. The operator
+      says where their hub is at runtime, and it is a different origin by
+      design; a list written at build time would be a list of hubs this bundle
+      happens to know about, which is not a thing that exists.
+
+      `style-src` has to allow inline styles because xterm.js sizes its renderer
+      by writing a `<style>` element, and a terminal that cannot lay itself out
+      is not a terminal. Nothing else here needs it.
+
+      `frame-ancestors` is deliberately absent: it is ignored in a `<meta>` tag,
+      so claiming it here would read as protection that is not there. The
+      docs/manual-install.md says to send it as a header, which is the only place it works.
+
+      The desktop shell's native operations travel through an isolated preload
+      bridge rather than a network scheme, so they need no exception here.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        media-src * blob:;
+        default-src 'none';
+        script-src 'self';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' data: blob:;
+        font-src 'self';
+        connect-src * ws: wss:;
+        manifest-src 'self';
+        worker-src 'self';
+        base-uri 'none';
+        form-action 'none'
+      "
+    />
+
+    <!--
+      Every path here is relative, like the bundle's own. This app is a folder of
+      files that may be served from a root, from a subdirectory, or out of a
+      desktop shell, and an absolute path would work in exactly one of those.
+    -->
+    <!--
+      The four faces the terminal is drawn in, asked for with the document
+      rather than when a cell first needs one.
+
+      A `@font-face` is fetched lazily: the browser asks for the bold file the
+      first time it has to draw bold, which is after the terminal has already
+      measured and rasterized that row from a stand-in. `ui/faces.ts` repairs
+      that when the file lands; this is what keeps the race short enough for
+      there to be nothing to repair. Four requests, in parallel with the bundle,
+      for the font every session is read in.
+
+      `crossorigin` is not optional even though these are our own files: a font
+      is fetched in CORS mode, and a preload without it is a second, unused
+      download rather than the same one.
+    -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/caskaydia-mono-nf-regular.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/caskaydia-mono-nf-bold.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/caskaydia-mono-nf-italic.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/caskaydia-mono-nf-bold-italic.woff2" />
+
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!--
+      What the browser paints its own furniture with — the bar above the page on
+      a phone, the frame around an installed app. Two of them, because a
+      `theme-color` can carry a media query and the page follows the system
+      until somebody says otherwise: this way a dark desktop gets the right
+      furniture on the first paint rather than a paper-coloured bar that
+      corrects itself once a module has run.
+
+      An operator who overrides the theme is the case these cannot express, and
+      there `ui/theme.ts` writes the colour it resolved into both.
+    -->
+    <meta name="theme-color" content="#efede8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#100f0e" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

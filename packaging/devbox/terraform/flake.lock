@@ -1,0 +1,44 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1794053664,
+        "narHash": "sha256-1rfcgjoORpa3TP972jJkoQcL9Ipz51Ku6Woxoq/LrFY=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c4baab4dfb6397c20425c30441a93edf702cd1b3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c4baab4dfb6397c20425c30441a93edf702cd1b3",
+        "type": "github"
+      }
+    },
+    "nixpkgs-intel-mac": {
+      "locked": {
+        "lastModified": 1793976852,
+        "narHash": "sha256-bWDN3JZcE9ovYoaD0/6WYbMtXYpUu0vd5onpK0pc/SE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "57f1c8965649ce5bcac5118a0d2e41f1fbdc56e5",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "nixpkgs-intel-mac": "nixpkgs-intel-mac"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

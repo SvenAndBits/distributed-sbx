@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+# Bounded managed-Docker journal for a readiness failure: the last 80 entries of
+# this boot, capped at 16 KiB. The node carries none of it — an operator reads
+# the full journal in the sandbox terminal.
+logs() { journalctl --no-pager -b -u docker.service -u docker.socket -u containerd.service -u distributed-docker-storage.service -n 80 --output=short-monotonic | tail -c 16384; }
+fail() { echo "managed Docker: $*" >&2; logs >&2; exit 1; }
+[[ $(id -u) == 0 ]] || fail 'readiness requires root exec'
+[[ $(cat /proc/1/comm) == systemd ]] || fail 'systemd is not PID 1'
+case "${1:?expected on or off}" in
+  on)
+    /usr/local/libexec/distributed-docker-storage || fail 'required ext4 storage unavailable'
+    systemctl start docker.service || fail 'service startup failed'
+    /usr/local/libexec/distributed-docker-storage || fail 'engine startup hid the retained volume mount'
+    systemctl is-active --quiet docker.service containerd.service || fail 'services inactive'
+    info=$(timeout 20 docker info --format '{{.Driver}} {{.DockerRootDir}}') || fail 'docker info failed'
+    [[ $info == 'overlay2 /var/lib/distributed-docker/docker' ]] || fail "unexpected engine storage: $info"
+    ;;
+  off)
+    for unit in docker.service docker.socket containerd.service; do
+      [[ $(systemctl show "$unit" -p LoadState --value) == masked ]] || fail "$unit is not masked"
+      [[ $(systemctl show "$unit" -p ActiveState --value) == inactive ]] || fail "$unit is not inactive"
+    done
+    [[ ! -S /run/docker.sock ]] || fail 'OFF retained a Docker socket'
+    ;;
+  *) fail 'invalid readiness mode' ;;
+esac

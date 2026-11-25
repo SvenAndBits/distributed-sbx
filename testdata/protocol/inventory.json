@@ -1,0 +1,12 @@
+{
+  "gitlabCheckout": {
+    "command": "glab repo clone",
+    "present": true
+  },
+  "checkout": {
+    "command": "gh repo clone",
+    "present": true
+  },
+  "sandboxLogRoot": "/home/operator/.distributed/data/logs",
+  "sandboxDiagnosticsRoot": "/home/operator/.distributed/data/instrumentation"
+}

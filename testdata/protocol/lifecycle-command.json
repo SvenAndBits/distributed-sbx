@@ -1,0 +1,93 @@
+{
+  "project": {
+    "provider": "github",
+    "instance": "https://enterprise.example",
+    "namespace": "acme/payments-api",
+    "upstreamId": null
+  },
+  "revision": 4,
+  "topicId": "tpc_01HZ",
+  "operationId": "opn_01HZ",
+  "kind": "recreate",
+  "generation": 2,
+  "profile": {
+    "image": "ghcr.io/acme/dev:1",
+    "harnesses": [
+      "claude-code"
+    ]
+  },
+  "effectiveSandboxConfig": {
+    "yaml": "bmV0d29yazoKICBhbGxvdzoKICAgIC0gYXBpLmV4YW1wbGUuY29tCg==",
+    "runtimeConfigHash": "v1:runtime",
+    "fileHash": "sha256:file",
+    "hubGeneration": 1758800000123,
+    "hubAllow": [
+      "api.example.com"
+    ]
+  },
+  "relay": {
+    "authority": "relay.example.com:31000",
+    "scheme": "https"
+  },
+  "relayLeases": [
+    {
+      "key": "web",
+      "subdomain": "app",
+      "port": 3000,
+      "address": "127.0.0.1"
+    }
+  ],
+  "repo": "acme/payments-api",
+  "dir": "/home/operator/projects/payments-api",
+  "source": {
+    "sshCloneUrl": "ssh://git@ssh.enterprise.example:2222/acme/payments-api.git",
+    "httpsCloneUrl": "https://enterprise.example/acme/payments-api.git"
+  },
+  "profileHash": "b3f1c2e4",
+  "cleanup": {
+    "dockerWorking": [
+      "distributed-docker-working-tpc_01HZ-g1"
+    ],
+    "terminals": [
+      "trm_01HZ"
+    ],
+    "vms": [
+      "distributed-topic-tpc_01HZ-g1"
+    ],
+    "snapshots": [
+      "distributed-topic-tpc_01HZ-g1"
+    ],
+    "prepared": [
+      "tpc_01HZ-g1"
+    ],
+    "output": [
+      "tpc_01HZ-g1"
+    ],
+    "signing": [
+      "tpc_01HZ-g1"
+    ],
+    "sentinels": [
+      "tpc_01HZ-g1"
+    ],
+    "minted": [
+      "tpc_01HZ-g1"
+    ]
+  },
+  "sandboxStorage": {
+    "settings": {
+      "enabled": true,
+      "capacities": {
+        "rootBytes": 8589934592,
+        "workingBytes": 34359738368,
+        "volumeBytes": 8589934592
+      }
+    },
+    "workingIdentity": "distributed-docker-working-tpc_01HZ-g2",
+    "volumeIdentity": "distributed-docker-volumes-tpc_01HZ-v1",
+    "volumeIncarnation": 1,
+    "volumeExpected": true,
+    "hostReserveBytes": 5368709120
+  },
+  "imageTag": "2.1.0",
+  "mcp": true
+}

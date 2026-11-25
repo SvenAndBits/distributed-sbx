@@ -1,0 +1,166 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/SvenAndBits/distributed-sbx/main/daemon/sandbox/sandbox.schema.json
+# .distributed/sandbox.yaml — this project runs its topics in a microVM.
+# Presence of this file is the opt-in; the operator can opt out per topic.
+
+# OCI image for the VM. Omit it for the default: the combined image,
+# ghcr.io/svenandbits/distributed-sandbox, carrying every shipped harness.
+# A string — or an expression the node
+# evaluates over the checkout at preparation, for a project whose image tag
+# is a hash of the files that built it:
+#   image:
+#     $concat:
+#       - ghcr.io/acme/payments-api-dev:cfg-
+#       - $hashFiles: { files: [devbox.json, devbox.lock], length: 12 }
+image: ghcr.io/acme/payments-api-dev:latest
+
+# Or build one from the project — through host Docker on the node (a weaker
+# trust boundary), with the same `harnesses` declaration. Alone it always
+# builds; beside `image` it is the fallback when the image's registry answers
+# not-found, and the built image keeps the node's own reference. `args`
+# values are expressions like `image`; they land in the image's history and
+# are never secrets.
+build:
+  dockerfile: .distributed/Dockerfile
+  target: harness
+  args:
+    BASE_IMAGE:
+      $concat:
+        - ghcr.io/acme/devbox:cfg-
+        - $hashFiles: { files: [devbox.json, devbox.lock], length: 12 }
+
+# What the topic can run. Required with `image` or `build`, which have to
+# declare what is installed in them; with neither, it narrows the default
+# image's every-shipped-harness support to the subset named. This list is also
+# what selects the topic's logins — see `secrets` below.
+harnesses:
+  - claude-code
+
+cpus: 2
+memory: 2048 # MiB
+
+# Seed fresh managed Docker working disks from the project's declared images.
+# The hub owns the Docker on/off switch; this key only declares cache inputs.
+docker:
+  cache:
+    images: [postgres:16]
+    compose:
+      - file: [compose.yaml, compose.override.yaml]
+        profiles: [dev]
+        services: [db]
+    exclude: ['^ghcr\.io/acme/private/']
+
+# Host-checkout paths the VM may see, read-only, under /mnt/host.
+# An allowlist; nothing is exposed by default.
+host:
+  expose:
+    - compose.override.yaml
+
+# Run in order inside the VM after the clone, cwd = the repo. A failing
+# command fails the topic's preparation.
+setup:
+  - cp /mnt/host/compose.override.yaml .
+  - pnpm install
+
+network:
+  # Egress allowlist. Everything not matched is denied.
+  # Entries: exact host, ".suffix" for a domain and its subdomains,
+  # optionally ":port" (default: 443). A domain name, never a single label:
+  # the runtime reads a bare label as a destination group before it considers
+  # a hostname, so such a rule does something other than what it says and the
+  # config is refused.
+  allow:
+    - registry.npmjs.org
+    - .docker.io
+    - api.staging.acme.dev
+
+env:
+  # Inline, non-secret configuration. Injected into the harness process by
+  # the node, not by microsandbox. Plaintext inside the VM.
+  vars:
+    NODE_ENV: development
+    PAYMENTS_API_BASE: http://localhost:8480
+  # Env files, read from the host checkout, merged in order, vars win.
+  files:
+    - path: .env.development
+    - path: .env.local
+      optional: true # required by default
+
+secrets:
+  # Values come from these files: gitignored, operator-provisioned on the node.
+  sources: [.env.secrets]
+  # Known services, by catalog name: domains and scheme come from the catalog,
+  # static values come from sources; an OAuth entry reads its catalogued node-host
+  # source. An unknown or incompletely configured name fails preparation, and
+  # so does a static service whose value no source above provides.
+  # Only shipped catalog names can be selected. Project-specific secrets use
+  # sources and allow below.
+  #
+  # A harness login — `anthropic` for the claude-code harness above — is not
+  # written here and is refused if it is. Selecting a harness selects its
+  # logins: the node brokers them from the credential document under its own
+  # user's home, and opens the egress they need. A login belongs to the person
+  # and the machine, not to the project.
+  services: [github]
+  # Project-specific: name → allowed hosts. Never a value; the VM only ever
+  # sees a placeholder, substituted on the wire toward these hosts.
+  allow:
+    STRIPE_TEST_KEY: [api.stripe.com]
+
+# GCP is independent of the harness/service catalog above. These declarations
+# request setup, not access: the operator connects Google and approves pinned
+# profile snapshots and separate build mappings for each sandbox topic.
+# Source OAuth credentials and service-account keys never belong in this file,
+# env.files, secrets.sources or host.expose.
+integrations:
+  profiles:
+    staging:
+      gcp:
+        serviceAccount: deployer@staging-project.iam.gserviceaccount.com
+        defaultProject: staging-project # tool default, not an IAM/quota target
+        create: true # only user-managed accounts; creates no project or bucket
+        bindings: # additive resource IAM, not authoritative policies
+          - project: staging-project
+            location: europe-west1
+            repository: images
+            role: roles/artifactregistry.reader
+          - bucket: staging-state
+            role: roles/storage.objectViewer
+      network:
+        # Approved guest egress; not automatically enabled by reading this file.
+        # No configurable OAuth scopes: tokens use cloud-platform, IAM limits access.
+        allow: ["storage.googleapis.com:443", "artifactregistry.googleapis.com:443"]
+      terraform:
+        # Required for create/bindings. Unlike sandbox file paths, may also be
+        # absolute or ../platform-infra/vault.tf; relative to the repository root.
+        # Fully overwritten. Operator owns providers, state, review and apply.
+        output: infrastructure/staging/vault.tf
+    production:
+      gcp:
+        serviceAccount: reader@production-project.iam.gserviceaccount.com
+        defaultProject: production-project
+        # Existing account: omitted create means false. No output means all IAM,
+        # including the human's Token Creator permission, is managed elsewhere.
+      network:
+        allow: ["storage.googleapis.com:443"]
+  registries:
+    # Exact authority for images/FROM, not a URL/path or runtime profile grant.
+    - host: europe-west1-docker.pkg.dev
+      gcp:
+        serviceAccount: image-reader@staging-project.iam.gserviceaccount.com
+        bindings:
+          - project: staging-project
+            location: europe-west1
+            repository: images
+            role: roles/artifactregistry.reader
+      # Also authorize the guest's own docker pull from this host.
+      guest: true
+      terraform:
+        output: infrastructure/staging/vault.tf # combined with staging above
+
+# After connecting Google in the hub, from a topic terminal in the Git checkout:
+# distributed-vault generate-terraform
+# Review generated .tf, provision APIs/resources, then apply with your Terraform.
+# Inside the guest: /opt/distributed/bin/distributed-vault list
+# /opt/distributed/bin/distributed-vault exec staging -- gcloud storage ls gs://staging-state
+# Runtime tokens last 15 minutes and renew on demand; queued build tokens last one hour.
+# Full offline guide: /opt/distributed/share/vault-configuration.md

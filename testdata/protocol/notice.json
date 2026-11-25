@@ -1,0 +1,8 @@
+{
+  "source": "ssh-agent",
+  "key": "unavailable",
+  "topicId": "tpc_01J0",
+  "title": "Sandbox SSH agent unavailable",
+  "detail": "the agent socket is gone",
+  "at": "2026-07-28T12:00:00Z"
+}

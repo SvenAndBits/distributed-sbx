@@ -1,0 +1,25 @@
+{
+  "$comment": "The one terminal both sides draw. protocol/palette.go embeds this for the node, web/src/ui/palette.ts reads it for the hub. Neither declares a colour of its own.",
+  "foreground": "#dcd9cf",
+  "cursor": "#7fb896",
+  "selectionBackground": "#3a3833",
+  "backdrop": { "light": "#141412", "dark": "#0b0b0a" },
+  "ansi": {
+    "black": "#141412",
+    "red": "#cf7f70",
+    "green": "#7fb896",
+    "yellow": "#d9a04a",
+    "blue": "#79a9c4",
+    "magenta": "#b795c4",
+    "cyan": "#7fb5b5",
+    "white": "#dcd9cf",
+    "brightBlack": "#7c7a71",
+    "brightRed": "#e09a8c",
+    "brightGreen": "#96c9ab",
+    "brightYellow": "#e8b96b",
+    "brightBlue": "#96bed4",
+    "brightMagenta": "#c8aad4",
+    "brightCyan": "#9bc7c7",
+    "brightWhite": "#f2efe6"
+  }
+}

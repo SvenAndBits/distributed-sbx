@@ -1,0 +1,4 @@
+# containerd 2.x reads version 2 only through its deprecated migration path.
+version = 3
+root = "/var/lib/distributed-docker/containerd"
+state = "/run/containerd"

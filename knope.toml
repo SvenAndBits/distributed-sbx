@@ -1,0 +1,158 @@
+# What a release is made of.
+#
+# Every change worth telling somebody about arrives as a file in `.changeset/`,
+# written by the pull request that makes the change, while the reason for it is
+# still in somebody's head rather than reconstructed from a diff months later.
+# The prepare-release workflow collects them, works out the version they add up
+# to, folds them into CHANGELOG.md and commits that. `release.yml` runs it on
+# `main`, tags the commit and builds from it; nothing here builds or publishes
+# anything.
+
+[package]
+# Every file in this repository that has a version field is listed here, and the
+# release writes all of them at once.
+#
+# They used to read `0.0.0` — a placeholder meaning "this is not the version,
+# look at the tag" — because the build injects the real one from `git describe`
+# and nothing reads these fields at build time. That works, and it depends
+# entirely on every build going through `make`. The desktop packager reads its
+# own manifest, so that manifest has to carry the released version too.
+#
+# So they carry the real version now. The cost is that knope has to keep three
+# files in step and will refuse the release if they ever disagree, which is the
+# check that makes the whole arrangement safe rather than merely tidy. The tag is
+# still what `release.yml` builds from and still what `git describe` answers.
+#
+# `go.mod` is not one of them, because it has no version field to carry. A Go
+# module's path holds its major and nothing else; the rest of the version is the
+# tag. Listed, knope invents a field by appending `// v2.3.0` to the module line,
+# which buys no guard — it refuses only a v1-shaped path taken to 2.0.0, and from
+# an already-versioned path advances regardless — and costs a real one:
+# `knope --validate` then
+# resolves go.mod's version from the tags, so `make lint` fails in any shallow
+# checkout, which is every CI run.
+#
+# Before the first release they hold `1.0.0-alpha.0`: with no `v*` tag, knope
+# takes the version from these files, and a stable release from a pre-release
+# of 1.0.0 is 1.0.0 whatever the change types are. From `0.x` knope would bump
+# a major change to the next minor, so no `0.x` base reaches 1.0.0.
+# `check-version-base.sh` accepts exactly this base while no tag exists.
+versioned_files = [
+    "web/package.json",
+    "app/package.json",
+    # The plugin manifest is not a file knope knows by name, so it is found by
+    # the version line instead.
+    { path = "plugins/distributed/.claude-plugin/plugin.json", regex = '"version": "(?<version>\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?)"' },
+]
+changelog = "CHANGELOG.md"
+
+# What an operator has to do by hand is its own section, so a change file that
+# only says "clear the token after enrolling" does not have to pretend to be a
+# feature to be written down. It sorts after the change sections rather than
+# before them: that is knope's order, and it is not worth fighting for the sake
+# of where a heading sits. A change file of this type on its own is a patch.
+[[package.extra_changelog_sections]]
+name = "Upgrading"
+types = ["upgrading"]
+
+# And the repository's own bookkeeping is its own section, for the opposite
+# reason: not so that it can be written down, but so that it stops being filed
+# under Fixes.
+#
+# Every contributing pull request writes a change file and there is deliberately
+# no way to skip one — see AGENTS.md, and the gate in ci.yml that holds it. The
+# release commit consumes them instead. What that
+# bought, before this section existed, was a `patch` on every change nothing
+# outside this repository can observe: a change file that gained a heading, a
+# CI step that moved. Each of them arrived in `### Fixes` claiming to be a fix
+# to the product, among the entries that were.
+#
+# That is worse than clutter. A reader who learns that Fixes contains lines
+# they do not care about skims Fixes, and the entry that mattered gets skimmed
+# with them — so the section that carries the most operator-relevant news is
+# the one the noise damages most. A section is skippable in a way an
+# interleaved bullet is not.
+#
+# Nothing is waived by this and that is the point. The file is still required,
+# the description is still required, and the gate still never asks anybody's opinion
+# — the entry simply stops claiming to be something it is not. Typing a real
+# fix as housekeeping is a lie a reviewer can see, which is the same defence
+# the version types have always had against being typed down.
+#
+# It sorts last, after Upgrading, which is where the least urgent thing
+# belongs. A change file of this type on its own is a patch, because knope
+# fixes the semver impact of a custom type at patch: there is no type here that
+# bumps nothing.
+[[package.extra_changelog_sections]]
+name = "Housekeeping"
+types = ["housekeeping"]
+
+# Change files are the only thing that decides a version here.
+#
+# Knope reads conventional commits as well by default, and this repository does
+# not write them: subjects are prose, and a release commit is not a `feat:`. The hole
+# that leaves is a contributor typing `fix:` out of habit — that alone bumps the
+# version and writes a changelog line, with no file in `.changeset/` and nothing
+# for the pull request gate to catch, because the gate reads change files and a
+# commit subject is not one. Off, what is in `.changeset/` is the whole story.
+[changes]
+ignore_conventional_commits = true
+
+[[workflows]]
+name = "prepare-release"
+help_text = "Fold .changeset/ into CHANGELOG.md and the manifests, and commit the release"
+
+# The manifests must still hold the newest release, or the version computed
+# below would be taken from a manifest somebody edited by hand.
+[[workflows.steps]]
+type = "Command"
+command = "packaging/release/check-version-base.sh"
+
+[[workflows.steps]]
+type = "PrepareRelease"
+
+# Knope writes the version into `web/package.json` and leaves the file without a
+# trailing newline, which is the one thing biome's formatter will not have. The
+# release commit would then fail `make lint` on `main`.
+#
+# So the file is put back into shape before the commit is made; `git add -A`
+# below stages it with the major-version rewrite, if there is one.
+# Formatting rather than appending a newline, because what knope will do to a
+# manifest is knope's business and the formatter is the thing that decides what
+# these files look like either way.
+#
+# No shell, because knope runs the command itself rather than handing it to one.
+# `cd` is a builtin, so it would be looked up as a program and die, while `&&`
+# would simply be passed on as an argument and quietly do the wrong thing.
+#
+# `make lint` greps for both, because `knope --validate` accepts either happily
+# and the only other place they show up is a release that has already started.
+[[workflows.steps]]
+type = "Command"
+command = "pnpm --dir web exec biome format --write package.json"
+
+[[workflows.steps]]
+type = "Command"
+command = "pnpm --dir web exec biome format --write ../app/package.json"
+
+[[workflows.steps]]
+type = "Command"
+command = "packaging/release/prepare-go-major.sh $version"
+
+[[workflows.steps]]
+type = "Command"
+command = "git add -A"
+
+# The one commit a release adds to `main`. `release.yml` tags it and pushes
+# both; knope's own Release step is not used, because the GitHub release is
+# created by the workflow's `publish` job, which has the assets.
+[[workflows.steps]]
+type = "Command"
+command = 'git commit -m "chore: release v$version"'
+
+[[workflows]]
+name = "document-change"
+help_text = "Write a change file for the change you just made"
+
+[[workflows.steps]]
+type = "CreateChangeFile"

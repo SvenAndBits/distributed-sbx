@@ -1,0 +1,128 @@
+# The node, as a .deb.
+#
+# Built by `packaging/debs.sh`, which stages the binary for the architecture it
+# is packaging under `dist/staged` and fills in the version and the architecture
+# from the environment. The staging path is spelled out rather than passed in
+# because nfpm expands environment variables in a scalar field but resolves a
+# content glob before it would. Everything about the package is here rather than
+# in the script, so what lands on a machine can be read in one file.
+name: distributed-node
+arch: ${ARCH}
+version: ${VERSION}
+section: devel
+priority: optional
+maintainer: SvenAndBits <noreply@github.com>
+description: |
+  The distributed-sbx node: runs a hub's sandboxed topics in microVMs on this
+  machine and serves their terminals. It reaches its hub by dialling out,
+  so it needs no inbound port and no address of its own.
+homepage: https://github.com/SvenAndBits/distributed-sbx
+license: Proprietary
+
+# Not depended on: Claude Code and OpenCode. The sandbox image carries the
+# harnesses a topic runs; on the host they are only the source of the provider
+# logins the node brokers into a guest, and an operator who logs in by hand in
+# the guest needs neither. `git` and `gh` are only needed by a node that checks
+# repositories out, which is why they are suggested rather than required.
+#
+# libc is the exception. Both architectures ship the sandbox-capable cgo node,
+# so both name a floor: `packaging/debs.sh` measures it out of the artifacts
+# themselves — the higher of the node's and the bundled runtime's — rather than
+# writing down a number nobody re-measures after a toolchain bump. Only a build
+# that is not the shipped one — a rehearsal, or an architecture `SANDBOX_ARCHES`
+# left out — packages the static node and says plain `libc6`, which every Debian
+# machine has. Without the floor the package installs on a distribution too old
+# to run it and fails at exec — the shape of bug the macOS hub shipped twice.
+depends:
+  - ${NODE_LIBC}
+  # Managed sandbox Docker disks are ext4 images the node formats, checks,
+  # grows and repairs itself: mke2fs, e2fsck, resize2fs and dumpe2fs.
+  - e2fsprogs
+  # pam_systemd, which the operator's user manager needs to open its session:
+  # the user unit below, started by a login or by lingering, cannot run
+  # without it, and a minimal Debian or Ubuntu does not carry it.
+  - libpam-systemd
+
+recommends:
+  - git
+suggests:
+  - gh
+  - glab
+
+contents:
+  - src: dist/staged/distributed-node
+    dst: /usr/bin/distributed-node
+    file_info:
+      mode: 0755
+
+  # Operator Terraform generation is a host command on PATH, not a daemon.
+  - src: dist/staged/distributed-vault
+    dst: /usr/bin/distributed-vault
+    file_info:
+      mode: 0755
+
+  - src: dist/staged/distributed-fleet
+    dst: /usr/bin/distributed-fleet
+    file_info:
+      mode: 0755
+
+  # The guest login plugin at share/distributed/opencode-login, which the node
+  # installs into a sandbox guest. `sharedir.Dir` looks one directory up from the
+  # binary, which is exactly /usr/bin to /usr/share.
+  - src: dist/staged/share/distributed
+    dst: /usr/share/distributed
+    type: tree
+
+  # What a sandbox-capable node needs and cannot make for itself, both handed to
+  # packaging as artifacts:
+  #
+  #   distributed-guest_linux_<arch>.img   the raw read-only filesystem image
+  #                                        mounted at /opt/distributed inside
+  #                                        every sandboxed topic's VM (SBX-06,
+  #                                        `packaging/guest-image.sh`)
+  #   runtime/                             msb, libkrunfw and the Go FFI from
+  #                                        the pinned fork release
+  #                                        (`packaging/runtime-fetch.sh`)
+  #
+  # The directory below is `vm.GuestImageDir` and the parent of
+  # `setup.PackagedRuntimeDir` — where the node looks for both before it looks
+  # anywhere else. Carrying the runtime here is what ends provisioning: the
+  # package installs and the node sandboxes a topic, with no Rust build on the
+  # operator's machine.
+  #
+  # A directory tree rather than named files, and that is not tidiness: the
+  # macOS and container nodes are untagged static builds with neither artifact,
+  # and nfpm refuses a content glob that matches nothing. An empty tree lets
+  # every package be built from this same config rather than from a second copy
+  # of every field above.
+  - src: dist/staged/lib
+    dst: /usr/lib/distributed
+    type: tree
+
+  - src: packaging/systemd/distributed-node.service
+    dst: /usr/lib/systemd/system/distributed-node.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/distributed-node.user.service
+    dst: /usr/lib/systemd/user/distributed-node.service
+    file_info:
+      mode: 0644
+
+  # Kept on upgrade: this is where the operator wrote their hub and their
+  # token, and a package has no business replacing it.
+  - src: packaging/node.env
+    dst: /etc/distributed/node.env
+    type: config|noreplace
+    file_info:
+      mode: 0644
+
+  # The licence the package's own metadata claims, where dpkg -L points and
+  # where Debian policy says to look for it.
+  - src: LICENSE
+    dst: /usr/share/doc/distributed-node/copyright
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: packaging/scripts/node-postinstall.sh
+  preremove: packaging/scripts/node-preremove.sh

@@ -1,0 +1,47 @@
+{
+  "lockfile_version": "1",
+  "packages": {
+    "github:NixOS/nixpkgs/nixpkgs-unstable": {
+      "last_modified": "2026-11-06T15:06:19Z",
+      "resolved": "github:NixOS/nixpkgs/4fe25e12eb9f4c744966dd3de5a05246cf098601?lastModified=1793977579&narHash=sha256-WrSODdZFVIs%2FHh2NzC0bY%2BROByi0bATg8WfePX8dPj8%3D"
+    },
+    "terraform@1.17.1": {
+      "last_modified": "2026-11-06T15:06:19Z",
+      "resolved": "github:NixOS/nixpkgs/4fe25e12eb9f4c744966dd3de5a05246cf098601#terraform",
+      "source": "devbox-search",
+      "version": "1.17.1",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/7f88hfvqh1nibyibjp0i9998d8xmiabh-terraform-1.17.1",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/7f88hfvqh1nibyibjp0i9998d8xmiabh-terraform-1.17.1"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/bzrpzzv789hsrpvl0r9bnacw7nd0gf19-terraform-1.17.1",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/bzrpzzv789hsrpvl0r9bnacw7nd0gf19-terraform-1.17.1"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/f8zwrssbac9j2x92i8w08hj8rhpg6pa1-terraform-1.17.1",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/f8zwrssbac9j2x92i8w08hj8rhpg6pa1-terraform-1.17.1"
+        }
+      }
+    }
+  }
+}

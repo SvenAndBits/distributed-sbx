@@ -1,0 +1,96 @@
+{
+  "cols": 100,
+  "rows": 30,
+  "lines": [
+    {
+      "text": "  opencode db                  database tools"
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": "Positionals:"
+    },
+    {
+      "text": "  project  path to start opencode in                                                        [string]"
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": "Options:"
+    },
+    {
+      "text": "  -h, --help          show help                                                            [boolean]"
+    },
+    {
+      "text": "  -v, --version       show version number                                                  [boolean]"
+    },
+    {
+      "text": "      --print-logs    print logs to stderr                                                 [boolean]"
+    },
+    {
+      "text": "      --log-level     log level                 [string] [choices: \"DEBUG\", \"INFO\", \"WARN\", \"ERROR\"]"
+    },
+    {
+      "text": "      --pure          run without external plugins                                         [boolean]"
+    },
+    {
+      "text": "      --port          port to listen on                                        [number] [default: 0]"
+    },
+    {
+      "text": "      --hostname      hostname to listen on                          [string] [default: \"127.0.0.1\"]"
+    },
+    {
+      "text": "      --mdns          enable mDNS service discovery (defaults hostname to 0.0.0.0)"
+    },
+    {
+      "text": "                                                                          [boolean] [default: false]"
+    },
+    {
+      "text": "      --mdns-domain   custom domain name for mDNS service (default: opencode.local)"
+    },
+    {
+      "text": "                                                                [string] [default: \"opencode.local\"]"
+    },
+    {
+      "text": "      --cors          additional domains to allow for CORS                     [array] [default: []]"
+    },
+    {
+      "text": "  -m, --model         model to use in the format of provider/model                          [string]"
+    },
+    {
+      "text": "  -c, --continue      continue the last session                                            [boolean]"
+    },
+    {
+      "text": "  -s, --session       session id to continue                                                [string]"
+    },
+    {
+      "text": "      --fork          fork the session when continuing (use with --continue or --session)  [boolean]"
+    },
+    {
+      "text": "      --prompt        prompt to use                                                         [string]"
+    },
+    {
+      "text": "      --agent         agent to use                                                          [string]"
+    },
+    {
+      "text": "      --auto          auto-approve permissions that are not explicitly denied (dangerous!)"
+    },
+    {
+      "text": "                                                                          [boolean] [default: false]"
+    },
+    {
+      "text": "      --mini          start the minimal interactive interface             [boolean] [default: false]"
+    },
+    {
+      "text": "      --no-replay     disable mini session history replay on resume and after resize       [boolean]"
+    },
+    {
+      "text": "      --replay-limit  cap visible mini replay to the newest N messages                      [number]"
+    },
+    {
+      "text": ""
+    }
+  ]
+}

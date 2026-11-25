@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SvenAndBits/distributed-sbx/main/daemon/sandbox/sandbox.schema.json",
+  "title": "distributed-sbx sandbox configuration",
+  "description": "A project's .distributed/sandbox.yaml. Its presence is the opt-in: the project's topics run in a microVM.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "docker": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Managed Docker cache inputs. The Docker on/off setting belongs to the hub, not this document.",
+      "properties": {
+        "cache": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Images to pre-pull into the project's golden Docker working disk. Later config layers replace this whole key.",
+          "properties": {
+            "images": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "compose": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "description": "Checkout-relative Compose file or ordered list of files, like -f flags.",
+                    "oneOf": [
+                      { "$ref": "#/$defs/relativePath" },
+                      {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": { "$ref": "#/$defs/relativePath" }
+                      }
+                    ]
+                  },
+                  "profiles": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "services": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  }
+                }
+              }
+            },
+            "exclude": {
+              "type": "array",
+              "description": "Go regular expressions matched against image references after Compose evaluation.",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "integrations": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Candidate GCP identities for operator-approved sandbox topic, build and minted-secret grants. Parsing does not grant access or enable network rules.",
+      "properties": {
+        "profiles": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+          },
+          "additionalProperties": { "$ref": "#/$defs/vaultProfile" }
+        },
+        "registries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/vaultRegistry" }
+        },
+        "secrets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/vaultSecret" }
+        }
+      }
+    },
+    "image": {
+      "$ref": "#/$defs/expression",
+      "description": "OCI image for the VM — a string, or an expression the node evaluates over the checkout at preparation ($const, $concat, $hashFiles). Omit it to use the selected default image version and its installed harnesses. Beside build it is pulled first, with the build as the registry's not-found fallback. Requires harnesses."
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dockerfile"],
+      "description": "A Dockerfile the node builds through host Docker before the VM exists — a weaker trust boundary the operator is warned about. Alone it always builds; beside image it is the fallback when the image's registry answers not-found. Requires harnesses.",
+      "properties": {
+        "dockerfile": {
+          "$ref": "#/$defs/relativePath",
+          "description": "Checkout-relative path to the Dockerfile. The build context is always the checkout."
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+          "description": "The stage to stop at, as docker build --target."
+        },
+        "args": {
+          "type": "object",
+          "description": "Build ARG values by name. An argument lands in the image's history: configuration, never a secret.",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": { "$ref": "#/$defs/expression" }
+        }
+      }
+    },
+    "harnesses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["claude-code", "opencode"]
+      },
+      "uniqueItems": true,
+      "minItems": 1,
+      "description": "What the topic can run. Required with image or build to declare the installed harnesses. Otherwise, it narrows the selected default image version's installed harnesses. The topic exposes only the logins for its available harnesses."
+    },
+    "cpus": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Virtual CPUs."
+    },
+    "memory": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Memory in MiB."
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the VM sees of the host checkout.",
+      "properties": {
+        "expose": {
+          "type": "array",
+          "description": "Checkout-relative paths mounted read-only at /mnt/host. Nothing is exposed by default.",
+          "items": { "$ref": "#/$defs/relativePath" }
+        }
+      }
+    },
+    "setup": {
+      "type": "array",
+      "description": "Commands run in order inside the VM after the clone, cwd = the repo.",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "type": "array",
+          "description": "Egress allowlist. Everything not matched is denied.",
+          "items": { "$ref": "#/$defs/host" }
+        },
+        "silence": {
+          "type": "array",
+          "description": "Hide matching denied destinations from actionable lists and counts; traffic remains denied and recorded.",
+          "items": { "$ref": "#/$defs/host" }
+        }
+      }
+    },
+    "relay": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Stable public names for ports in sandboxed topics. The relay's public port is checked by the hub when it arms the topic.",
+      "properties": {
+        "leases": {
+          "type": "array",
+          "description": "Port, key, subdomain and environment names must be unique across the list; the node checks guest-local address ownership when opening the port.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["port", "key"],
+            "properties": {
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "key": { "$ref": "#/$defs/relayLabel" },
+              "subdomain": { "$ref": "#/$defs/relayLabel", "description": "Defaults to key." },
+              "address": { "type": "string", "description": "Numeric loopback, wildcard or guest-local IP address. Omit to select any local listener on the port." },
+              "env": {
+                "type": "array",
+                "description": "URL environment names. Omit or use [] for DISTRIBUTED_RELAY_<KEY>, with hyphens changed to underscores. Names cannot overlap env.vars, secrets.allow, minted secrets, other leases or guest-reserved variables.",
+                "items": { "$ref": "#/$defs/envName" },
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Plaintext configuration for the harness process. Not for secrets.",
+      "properties": {
+        "vars": {
+          "type": "object",
+          "description": "Inline, non-secret variables.",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": { "type": "string" }
+        },
+        "files": {
+          "type": "array",
+          "description": "Env files read from the host checkout, merged in order; vars win.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": { "$ref": "#/$defs/relativePath" },
+              "optional": {
+                "type": "boolean",
+                "description": "A file that may be absent. Files are required by default."
+              }
+            }
+          }
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The project's own credentials: a whitelist, never a value.",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "description": "Gitignored, operator-provisioned env files the values come from.",
+          "items": { "$ref": "#/$defs/relativePath" }
+        },
+        "services": {
+          "type": "array",
+          "description": "Catalog service names. Selection enables the service's network-only support hosts and credential grant; an unknown name fails preparation.",
+          "items": { "type": "string", "pattern": "^[a-z0-9_-]+$" }
+        },
+        "allow": {
+          "type": "object",
+          "description": "Project-specific value name to the hosts it may travel to.",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/host" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vaultProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gcp"],
+      "properties": {
+        "gcp": { "$ref": "#/$defs/gcpIdentity" },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allow": { "type": "array", "items": { "$ref": "#/$defs/host" } }
+          }
+        },
+        "terraform": { "$ref": "#/$defs/vaultTerraform" }
+      },
+      "allOf": [{ "$ref": "#/$defs/vaultSetupOutput" }]
+    },
+    "vaultRegistry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "gcp"],
+      "properties": {
+        "host": {
+          "$ref": "#/$defs/host",
+          "pattern": "^[a-z0-9][a-z0-9.:-]*$",
+          "description": "Exact lowercase registry hostname with an optional port. Conflicting service-account mappings for the same host are refused."
+        },
+        "gcp": { "$ref": "#/$defs/gcpIdentity" },
+        "guest": {
+          "type": "boolean",
+          "description": "Also authorize the guest's own Docker pulls from this host, through the docker-credential-distributed helper, using short-lived minted tokens. Defaults to false, which serves the node's image build alone. Changing it retires the approval, so the operator approves the mapping again."
+        },
+        "terraform": { "$ref": "#/$defs/vaultTerraform" }
+      },
+      "allOf": [{ "$ref": "#/$defs/vaultSetupOutput" }]
+    },
+    "vaultSecret": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "gcp"],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/envName",
+          "description": "A secrets.allow name whose value the hub mints by impersonating the identity below, instead of reading it from secrets.sources. The name must be declared in secrets.allow, which says which hosts the value may travel to. A minted secret must exist when the VM boots: adding one to a running topic needs a restart."
+        },
+        "gcp": { "$ref": "#/$defs/gcpIdentity" },
+        "terraform": { "$ref": "#/$defs/vaultTerraform" }
+      },
+      "allOf": [{ "$ref": "#/$defs/vaultSetupOutput" }]
+    },
+    "vaultTerraform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output": {
+          "type": "string",
+          "description": "Local native-HCL .tf output filename, relative to the repository root or absolute. Empty means no generation for a reference-only entry. Existing files are overwritten; removed destinations are left untouched.",
+          "pattern": "^$|\\.tf$",
+          "not": { "pattern": "(^\\s+|\\s+$|[\\x00\\r\\n])" }
+        }
+      }
+    },
+    "vaultSetupOutput": {
+      "if": {
+        "properties": {
+          "gcp": {
+            "anyOf": [
+              { "required": ["create"], "properties": { "create": { "const": true } } },
+              { "required": ["bindings"], "properties": { "bindings": { "minItems": 1 } } }
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": ["terraform"],
+        "properties": {
+          "terraform": { "required": ["output"], "properties": { "output": { "minLength": 1 } } }
+        }
+      }
+    },
+    "gcpProject": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9]|[1-9][0-9]*)$"
+    },
+    "gcpIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["serviceAccount"],
+      "properties": {
+        "serviceAccount": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{0,61}[a-z0-9]\\.iam|[1-9][0-9]*-compute@developer|[a-z][a-z0-9-]*[a-z0-9]@appspot|[1-9][0-9]*@(cloudservices|cloudbuild))\\.gserviceaccount\\.com$"
+        },
+        "defaultProject": {
+          "anyOf": [{ "$ref": "#/$defs/gcpProject" }, { "const": "" }],
+          "description": "Optional tool default, not an implicit IAM target or quota-project selection."
+        },
+        "create": { "type": "boolean", "default": false },
+        "bindings": { "type": "array", "items": { "$ref": "#/$defs/gcpIAMBinding" } }
+      },
+      "if": { "required": ["create"], "properties": { "create": { "const": true } } },
+      "then": {
+        "properties": {
+          "serviceAccount": {
+            "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\.iam\\.gserviceaccount\\.com$",
+            "not": { "pattern": "@(gcp-sa-|container-engine-robot\\.|serverless-robot-prod\\.)" }
+          }
+        }
+      }
+    },
+    "gcpIAMBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role"],
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^(roles/[a-zA-Z0-9_.]+|projects/[a-z0-9-]+/roles/[a-zA-Z0-9_.]+|organizations/[0-9]+/roles/[a-zA-Z0-9_.]+)$"
+        },
+        "project": { "$ref": "#/$defs/gcpProject" },
+        "location": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "repository": { "type": "string", "pattern": "^([a-z][a-z0-9-]*|gcr\\.io|us\\.gcr\\.io|eu\\.gcr\\.io|asia\\.gcr\\.io)$" },
+        "bucket": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 222,
+          "pattern": "^[a-z0-9][a-z0-9._-]*[a-z0-9]$"
+        }
+      },
+      "oneOf": [
+        { "required": ["project"], "not": { "anyOf": [{ "required": ["location"] }, { "required": ["repository"] }, { "required": ["bucket"] }] } },
+        { "required": ["project", "location", "repository"], "not": { "required": ["bucket"] } },
+        { "required": ["bucket"], "not": { "anyOf": [{ "required": ["project"] }, { "required": ["location"] }, { "required": ["repository"] }] } }
+      ]
+    },
+    "relayLabel": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "envName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "expression": {
+      "description": "A computed string: a plain scalar is a constant; a mapping carries exactly one operator. Evaluation is a pure function of the checkout — no environment, no clock, no network.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$const": { "type": "string" }
+          },
+          "required": ["$const"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$concat": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/expression" }
+            }
+          },
+          "required": ["$concat"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$hashFiles": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["files"],
+              "description": "The first `length` hex characters of the SHA-256 over the matched tracked files' contents, concatenated in byte-sorted path order — reproducible in CI with `git ls-files <patterns> | LC_ALL=C sort | xargs cat | sha256sum`. Not GitHub Actions' hashFiles().",
+              "properties": {
+                "files": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/relativePath" }
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64
+                }
+              }
+            }
+          },
+          "required": ["$hashFiles"]
+        }
+      ]
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A path inside the checkout: relative, and not escaping it.",
+      "not": {
+        "anyOf": [
+          { "pattern": "^[/~]" },
+          { "pattern": "(^|/)\\.\\.(/|$)" },
+          { "pattern": "^[\\x09\\x0a\\x0b\\x0c\\x0d\\x20]*$" }
+        ]
+      }
+    },
+    "host": {
+      "type": "string",
+      "description": "An exact hostname, or a leading-dot suffix matching a domain and its subdomains, each with an optional \":port\". IP literals are not allowed, and neither is a single label: the runtime reads a bare label as a destination group before it considers a hostname, so such a rule does something other than what it says.",
+      "pattern": "^(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+)(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?$",
+      "not": {
+        "pattern": "^\\.?(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]?|0)(?::[0-9]+)?$"
+      }
+    }
+  }
+}

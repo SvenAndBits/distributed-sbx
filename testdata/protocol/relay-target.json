@@ -1,0 +1,7 @@
+{
+  "topicId": "tpc_01HZ",
+  "port": 5173,
+  "scheme": "http",
+  "publicHost": "k7f3q9.proxy.distributed.example",
+  "rewriteHost": false
+}

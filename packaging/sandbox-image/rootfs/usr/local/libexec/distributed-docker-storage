@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+fail() { echo "managed Docker storage: $*" >&2; exit 1; }
+working=/var/lib/distributed-docker
+volumes=$working/docker/volumes
+for path in "$working" "$volumes"; do
+  # Defend the disks: an existing directory (or root overlay) is not an attachment.
+  [[ $(findmnt --first-only --target "$path" --noheadings --output TARGET) == "$path" ]] || fail "$path must be a visible mountpoint"
+  [[ $(stat -f -c %T "$path") == ext2/ext3 ]] || fail "$path must be on ext4"
+  [[ $(findmnt --first-only --target "$path" --noheadings --output FSTYPE) == ext4 ]] || fail "$path must be an ext4 mount"
+  options=$(findmnt --first-only --target "$path" --noheadings --output OPTIONS)
+  [[ ,$options, == *,rw,* ]] || fail "$path must be writable"
+done
+[[ $(stat -c %d "$working") != "$(stat -c %d "$volumes")" ]] || fail 'working and volumes must be distinct visible filesystems'
+mkdir -p "$working/containerd"

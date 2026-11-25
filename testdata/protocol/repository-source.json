@@ -1,0 +1,4 @@
+{
+  "sshCloneUrl": "ssh://deploy@ssh.enterprise.example:2222/acme/api.git",
+  "httpsCloneUrl": "https://enterprise.example/acme/api.git"
+}
