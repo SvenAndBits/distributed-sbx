@@ -632,7 +632,7 @@ sandbox-managed-image: ## Build the sandbox image recipe and save it as the arch
 deb: plugins ## Build .deb packages for the node, the hub and the doctor, for amd64 and arm64
 	VERSION=$(VERSION) packaging/debs.sh
 
-tarball: build ## Build the release tarballs: the daemons and the doctor, every platform
+tarball: build ## Build the release tarballs: the daemons, the doctor and the Claude Desktop helper, every platform
 	VERSION=$(VERSION) packaging/tarballs.sh
 
 brew: tarball ## Render the Homebrew formulae from the tarballs' checksums
