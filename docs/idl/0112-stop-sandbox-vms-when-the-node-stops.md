@@ -63,7 +63,9 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   `vm.Reconciliation` still reports such a VM only as `Stopped`, and
   `TestEachHalfOfAnInterruptedDeleteRecoversOnTheNextStart` is unchanged.
 - The hub's `stopped` evidence means a prepared record and no running VM, whether the disk is a
-  snapshot, a stopped VM or both.
+  snapshot, a stopped VM or both. Hubd applies a reconnect report's evidence even when the report
+  also carries the last operation's cleanup proof, already checked when that operation completed, or
+  a storage observation older than the periodic samples; both used to reject the whole report.
 - macOS: launchd sends SIGTERM to the node and kills it 20 seconds later, the default exit timeout,
   which Homebrew's service definition cannot set. A Mac node therefore has 20 seconds, not 60, to
   stop its VMs; what launchd does with a VM still stopping at that point is not tested.

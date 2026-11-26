@@ -4,4 +4,4 @@ default: patch
 
 ### Topic state after a node reconnects
 
-Hubd no longer discards a node's reconnect report for a topic whose last operation was Destroy & recreate, Stop or Delete Docker data, so such a topic's state follows its VM after a node restart. Hubd now logs reconnect and idle-stop reports it ignores as stale.
+Hubd no longer discards a node's reconnect report because it carries the cleanup proof of a completed Destroy & recreate, Stop or Delete Docker data, or a storage observation older than the latest periodic one. Such reports were dropped whole, so a topic stayed ready after its VM had stopped with the node. Hubd now logs reconnect and idle-stop reports it ignores as stale.
