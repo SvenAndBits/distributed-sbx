@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
 	"github.com/SvenAndBits/distributed-sbx/hubd/relay"
@@ -150,6 +151,8 @@ func componentChecks(ctx context.Context, m Machine, installation *Installation)
 		results = append(results, found...)
 	case App:
 		results = append(results, appHubChecks(*installation)...)
+	case ClaudeDesktop:
+		results = append(results, claudeDesktopChecks(ctx, m, *installation, time.Now())...)
 	case Doctor, Install:
 	}
 
