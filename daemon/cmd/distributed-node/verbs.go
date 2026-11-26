@@ -436,11 +436,17 @@ func newResetCommand(out *output, newReaper reaperFor, host setup.Host) *cobra.C
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			root, err := resetDataRoot(cmd.Context(), host, setup.Scope(service), dataDir)
+			target, err := resetTargetFor(cmd.Context(), host, setup.Scope(service), dataDir,
+				credentials, cmd.Flags().Changed("credentials"))
 			if err != nil {
 				return err
 			}
-			result, err := reset(cmd.Context(), credentials, root, newReaper, out.human())
+			if target.owner != nil {
+				if err := becomeOwner(target.owner); err != nil {
+					return err
+				}
+			}
+			result, err := reset(cmd.Context(), target.credentials, target.root, newReaper, out.human())
 			if !out.json {
 				return err
 			}
@@ -462,9 +468,8 @@ func newResetCommand(out *output, newReaper reaperFor, host setup.Host) *cobra.C
 		},
 	}
 
-	cmd.Flags().StringVar(&credentials, "credentials",
-		env("DISTRIBUTED_CREDENTIALS", defaultCredentialsPath()),
-		"the credential file to delete")
+	cmd.Flags().StringVar(&credentials, "credentials", "",
+		"the credential file to delete; the configured daemon's own if not given")
 	cmd.Flags().StringVar(&dataDir, "data-dir", "",
 		"the node's data root, whose runtime home is swept; the configured daemon's own if empty")
 	cmd.Flags().StringVar(&service, "service", "",

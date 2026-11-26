@@ -1292,3 +1292,45 @@ func TestNodeEnvironNamesOnlyTheNodesRuntimeHome(t *testing.T) {
 		t.Fatalf("environment lost unrelated entries: %v", without)
 	}
 }
+
+// With --service system and no --credentials, reset deletes the system daemon's
+// credential under its home, as enroll writes it, and sweeps that daemon's data
+// root — not root's own ~/.distributed.
+func TestResetServiceSystemResolvesTheSystemDaemonsCredentialAndDataRoot(t *testing.T) {
+	// The invoking user's home, which a wrong default would delete from.
+	t.Setenv("HOME", t.TempDir())
+
+	m := newTestMachine(t)
+	daemonHome, err := daemonHome(m.host, setup.System)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials := filepath.Join(daemonHome, ".distributed", "credentials.json")
+	if err := os.MkdirAll(filepath.Dir(credentials), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(credentials, []byte(`{"version":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var swept setup.DataRoot
+	out := &output{stdout: io.Discard, json: true}
+	cmd := newResetCommand(out, func(_ context.Context, root setup.DataRoot) (sandboxReaper, error) {
+		swept = root
+		return nil, nil
+	}, m.host)
+	cmd.SetArgs([]string{"--service", "system"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+	if err := cmd.ExecuteContext(t.Context()); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+
+	if _, err := os.Stat(credentials); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the system daemon's credential is still there: %v", err)
+	}
+	if want := setup.DefaultDataRoot(daemonHome); swept != want {
+		t.Errorf("reset swept %q, want the system daemon's %s", swept, want)
+	}
+}

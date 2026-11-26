@@ -1109,3 +1109,50 @@ func TestWhatTheMachineCanDoIsAskedOfTheDaemonsEnvironment(t *testing.T) {
 		t.Error("the daemon's PATH was left behind in this process")
 	}
 }
+
+// A node.env that already names a hub does not stop enrol from asking the hub
+// on this machine: with no --hub, no token and no credential to present, the
+// hubd answering on loopback is asked for a token, whatever the file says.
+func TestEnrollingWithAHubInNodeEnvStillAsksTheHubOnThisMachine(t *testing.T) {
+	hub := newRealHub(t, "")
+	m := newTestMachine(t)
+
+	path, err := m.host.EnvPath(setup.Node, setup.User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setup.MergeEnv(path, map[string]string{"DISTRIBUTED_HUB": "wss://elsewhere.example/enroll"}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	err = runEnroll(t.Context(), enrollOptions{credentials: m.credentialPath(), projectDir: "/srv/work"},
+		m.host, []string{hub.base}, &out, &out, strings.NewReader(hubPassword+"\n"))
+	if err != nil {
+		t.Fatalf("runEnroll: %v\n%s", err, out.String())
+	}
+	if m.credentials(t).Credential == "" {
+		t.Fatalf("nothing was enrolled:\n%s", out.String())
+	}
+	if got := hub.nodeCount(t); got != 1 {
+		t.Errorf("the hub has %d nodes, want 1", got)
+	}
+}
+
+// An explicit --hub keeps its meaning: it is used, and no hub on this machine
+// is asked in its place.
+func TestEnrollingWithAnExplicitHubDoesNotAskTheHubOnThisMachine(t *testing.T) {
+	local := newRealHub(t, "")
+	m := newTestMachine(t)
+
+	var out bytes.Buffer
+	err := runEnroll(t.Context(), enrollOptions{
+		hub: "wss://elsewhere.example/enroll", credentials: m.credentialPath(), projectDir: "/srv/work",
+	}, m.host, []string{local.base}, &out, &out, strings.NewReader(hubPassword+"\n"))
+	if err == nil || !strings.Contains(err.Error(), "nothing to present") {
+		t.Fatalf("runEnroll = %v, want the refusal to enrol with a hub somewhere else", err)
+	}
+	if got := local.nodeCount(t); got != 0 {
+		t.Errorf("the hub on this machine has %d nodes, want 0", got)
+	}
+}

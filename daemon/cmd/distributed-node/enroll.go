@@ -122,7 +122,10 @@ func enroll(
 	// and never did — so letting it outrank /etc/distributed/node.env is one more
 	// way to configure the wrong thing, and `configure` would then write the
 	// wrong value into the daemon's own file permanently.
-	opts.hub = firstOf(opts.hub, ambient("DISTRIBUTED_HUB", scope), configured["DISTRIBUTED_HUB"])
+	// A hub the operator named, here or in this shell, as opposed to the one the
+	// daemon's environment file remembers from an earlier enrol.
+	named := firstOf(opts.hub, ambient("DISTRIBUTED_HUB", scope))
+	opts.hub = firstOf(named, configured["DISTRIBUTED_HUB"])
 	opts.projectDir = firstOf(opts.projectDir,
 		ambient("DISTRIBUTED_PROJECT_DIR", scope), configured["DISTRIBUTED_PROJECT_DIR"])
 
@@ -162,7 +165,13 @@ func enroll(
 		return enrollResult{}, fmt.Errorf("read this machine's identity: %w", err)
 	}
 
-	hub, base, err := findHub(ctx, opts.hub, known.Hub, probes, stdout)
+	remembered := firstOf(configured["DISTRIBUTED_HUB"], known.Hub)
+	// Whether this enrol has no token and no credential for the remembered hub,
+	// so the hub on this machine, if there is one, is asked for a token.
+	needsToken := opts.token == "" &&
+		!(known.Hub == remembered && known.Credential != "" && !opts.newIdentity)
+
+	hub, base, err := findHub(ctx, named, remembered, needsToken, probes, stdout)
 	if err != nil {
 		return enrollResult{}, err
 	}
@@ -643,15 +652,24 @@ func describeThisMachine(
 // findHub settles which hub this machine is being enrolled with, and where its
 // HTTP API is if that is somewhere this command can reach.
 //
-// In order: what the operator said, what this machine already remembers, and
-// then loopback. The last is the single-machine install — a hub and a node on
-// one computer, where the address is not something anybody should have to look
-// up in a browser.
+// In order: what the operator said, the hub on this machine when a token has to
+// be obtained, what this machine already remembers, and then loopback. The
+// loopback probe is the single-machine install — a hub and a node on one
+// computer, where the address is not something anybody should have to look up in
+// a browser. It outranks a remembered hub only when askLocal is set, because a
+// remembered hub with a credential to present needs no token, while one without
+// would otherwise block asking the hub that is running here.
 func findHub(
-	ctx context.Context, asked, remembered string, probes []string, stdout io.Writer,
+	ctx context.Context, asked, remembered string, askLocal bool, probes []string, stdout io.Writer,
 ) (hub, base string, err error) {
 	if asked != "" {
 		return asked, httpBase(asked), nil
+	}
+
+	if remembered != "" && askLocal {
+		if found, hello, err := probeLoopback(ctx, probes); err == nil {
+			return announceLocalHub(stdout, found, hello)
+		}
 	}
 
 	if remembered != "" {
@@ -668,6 +686,12 @@ func findHub(
 		return "", "", err
 	}
 
+	return announceLocalHub(stdout, found, hello)
+}
+
+// announceLocalHub says which hub answered on this machine and returns its
+// enrollment endpoint and HTTP base.
+func announceLocalHub(stdout io.Writer, found string, hello hublink.Hello) (hub, base string, err error) {
 	if err := announce(stdout, "found %s %s on this machine at %s\n",
 		hello.Product, hello.Version, found); err != nil {
 		return "", "", err
