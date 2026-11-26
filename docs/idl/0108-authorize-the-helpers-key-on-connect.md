@@ -28,8 +28,11 @@ in hubd's database.
 
 The operator bearer already authorizes the request; the public key in the same request needs no
 separate trust decision and no stored state in hubd. Writing it on connect works for running topics
-without a restart. A root-owned file keeps guest processes running as the image user from adding
-keys of their own.
+without a restart. The file is root-owned because sshd's `StrictModes` refuses an authorized-keys
+file, or a directory above it, that another user than root or the login user can write. It is not a
+boundary against the guest: a key a guest process added would only let the operator's side log in as
+the user that process already runs as, and guest root, which the default image's `docker` group
+reaches, is not a boundary this design defends.
 
 ## Notes
 
