@@ -1,19 +1,22 @@
 package vm
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/SvenAndBits/distributed-sbx/daemon/files"
 )
 
-// The command the guest runs quotes every name it was given, so a filename
-// carrying shell syntax is one word rather than a parse. The proof is the
+// The names are positional parameters, so a filename carrying shell syntax
+// is one word rather than a parse. The proof is the
 // real thing: a POSIX shell runs the command against a real directory of
 // those names and answers a time for each.
-func TestModTimesCommandSurvivesNamesThatAreShellSyntax(t *testing.T) {
+func TestModTimesArgsSurvivesNamesThatAreShellSyntax(t *testing.T) {
 	requireGNUStat(t)
 
 	names := trickyNames()
@@ -25,7 +28,7 @@ func TestModTimesCommandSurvivesNamesThatAreShellSyntax(t *testing.T) {
 		}
 	}
 
-	out, err := exec.CommandContext(t.Context(), "sh", "-c", modTimesCommand(dir, names)).Output()
+	out, err := exec.CommandContext(t.Context(), "sh", modTimesArgs(dir, names)...).Output()
 	if err != nil {
 		t.Fatalf("running the command: %v", err)
 	}
@@ -41,9 +44,9 @@ func TestModTimesCommandSurvivesNamesThatAreShellSyntax(t *testing.T) {
 	}
 }
 
-// The directory itself is quoted too — a browser rooted somewhere with a
+// The directory is a positional parameter too — a browser rooted somewhere with a
 // space or a quote in its path is an ordinary case, not an exotic one.
-func TestModTimesCommandQuotesTheDirectory(t *testing.T) {
+func TestModTimesArgsQuotesTheDirectory(t *testing.T) {
 	requireGNUStat(t)
 
 	dir := filepath.Join(t.TempDir(), "a dir's name")
@@ -54,8 +57,8 @@ func TestModTimesCommandQuotesTheDirectory(t *testing.T) {
 		t.Fatalf("seeding a.txt: %v", err)
 	}
 
-	out, err := exec.CommandContext(t.Context(), "sh", "-c",
-		modTimesCommand(dir, []string{"a.txt"})).Output()
+	out, err := exec.CommandContext(t.Context(), "sh",
+		modTimesArgs(dir, []string{"a.txt"})...).Output()
 	if err != nil {
 		t.Fatalf("running the command: %v", err)
 	}
@@ -67,7 +70,7 @@ func TestModTimesCommandQuotesTheDirectory(t *testing.T) {
 // An entry that went away between the listing and the stat costs its own date
 // and nothing else: the shell still frames its name, with an empty field
 // behind it.
-func TestModTimesCommandKeepsThePairsAroundAMissingEntry(t *testing.T) {
+func TestModTimesArgsKeepsThePairsAroundAMissingEntry(t *testing.T) {
 	requireGNUStat(t)
 
 	dir := t.TempDir()
@@ -77,8 +80,8 @@ func TestModTimesCommandKeepsThePairsAroundAMissingEntry(t *testing.T) {
 		}
 	}
 
-	out, err := exec.CommandContext(t.Context(), "sh", "-c",
-		modTimesCommand(dir, []string{"a.txt", "gone.txt", "b.txt"})).Output()
+	out, err := exec.CommandContext(t.Context(), "sh",
+		modTimesArgs(dir, []string{"a.txt", "gone.txt", "b.txt"})...).Output()
 	if err != nil {
 		t.Fatalf("running the command: %v", err)
 	}
@@ -86,6 +89,37 @@ func TestModTimesCommandKeepsThePairsAroundAMissingEntry(t *testing.T) {
 	times := parseModTimes(string(out))
 	if len(times) != 2 || times["a.txt"].IsZero() || times["b.txt"].IsZero() {
 		t.Fatalf("answered %v, want a.txt and b.txt only", times)
+	}
+}
+
+// A full listing of long names stays within the guest's argument limits: each
+// name is its own argument, so no single argument grows with the listing, and
+// the whole run answers a time for every name. The names used to be part of the
+// script, one argument Linux caps at 128 KiB.
+func TestModTimesArgsCarryAFullListingOfLongNames(t *testing.T) {
+	requireGNUStat(t)
+
+	dir := t.TempDir()
+	names := make([]string, files.MaxEntries)
+	for i := range names {
+		names[i] = fmt.Sprintf("%04d-%s", i, strings.Repeat("n", 200))
+		if err := os.WriteFile(filepath.Join(dir, names[i]), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	args := modTimesArgs(dir, names)
+	for _, arg := range args {
+		if len(arg) > 4096 {
+			t.Fatalf("an argument is %d bytes; each should be the script, the directory or one name", len(arg))
+		}
+	}
+	out, err := exec.CommandContext(t.Context(), "sh", args...).Output()
+	if err != nil {
+		t.Fatalf("running the command: %v", err)
+	}
+	if times := parseModTimes(string(out)); len(times) != len(names) {
+		t.Errorf("answered %d names, want %d", len(times), len(names))
 	}
 }
 

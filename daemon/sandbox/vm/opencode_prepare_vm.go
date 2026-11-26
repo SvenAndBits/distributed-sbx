@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
@@ -75,11 +76,35 @@ const guestHelperOutputLimit = 4 << 20
 // stdin and answers its stdout, the tail of its stderr and its exit code. An
 // error is a helper that did not run to an exit.
 func guestHelper(ctx context.Context, sb *microsandbox.Sandbox, verb string, env map[string]string, body []byte) (stdout []byte, stderr string, exit int, resultErr error) {
+	return guestStdinExec(ctx, sb, LayerBinary, []string{verb}, env, body)
+}
+
+// guestStdinChunk bounds one stdin write: the SDK base64-frames each write
+// into a single native call, so a large body travels in pieces.
+const guestStdinChunk = 32 << 10
+
+// guestStdinExec runs cmd with args as the image user, with body on its stdin,
+// and answers its stdout, stderr and exit code, each bounded by
+// guestHelperOutputLimit. Content that may be large travels this way, never in
+// args or env, which Linux caps at 128 KiB per string. An error is a command
+// that did not run to an exit.
+//
+// A command that exits before it has read all of stdin, such as a script whose
+// first step failed, answers with its own stderr and exit status: a failed send
+// does not stop the receive, and with a non-zero exit the send error is the
+// consequence, not the cause, and is dropped. Only a command that exits 0 after
+// a failed send is an error, since it acted on incomplete input.
+//
+// Disk integrity: error text is chosen by what the callers' strings can hold.
+// The body may be a credential, so a send failure stays opaque. The args and
+// env of both callers (the node binary's verb, the seed script's path and size)
+// carry no secret, so a failed start keeps its cause.
+func guestStdinExec(ctx context.Context, sb *microsandbox.Sandbox, cmd string, args []string, env map[string]string, body []byte) (stdout []byte, stderr string, exit int, resultErr error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	handle, err := sb.ExecStream(ctx, LayerBinary, []string{verb}, microsandbox.WithExecEnv(env), microsandbox.WithExecStdinPipe())
+	handle, err := sb.ExecStream(ctx, cmd, args, microsandbox.WithExecEnv(env), microsandbox.WithExecStdinPipe())
 	if err != nil {
-		return nil, "", 0, errors.New("start failed")
+		return nil, "", 0, fmt.Errorf("start failed: %w", err)
 	}
 	defer func() {
 		if err := handle.Close(); err != nil {
@@ -92,20 +117,28 @@ func guestHelper(ctx context.Context, sb *microsandbox.Sandbox, verb string, env
 	}
 	sent := make(chan error, 1)
 	go func() {
-		n, err := sink.WriteCtx(ctx, body)
-		if err == nil && n != len(body) {
-			err = errors.New("short stdin write")
+		var err error
+		for chunk := range slices.Chunk(body, guestStdinChunk) {
+			var n int
+			n, err = sink.WriteCtx(ctx, chunk)
+			if err == nil && n != len(chunk) {
+				err = errors.New("short stdin write")
+			}
+			if err != nil {
+				break
+			}
 		}
-		err = errors.Join(err, sink.Close())
-		if err != nil {
-			cancel()
-		}
-		sent <- err
+		sent <- errors.Join(err, sink.Close())
 	}()
+	// Every return stops the sender, so a command that never reads its input
+	// does not leave the goroutine blocked; the result of a send that ended
+	// before the command did is read after Done.
+	var sendErr error
+	sendDone := false
 	defer func() {
 		cancel()
-		if err := <-sent; err != nil {
-			resultErr = errors.Join(resultErr, errors.New("send input failed"))
+		if !sendDone {
+			<-sent
 		}
 	}()
 	var output bytes.Buffer
@@ -136,6 +169,15 @@ func guestHelper(ctx context.Context, sb *microsandbox.Sandbox, verb string, env
 		case microsandbox.ExecEventDone:
 			if !exited {
 				return nil, "", 0, errors.New("ended without an exit code")
+			}
+			if exit != 0 {
+				return output.Bytes(), diagnostics.String(), exit, nil
+			}
+			// The command is gone, so a send still under way fails rather than
+			// blocks; cancelling here could cut a finished send's close short.
+			sendErr, sendDone = <-sent, true
+			if sendErr != nil {
+				return nil, "", 0, errors.New("send input failed")
 			}
 			return output.Bytes(), diagnostics.String(), exit, nil
 		}

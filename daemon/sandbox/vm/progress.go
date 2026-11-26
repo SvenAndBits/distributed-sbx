@@ -3,6 +3,8 @@ package vm
 import (
 	"fmt"
 	"strings"
+
+	"github.com/SvenAndBits/distributed-sbx/protocol"
 )
 
 // The phases a preparation moves through, in the order it moves through them.
@@ -56,6 +58,10 @@ type Progress struct {
 	// Output is a chunk of the phase's stdout or stderr, empty on the report
 	// that announces the phase.
 	Output string
+	// Notice, when set, is a condition the operator is told about that failed
+	// nothing, such as a malformed guest document moved aside. Phase and Output
+	// are then empty. The caller adds the topic.
+	Notice *protocol.Notice
 }
 
 // ProgressFunc receives every Progress a preparation produces, on the goroutine
@@ -99,6 +105,14 @@ func (r ProgressFunc) report(phase, output string) {
 		return
 	}
 	r(Progress{Phase: phase, Output: output})
+}
+
+// notice sends one Notice, if anybody is listening.
+func (r ProgressFunc) notice(notice protocol.Notice) {
+	if r == nil {
+		return
+	}
+	r(Progress{Notice: &notice})
 }
 
 // quote renders a failing command's output for an error message, on one line

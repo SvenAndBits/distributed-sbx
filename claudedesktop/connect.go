@@ -129,8 +129,11 @@ func bridgeStream(ctx context.Context, socket *websocket.Conn, stdin io.Reader, 
 	if err == nil || websocket.CloseStatus(err) != -1 || errors.Is(err, io.EOF) {
 		return nil
 	}
+	// ssh ends its ProxyCommand with a signal when the session is over, so a
+	// cancelled context is the ordinary end of a connection and not an error
+	// to print into the session's terminal.
 	if ctx.Err() != nil {
-		return fmt.Errorf("SSH stream interrupted: %w", ctx.Err())
+		return nil
 	}
 	return fmt.Errorf("SSH stream ended: %w", err)
 }

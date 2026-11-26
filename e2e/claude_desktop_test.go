@@ -249,9 +249,15 @@ func TestClaudeDesktopHelperReachesATopicThroughTheHub(t *testing.T) {
 
 	hubID := claudedesktop.HubID(hub.URL)
 	alias, stoppedAlias := claudedesktop.Alias(hubID, desktopTopic), claudedesktop.Alias(hubID, desktopStoppedTopic)
+	// One sync tick writes the SSH configuration first and Claude Desktop's
+	// settings second, so the test waits for both before it reads either.
 	waitFor(t, "sync to list both topics", func() bool {
 		config, err := os.ReadFile(paths.SSHConfig())
-		return err == nil && strings.Contains(string(config), "Host "+alias+"\n") && strings.Contains(string(config), "Host "+stoppedAlias+"\n")
+		if err != nil || !strings.Contains(string(config), "Host "+alias+"\n") || !strings.Contains(string(config), "Host "+stoppedAlias+"\n") {
+			return false
+		}
+		written, err := os.ReadFile(paths.Settings())
+		return err == nil && strings.Contains(string(written), alias) && strings.Contains(string(written), stoppedAlias)
 	})
 	settings, err := os.ReadFile(paths.Settings())
 	if err != nil {
