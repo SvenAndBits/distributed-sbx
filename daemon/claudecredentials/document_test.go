@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -47,6 +48,11 @@ func TestClaudeItemRedactsAndCopiesPayload(t *testing.T) {
 		if strings.Contains(fmt.Sprintf(format, item), "secret") {
 			t.Fatal("item formatter exposed credential data")
 		}
+	}
+	var logged strings.Builder
+	slog.New(slog.NewTextHandler(&logged, nil)).Info("item", "item", item)
+	if strings.Contains(logged.String(), "secret") {
+		t.Fatal("item log value exposed credential data")
 	}
 	copy := item.Payload()
 	copy[0] = '!'

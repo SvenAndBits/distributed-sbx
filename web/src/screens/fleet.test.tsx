@@ -1124,6 +1124,23 @@ it('saves topic policies using inventory revision, not an older shares observati
   await until(() => expect(document.body.textContent).toContain('renamed elsewhere'))
 })
 
+it('shows that a restart applies the grant only while network changes are pending', async () => {
+  const server = await hub()
+  const view = { nodeId: node.id, topic: { id: 'topic' } } as TopicView
+  const screen = await mount(<TopicFleet api={server.api} view={view} restartPending={false} />)
+  await until(() => expect(button('Grant access').disabled).toBe(false))
+  expect(document.body.textContent).not.toContain('restart to apply')
+  await screen.render(<TopicFleet api={server.api} view={view} restartPending />)
+  await until(() => expect(button('Grant access').disabled).toBe(false))
+  expect(document.querySelector('.topic-dashboard-fleet')?.textContent).toContain(
+    'Network changes pending · restart to apply',
+  )
+  await click('Grant access')
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    'Network changes pending · restart to apply',
+  )
+})
+
 it('forwards selected Fleet IDs during topic creation without policies', async () => {
   const server = await hub([])
   await server.api.createTopic({

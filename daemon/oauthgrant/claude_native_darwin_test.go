@@ -32,7 +32,9 @@ func TestNativeClaudeKeychainShippedProfileSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewStore(catalog, home)
+	// Selection only: nothing reads this unopened temporary store path.
+	keychain := claudecredentials.NewKeychain(filepath.Join(home, "selection.keychain-db"))
+	store, err := NewStore(catalog, home, keychain)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,12 +42,17 @@ func TestNativeClaudeKeychainShippedProfileSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if source := store.sources["anthropic"]; source.native == nil || source.native.profile != want {
-		t.Fatal("shipped broker source did not resolve the effective native profile")
+	if source := store.sources["anthropic"]; source.native == nil || source.native.profile != want || source.native.keychain != keychain {
+		t.Fatal("shipped broker source did not select the injected Keychain with the effective native profile")
+	}
+	// Without an injected Keychain the shipped source stays on its host file.
+	store, err = NewStore(catalog, home, nil)
+	if err != nil || store.sources["anthropic"].native != nil {
+		t.Fatal("a store without an injected Keychain selected native storage")
 	}
 	// An explicit file source is independent of macOS native selection.
 	catalog.Services["anthropic"].OAuth.Source.Native = ""
-	store, err = NewStore(catalog, home)
+	store, err = NewStore(catalog, home, keychain)
 	if err != nil || store.sources["anthropic"].native != nil {
 		t.Fatal("explicit custom file source selected Keychain")
 	}

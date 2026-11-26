@@ -416,6 +416,7 @@ func (s *Store) admission(ctx context.Context, j *journal, extra int64) error {
 		return ErrInventory
 	}
 	needed := uint64(*j.ReserveBytes)
+	var active uint64
 	add := func(n int64) error {
 		if n < 0 || uint64(n) > ^uint64(0)-needed {
 			return ErrInventory
@@ -441,6 +442,7 @@ func (s *Store) admission(ctx context.Context, j *journal, extra int64) error {
 			if err := add(a.Capacity); err != nil {
 				return err
 			}
+			active += uint64(a.Capacity)
 		}
 	}
 	var stat unix.Statfs_t
@@ -449,10 +451,44 @@ func (s *Store) admission(ctx context.Context, j *journal, extra int64) error {
 	}
 	free := stat.Bavail * uint64(stat.Bsize)
 	if needed > free {
-		return fmt.Errorf("%w: need %d bytes, available %d", ErrSpace, needed, free)
+		return spaceError(needed, free, parts{
+			reserve: uint64(*j.ReserveBytes), roots: uint64(i.AdditionalReservedBytes),
+			adding: uint64(extra), active: active,
+		})
 	}
 	return nil
 }
+
+// parts are the amounts a storage reservation adds up to, in bytes.
+type parts struct{ reserve, roots, adding, active uint64 }
+
+// spaceError names what the reservation consists of, with labels true for
+// every admission caller: the node's Docker storage reserve; the inventory's
+// reservations for VMs in the runtime (root disks, managed or not, including a
+// pending boot's, and a golden image builder's Docker capacity); the full
+// capacity of the Docker disk being created or grown, which is zero for
+// activation and runtime-only boots; and the Docker disk capacities of running
+// topics. A part that is zero is left out.
+func spaceError(needed, free uint64, p parts) error {
+	var named []string
+	for _, part := range []struct {
+		label string
+		bytes uint64
+	}{
+		{"Docker storage reserve", p.reserve},
+		{"runtime VM reservations", p.roots},
+		{"requested Docker disk", p.adding},
+		{"Docker disks of running topics", p.active},
+	} {
+		if part.bytes != 0 {
+			named = append(named, part.label+" "+size(part.bytes))
+		}
+	}
+	return fmt.Errorf("%w: need %s (%s), available %s",
+		ErrSpace, size(needed), strings.Join(named, ", "), size(free))
+}
+
+func size(n uint64) string { return fmt.Sprintf("%.1f GiB", float64(n)/float64(GiB)) }
 
 func (s *Store) allocated(a Artifact) (int64, error) {
 	path, err := s.Path(a)

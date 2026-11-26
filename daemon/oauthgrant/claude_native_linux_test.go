@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
 	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
 )
 
@@ -26,7 +27,8 @@ func TestStoreNativeClaudeMarkerRetainsLinuxFileAuthority(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`{"claudeAiOauth":{"accessToken":"linux-access","refreshToken":"linux-refresh","expiresAt":123,"scopes":["user:inference"]},"unrelated":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewStore(catalog, home)
+	// The daemon passes the real Keychain on every platform; Linux still keeps the file.
+	store, err := NewStore(catalog, home, claudecredentials.Keychain{})
 	if err != nil {
 		t.Fatal(err)
 	}

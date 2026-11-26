@@ -122,7 +122,10 @@ func enroll(
 	// and never did — so letting it outrank /etc/distributed/node.env is one more
 	// way to configure the wrong thing, and `configure` would then write the
 	// wrong value into the daemon's own file permanently.
-	opts.hub = firstOf(opts.hub, ambient("DISTRIBUTED_HUB", scope), configured["DISTRIBUTED_HUB"])
+	// A hub the operator named, here or in this shell, as opposed to the one the
+	// daemon's environment file remembers from an earlier enrol.
+	named := firstOf(opts.hub, ambient("DISTRIBUTED_HUB", scope))
+	opts.hub = firstOf(named, configured["DISTRIBUTED_HUB"])
 	opts.projectDir = firstOf(opts.projectDir,
 		ambient("DISTRIBUTED_PROJECT_DIR", scope), configured["DISTRIBUTED_PROJECT_DIR"])
 
@@ -162,7 +165,13 @@ func enroll(
 		return enrollResult{}, fmt.Errorf("read this machine's identity: %w", err)
 	}
 
-	hub, base, err := findHub(ctx, opts.hub, known.Hub, probes, stdout)
+	remembered := firstOf(configured["DISTRIBUTED_HUB"], known.Hub)
+	// Whether this enrol has no token and no credential for the remembered hub,
+	// so the hub on this machine, if there is one, is asked for a token.
+	holdsCredential := known.Hub == remembered && known.Credential != "" && !opts.newIdentity
+	needsToken := opts.token == "" && !holdsCredential
+
+	hub, base, err := findHub(ctx, named, configured["DISTRIBUTED_HUB"], remembered, needsToken, probes, stdout)
 	if err != nil {
 		return enrollResult{}, err
 	}
@@ -545,13 +554,10 @@ func configure(
 		return result, nil
 	}
 
-	// Said before it happens rather than after. Restarting ends the harness
-	// processes on this machine; the conversations are resumable and the
-	// processes are not, so an operator watching this deserves to see which cost
-	// they are paying at the moment they pay it.
+	// Said before it happens rather than after: restarting ends the terminals
+	// running on this machine.
 	if err := announce(stdout,
-		"restarting the daemon — this ends the terminals running here; "+
-			"their conversations are resumable\n"); err != nil {
+		"restarting the daemon — this ends the terminals running here\n"); err != nil {
 		return configureResult{}, err
 	}
 
@@ -643,15 +649,41 @@ func describeThisMachine(
 // findHub settles which hub this machine is being enrolled with, and where its
 // HTTP API is if that is somewhere this command can reach.
 //
-// In order: what the operator said, what this machine already remembers, and
-// then loopback. The last is the single-machine install — a hub and a node on
-// one computer, where the address is not something anybody should have to look
-// up in a browser.
+// In order: what the operator said, the hub on this machine when a token has to
+// be obtained, what this machine already remembers, and then loopback. The
+// loopback probe is the single-machine install — a hub and a node on one
+// computer, where the address is not something anybody should have to look up in
+// a browser. It outranks a remembered hub only when askLocal is set, because a
+// remembered hub with a credential to present needs no token, while one without
+// would otherwise block asking the hub that is running here.
+//
+// envHub is the hub the daemon's environment file names. The hub on this
+// machine takes its place only when it is the same hub: enrolling with a
+// different one would re-point a node that belongs to a remote hub at whatever
+// hubd answers on loopback, so that is refused, naming both. The file names the
+// same hub when it holds either the endpoint the hub announces or the loopback
+// endpoint it was found at, which is what the refusal itself tells the operator
+// to pass as --hub.
 func findHub(
-	ctx context.Context, asked, remembered string, probes []string, stdout io.Writer,
+	ctx context.Context, asked, envHub, remembered string, askLocal bool, probes []string, stdout io.Writer,
 ) (hub, base string, err error) {
 	if asked != "" {
 		return asked, httpBase(asked), nil
+	}
+
+	if remembered != "" && askLocal {
+		if found, hello, err := probeLoopback(ctx, probes); err == nil {
+			local := localEnrollURL(found, hello)
+			if envHub != "" && !sameHub(envHub, local) && !sameHub(envHub, enrollURL(found)) {
+				return "", "", fmt.Errorf(
+					"the node's environment file names the hub %s, and a different hub answers on "+
+						"this machine at %s: pass --hub %s to enrol with the hub on this machine, or "+
+						"--enroll-token with a token from the Nodes screen of %s",
+					envHub, local, enrollURL(found), envHub,
+				)
+			}
+			return announceLocalHub(stdout, found, hello)
+		}
 	}
 
 	if remembered != "" {
@@ -668,19 +700,54 @@ func findHub(
 		return "", "", err
 	}
 
+	return announceLocalHub(stdout, found, hello)
+}
+
+// announceLocalHub says which hub answered on this machine and returns its
+// enrollment endpoint and HTTP base.
+func announceLocalHub(stdout io.Writer, found string, hello hublink.Hello) (hub, base string, err error) {
 	if err := announce(stdout, "found %s %s on this machine at %s\n",
 		hello.Product, hello.Version, found); err != nil {
 		return "", "", err
 	}
 
-	// What the hub's operator configured, if they configured anything. Otherwise
-	// the address that just answered, which on this machine is the right one and
-	// is a good deal more useful than refusing because nobody set --public-url.
+	return localEnrollURL(found, hello), found, nil
+}
+
+// localEnrollURL is the enrollment endpoint of the hub that answered on this
+// machine at found. What the hub's operator configured, if they configured
+// anything. Otherwise the address that just answered, which on this machine is
+// the right one and is a good deal more useful than refusing because nobody set
+// --public-url.
+func localEnrollURL(found string, hello hublink.Hello) string {
 	if hello.EnrollURL != "" {
-		return hello.EnrollURL, found, nil
+		return hello.EnrollURL
 	}
 
-	return enrollURL(found), found, nil
+	return enrollURL(found)
+}
+
+// sameHub reports whether two enrollment endpoints name the same hub, ignoring
+// the case of scheme and host, a trailing slash and a scheme's default port
+// (80 for ws, 443 for wss). Userinfo, query and any other difference stay
+// different.
+func sameHub(a, b string) bool {
+	normal := func(raw string) string {
+		parsed, err := url.Parse(raw)
+		if err != nil {
+			return raw
+		}
+		parsed.Scheme = strings.ToLower(parsed.Scheme)
+		parsed.Host = strings.ToLower(parsed.Host)
+		if port := parsed.Port(); port != "" && port == map[string]string{"ws": "80", "wss": "443"}[parsed.Scheme] {
+			parsed.Host = strings.TrimSuffix(parsed.Host, ":"+port)
+		}
+		parsed.Path = strings.TrimSuffix(parsed.Path, "/")
+
+		return parsed.String()
+	}
+
+	return normal(a) == normal(b)
 }
 
 // probeLoopback looks for a hub on this machine.

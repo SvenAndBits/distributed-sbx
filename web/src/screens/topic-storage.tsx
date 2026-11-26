@@ -506,8 +506,8 @@ function StorageAction({
         ) : (
           <p className="text-xs text-dim">
             {action === 'purge'
-              ? 'Stop the whole Sandbox and interrupt all agents and terminals. Permanently delete all Docker volumes, images, containers and caches. Root files and conversations remain. The Sandbox stays stopped.'
-              : 'Interrupt all agents and terminals and forcibly stop the whole Sandbox. This records an unclean shutdown; application-consistent data is not guaranteed. Disks remain intact.'}
+              ? 'Stop the whole Sandbox and end all terminals. Permanently delete all Docker volumes, images, containers and caches. Root files remain. The Sandbox stays stopped.'
+              : 'End all terminals and forcibly stop the whole Sandbox. This records an unclean shutdown; application-consistent data is not guaranteed. Disks remain intact.'}
           </p>
         )}
         {failure ? (

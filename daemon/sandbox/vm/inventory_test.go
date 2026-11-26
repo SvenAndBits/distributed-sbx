@@ -51,8 +51,8 @@ func TestGroupByTopicClaimsOnlyThisNodesNames(t *testing.T) {
 
 // What a restarted node can see, which is the whole of this fix: a running VM
 // is a topic to reattach to, a snapshot with no VM behind it is an archived
-// topic to restore from, and a topic with neither is not reported — see the
-// remnant case below for what that costs.
+// topic to restore from, and a stopped VM with no snapshot is reported only as
+// Stopped — see the remnant case below for what that costs.
 func TestReconciliationSeesArchivedTopicsAndNotAbsentOnes(t *testing.T) {
 	owned := GroupByTopic(
 		[]string{
@@ -80,8 +80,9 @@ func TestReconciliationSeesArchivedTopicsAndNotAbsentOnes(t *testing.T) {
 		// Archived: a snapshot and nothing running.
 		{Topic: "tpc_archived", Generation: 1, Archived: true, Snapshot: true},
 		{Topic: "tpc_live", Generation: 1},
-		// A stopped VM and no snapshot is not reported, and its next create
-		// boots fresh over the remnant exactly as it did before.
+		// A stopped VM and no snapshot is reported as Stopped only, so the
+		// node can name it; it is neither archived nor reattached, and its
+		// next create boots fresh over the remnant exactly as it did before.
 		//
 		// That the work on it is lost is a decision, not a fact about the
 		// machine: `stop` leaves the sandbox and its disk behind, so at this
@@ -94,6 +95,7 @@ func TestReconciliationSeesArchivedTopicsAndNotAbsentOnes(t *testing.T) {
 		// reconciliation being able to start a stopped VM in place rather than
 		// treat it as a remnant, which is SBX-16 and SBX-19, not this
 		// classification.
+		{Topic: "tpc_rebooted", Generation: 1, Stopped: true},
 		//
 		// A stopped VM over a snapshot is archived: the VM can open no
 		// terminal, and the snapshot is the disk the restore boots from.

@@ -72,7 +72,7 @@ func TestOpenCodeProxyIDTokenUsesExistingResponseSecretContract(t *testing.T) {
 		}
 	})
 	claudeOAuth := sandbox.OAuthService{Source: &sandbox.GrantFile{Path: filepath.Join(home, "claude.credentials"), Object: "claudeAiOauth", Access: "accessToken", Refresh: "refreshToken"}, Fields: sandbox.Fields{Access: "access_token", Refresh: "refresh_token"}}
-	store, err := oauthgrant.NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{"mixed-claude": {OAuth: &claudeOAuth}}}, home)
+	store, err := oauthgrant.NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{"mixed-claude": {OAuth: &claudeOAuth}}}, home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

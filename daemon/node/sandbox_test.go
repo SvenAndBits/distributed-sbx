@@ -1286,7 +1286,7 @@ func grantStoreWith(t *testing.T, document string) *oauthgrant.Store {
 	if err := os.WriteFile(file, []byte(document), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := oauthgrant.NewStore(catalog(t), home)
+	store, err := oauthgrant.NewStore(catalog(t), home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1414,7 +1414,7 @@ func TestPreparationSeedsZeroWhenTheNodeHasNoHostDocumentYet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := oauthgrant.NewStore(catalog(t), t.TempDir())
+	store, err := oauthgrant.NewStore(catalog(t), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1475,7 +1475,7 @@ func opencodeGrantStore(t *testing.T, document string) *oauthgrant.Store {
 	if err := credentials.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store, err := oauthgrant.NewStore(catalog(t), home)
+	store, err := oauthgrant.NewStore(catalog(t), home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1529,6 +1529,105 @@ func opencodeGrantStore(t *testing.T, document string) *oauthgrant.Store {
 		return nil
 	}
 	return store
+}
+
+// openCodeHarnessAllow prepares an opencode-harness topic on a fresh node with
+// the grant store and returns the grants and egress allowlist its boot took.
+func openCodeHarnessAllow(t *testing.T, topic string, store *oauthgrant.Store) ([]sandbox.OAuthGrant, []string) {
+	t.Helper()
+
+	fake := newRecordingSandbox()
+	n := nodeWith(t, node.Config{})
+	stateDir := t.TempDir()
+	sentinels, err := oauthgrant.NewSentinelStore(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), store, mintStoreAt(t, stateDir))
+	prepareSandboxLifecycle(t, n, topic, sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\n"))
+	awaitPrep(t, n, topic, "ready")
+	return awaitCall(t, fake.oauth), awaitCall(t, fake.allows)
+}
+
+// TestPreparationSkipsOpenCodeGrantsWhenTheNodeHostHasNoOpenCode: a node host
+// with no opencode on its PATH (IDL 0111) prepares an opencode-harness topic
+// without its OpenCode grants and opens each skipped service's inject domains
+// and token and device endpoint hosts as ordinary egress, and nothing else.
+func TestPreparationSkipsOpenCodeGrantsWhenTheNodeHostHasNoOpenCode(t *testing.T) {
+	brokeredGrants, brokeredAllow := openCodeHarnessAllow(t, "tpc_brokered", opencodeGrantStore(t, `{}`))
+	// Precondition: with OpenCode on the host the same topic brokers the
+	// harness's three logins, and their hosts are not ordinary egress.
+	var brokered []string
+	for _, grant := range brokeredGrants {
+		brokered = append(brokered, grant.Service)
+	}
+	slices.Sort(brokered)
+	if !slices.Equal(brokered, []string{"openai", "opencode-anthropic", "xai"}) {
+		t.Fatalf("precondition: brokered services = %v", brokered)
+	}
+	want := []string{
+		"api.anthropic.com", "platform.claude.com", // opencode-anthropic
+		"chatgpt.com", "api.openai.com", "auth.openai.com", // openai
+		"api.x.ai", "auth.x.ai", // xai
+	}
+	for _, host := range want {
+		if slices.Contains(brokeredAllow, host) {
+			t.Fatalf("precondition: %s is ordinary egress of a brokered topic", host)
+		}
+	}
+
+	absent := opencodeGrantStore(t, `{}`)
+	absent.ResolveOpenCodeDatabase = func(context.Context) (string, error) {
+		return "", fmt.Errorf("locate opencode: %w", exec.ErrNotFound)
+	}
+	grants, allow := openCodeHarnessAllow(t, "tpc_skipped", absent)
+	if len(grants) != 0 {
+		t.Fatalf("a node without OpenCode composed grants %+v", grants)
+	}
+	gained := map[string]bool{}
+	for _, host := range allow {
+		if !slices.Contains(brokeredAllow, host) {
+			gained[host] = true
+		}
+	}
+	for _, host := range brokeredAllow {
+		if !slices.Contains(allow, host) {
+			t.Fatalf("the skipped topic lost egress %s", host)
+		}
+	}
+	wanted := map[string]bool{}
+	for _, host := range want {
+		wanted[host] = true
+	}
+	if !maps.Equal(gained, wanted) {
+		t.Fatalf("the skipped topic gained egress %v, want exactly %v", slices.Sorted(maps.Keys(gained)), want)
+	}
+}
+
+// TestPreparationFailsWhenOpenCodeDatabaseResolutionFails: only an absent
+// opencode skips the grants; any other resolver error fails preparation.
+func TestPreparationFailsWhenOpenCodeDatabaseResolutionFails(t *testing.T) {
+	fake := newRecordingSandbox()
+	n := nodeWith(t, node.Config{})
+	stateDir := t.TempDir()
+	sentinels, err := oauthgrant.NewSentinelStore(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := opencodeGrantStore(t, `{}`)
+	store.ResolveOpenCodeDatabase = func(context.Context) (string, error) {
+		return "", errors.New("OpenCode database path is not a regular file")
+	}
+	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), store, mintStoreAt(t, stateDir))
+	acceptSandboxPreparation(t, n, "tpc_unresolved", sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\n"))
+
+	failed := awaitPrep(t, n, "tpc_unresolved", "failed")
+	if !strings.Contains(failed.Failure, "OpenCode database path is not a regular file") {
+		t.Fatalf("preparation failure = %q, want the resolver error", failed.Failure)
+	}
+	assertQuiet(t, fake.prepared)
 }
 
 // TestPreparationSeedsZeroForAProviderWithNoRefreshGrant: GitHub Copilot issues
@@ -2479,6 +2578,50 @@ func TestReconcileRestoresAnArchivedTopicWithoutItsMark(t *testing.T) {
 	}
 	assertQuiet(t, fake.deletes)
 	assertQuiet(t, fake.deleted)
+}
+
+// TestReconcileNamesAStoppedVMWithoutASnapshot is the packaged node after
+// `systemctl restart` or a reboot: the unit's stop ends every VM it started,
+// and a topic that never had a snapshot comes back as a stopped VM alone. The
+// node restores no state for it — the same remnant is an interrupted hard
+// reset — but it says so, once per topic, instead of dropping it silently.
+func TestReconcileNamesAStoppedVMWithoutASnapshot(t *testing.T) {
+	t.Parallel()
+
+	said := &logSink{}
+	fake := newRecordingSandbox()
+	fake.reconcileTopics = []string{"tpc_running"}
+	fake.markReady("tpc_running", 1)
+	fake.reconcileFound = []vm.Reconciled{{Topic: "tpc_stopped_with_node", Generation: 1, Stopped: true}}
+	restarted := nodeWith(t, node.Config{
+		Logger: slog.New(slog.NewTextHandler(said, nil)),
+	})
+	restarted.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	preparedMarks(t, restarted, "tpc_running", "tpc_stopped_with_node")
+
+	if err := restarted.ReconcileSandboxes(t.Context()); err != nil {
+		t.Fatalf("ReconcileSandboxes: %v", err)
+	}
+
+	// Precondition: the running topic beside it is reattached as before.
+	if preparation, ok := restarted.TopicPreparation("tpc_running"); !ok || preparation.Status != "ready" {
+		t.Fatalf("the running topic came back %+v, %v; want ready", preparation, ok)
+	}
+	if preparation, ok := restarted.TopicPreparation("tpc_stopped_with_node"); ok {
+		t.Fatalf("the stopped VM was restored as %+v; want no preparation", preparation)
+	}
+	const line = "sandbox VM is stopped and has no snapshot"
+	var named []string
+	for _, logged := range strings.Split(said.eventually(t, line), "\n") {
+		if strings.Contains(logged, line) {
+			named = append(named, logged)
+		}
+	}
+	if len(named) != 1 || !strings.Contains(named[0], "level=WARN") || !strings.Contains(named[0], "topic=tpc_stopped_with_node") {
+		t.Fatalf("want one warning naming the stopped topic, got %q", named)
+	}
+	assertQuiet(t, fake.deletes)
+	assertQuiet(t, fake.softResets)
 }
 
 // TestReconcileWithoutAMarkStoreRestoresReadyAndSaysSo pins the other half of

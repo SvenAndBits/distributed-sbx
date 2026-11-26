@@ -159,7 +159,7 @@ func TestCredentialNoticesBrokerWriteRecovery(t *testing.T) {
 					Path: filepath.Join(directory, filename), Object: "oauth", Access: "access", Refresh: "refresh",
 				}}}
 			}
-			store, err := oauthgrant.NewStore(catalog, home)
+			store, err := oauthgrant.NewStore(catalog, home, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -201,7 +201,7 @@ func TestCredentialNoticesReconnect(t *testing.T) {
 	write(healthy)
 	grants, err := oauthgrant.NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{
 		"claude": {OAuth: &sandbox.OAuthService{Source: &sandbox.GrantFile{Path: file, Object: "oauth", Access: "access", Refresh: "refresh"}}},
-	}}, home)
+	}}, home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

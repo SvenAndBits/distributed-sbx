@@ -2,6 +2,7 @@ package claudecredentials
 
 import (
 	"encoding/json"
+	"log/slog"
 )
 
 // Item retains the exact selected item's identity and payload. Neither is
@@ -16,6 +17,8 @@ type Item struct {
 
 func (Item) String() string   { return "Claude Keychain item (redacted)" }
 func (Item) GoString() string { return "Claude Keychain item (redacted)" }
+
+func (Item) LogValue() slog.Value { return slog.StringValue("Claude Keychain item (redacted)") }
 
 // Payload returns a copy for generation calculation and provider-specific parsing.
 func (i Item) Payload() []byte { return append([]byte(nil), i.payload...) }

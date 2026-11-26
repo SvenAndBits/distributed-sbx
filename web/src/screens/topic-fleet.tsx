@@ -3,6 +3,7 @@ import type { HubClient } from '../api/client.ts'
 import type { FleetInventory, FleetPolicy, TopicFleetShares, TopicView } from '../api/types.ts'
 import { Card } from '../ui/card.tsx'
 import { Anchored, Modal, Switch } from '../ui/kit.tsx'
+import { NetworkPending } from '../ui/network-pending.tsx'
 import { poll } from '../ui/poll.ts'
 import { Select } from '../ui/select.tsx'
 import {
@@ -158,12 +159,35 @@ export function NewTopicFleet({
   )
 }
 
-export function TopicFleet({ api, view }: { api: HubClient; view: TopicView }) {
+export function TopicFleet({
+  api,
+  view,
+  restartPending = false,
+}: {
+  api: HubClient
+  view: TopicView
+  restartPending?: boolean
+}) {
   const scope = useMemo(() => ({ api, key: crypto.randomUUID() }), [api])
-  return <TopicFleetContent key={`${scope.key}/${view.topic.id}`} api={scope.api} view={view} />
+  return (
+    <TopicFleetContent
+      key={`${scope.key}/${view.topic.id}`}
+      api={scope.api}
+      view={view}
+      restartPending={restartPending}
+    />
+  )
 }
 
-function TopicFleetContent({ api, view }: { api: HubClient; view: TopicView }) {
+function TopicFleetContent({
+  api,
+  view,
+  restartPending,
+}: {
+  api: HubClient
+  view: TopicView
+  restartPending: boolean
+}) {
   const fleet = useFleet(api)
   const [shares, setShares] = useState<TopicFleetShares>()
   const [failure, setFailure] = useState('')
@@ -295,6 +319,7 @@ function TopicFleetContent({ api, view }: { api: HubClient; view: TopicView }) {
             ))}
           </div>
         )}
+        {restartPending ? <NetworkPending /> : null}
         <PolledFleetConnections api={api} nodes={[]} topics={[view]} topicId={view.topic.id} />
       </Card>
       {editing && (
@@ -302,6 +327,7 @@ function TopicFleetContent({ api, view }: { api: HubClient; view: TopicView }) {
           snapshot={editing}
           nodeId={view.nodeId}
           busy={busy}
+          restartPending={restartPending}
           save={save}
           onClose={() => setEditing(undefined)}
         />
@@ -314,12 +340,14 @@ function FleetAccess({
   snapshot,
   nodeId,
   busy,
+  restartPending,
   save,
   onClose,
 }: {
   snapshot: { inventory: FleetInventory; shares: TopicFleetShares }
   nodeId: string
   busy: boolean
+  restartPending: boolean
   save: (
     machineId: string,
     policy: FleetPolicy,
@@ -376,6 +404,7 @@ function FleetAccess({
           ))
         )}
       </div>
+      {restartPending ? <NetworkPending /> : null}
       {busy && (
         <span role="status" className="font-mono text-2xs text-dim">
           Saving…

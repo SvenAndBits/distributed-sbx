@@ -1109,3 +1109,169 @@ func TestWhatTheMachineCanDoIsAskedOfTheDaemonsEnvironment(t *testing.T) {
 		t.Error("the daemon's PATH was left behind in this process")
 	}
 }
+
+// A node.env that names the hub on this machine does not stop enrol from
+// asking it: with no --hub, no token and no credential to present, the hubd
+// answering on loopback is asked for a token when it is the hub the file names,
+// compared without the case of the scheme or a trailing slash.
+func TestEnrollingWithAHubInNodeEnvStillAsksTheHubOnThisMachine(t *testing.T) {
+	hub := newRealHub(t, "")
+	m := newTestMachine(t)
+
+	path, err := m.host.EnvPath(setup.Node, setup.User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setup.MergeEnv(path, map[string]string{"DISTRIBUTED_HUB": strings.ToUpper("ws://") + strings.TrimPrefix(enrollURL(hub.base), "ws://") + "/"}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	err = runEnroll(t.Context(), enrollOptions{credentials: m.credentialPath(), projectDir: "/srv/work"},
+		m.host, []string{hub.base}, &out, &out, strings.NewReader(hubPassword+"\n"))
+	if err != nil {
+		t.Fatalf("runEnroll: %v\n%s", err, out.String())
+	}
+	if m.credentials(t).Credential == "" {
+		t.Fatalf("nothing was enrolled:\n%s", out.String())
+	}
+	if got := hub.nodeCount(t); got != 1 {
+		t.Errorf("the hub has %d nodes, want 1", got)
+	}
+}
+
+// A hub that announces a public URL is still the hub on this machine when
+// node.env names the loopback enroll URL it was found at, which is what the
+// refusal tells the operator to pass as --hub.
+func TestEnrollingWithTheLoopbackURLOfAPublicHubInNodeEnvAsksTheHubOnThisMachine(t *testing.T) {
+	hub := newRealHub(t, "https://hub.example")
+	m := newTestMachine(t)
+
+	path, err := m.host.EnvPath(setup.Node, setup.User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setup.MergeEnv(path, map[string]string{"DISTRIBUTED_HUB": enrollURL(hub.base)}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	err = runEnroll(t.Context(), enrollOptions{credentials: m.credentialPath(), projectDir: "/srv/work"},
+		m.host, []string{hub.base}, &out, &out, strings.NewReader(hubPassword+"\n"))
+	// The announced public address is not reachable from the test, so the dial
+	// after the token fails; getting a token is what shows the hub was accepted.
+	if err != nil && strings.Contains(err.Error(), "a different hub answers") {
+		t.Fatalf("runEnroll refused the hub on this machine: %v", err)
+	}
+	if !strings.Contains(out.String(), "issued this machine an enrollment token") {
+		t.Fatalf("the hub on this machine was not asked for a token (err %v):\n%s", err, out.String())
+	}
+}
+
+func TestSameHubIgnoresDefaultPortsOnly(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		same bool
+	}{
+		{"wss://h:443/enroll", "wss://h/enroll", true},
+		{"ws://h:80/enroll", "ws://H/enroll/", true},
+		{"wss://h:80/enroll", "wss://h/enroll", false},
+		{"ws://h:443/enroll", "ws://h/enroll", false},
+		{"wss://h:8443/enroll", "wss://h/enroll", false},
+		{"wss://u@h/enroll", "wss://h/enroll", false},
+		{"wss://h/enroll?x=1", "wss://h/enroll", false},
+		{"ws://h/enroll", "wss://h/enroll", false},
+		{"wss://h/enroll/more", "wss://h/enroll", false},
+		{"ws://localhost:80/enroll", "ws://127.0.0.1/enroll", false},
+	} {
+		if got := sameHub(tc.a, tc.b); got != tc.same {
+			t.Errorf("sameHub(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.same)
+		}
+	}
+}
+
+// A node.env that names a different hub is not re-pointed at whatever hubd
+// answers on loopback: enrol refuses, naming both hubs and both ways on.
+func TestEnrollingWithADifferentHubInNodeEnvRefusesTheHubOnThisMachine(t *testing.T) {
+	local := newRealHub(t, "")
+	m := newTestMachine(t)
+
+	path, err := m.host.EnvPath(setup.Node, setup.User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const remote = "wss://elsewhere.example/enroll"
+	if err := setup.MergeEnv(path, map[string]string{"DISTRIBUTED_HUB": remote}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	err = runEnroll(t.Context(), enrollOptions{credentials: m.credentialPath(), projectDir: "/srv/work"},
+		m.host, []string{local.base}, &out, &out, strings.NewReader(hubPassword+"\n"))
+	if err == nil {
+		t.Fatalf("runEnroll enrolled with the hub on this machine:\n%s", out.String())
+	}
+	for _, want := range []string{remote, "--hub " + enrollURL(local.base), "--enroll-token"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal %q does not name %q", err, want)
+		}
+	}
+	if got := local.nodeCount(t); got != 0 {
+		t.Errorf("the hub on this machine has %d nodes, want 0", got)
+	}
+	configured, err := setup.ReadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configured["DISTRIBUTED_HUB"] != remote {
+		t.Errorf("node.env names %q after the refusal, want %q", configured["DISTRIBUTED_HUB"], remote)
+	}
+}
+
+// The way on the refusal names: an explicit --hub with the loopback enroll URL
+// of the hub on this machine asks that hub for a token with the password, and
+// enrols with it, whatever node.env remembers.
+func TestEnrollingWithAnExplicitLoopbackHubAsksItForAToken(t *testing.T) {
+	local := newRealHub(t, "")
+	m := newTestMachine(t)
+
+	path, err := m.host.EnvPath(setup.Node, setup.User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setup.MergeEnv(path, map[string]string{"DISTRIBUTED_HUB": "wss://elsewhere.example/enroll"}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	err = runEnroll(t.Context(), enrollOptions{
+		hub: enrollURL(local.base), credentials: m.credentialPath(), projectDir: "/srv/work",
+	}, m.host, nil, &out, &out, strings.NewReader(hubPassword+"\n"))
+	if err != nil {
+		t.Fatalf("runEnroll: %v\n%s", err, out.String())
+	}
+	if got := local.nodeCount(t); got != 1 {
+		t.Errorf("the hub on this machine has %d nodes, want 1", got)
+	}
+	if got := m.credentials(t).Hub; got != enrollURL(local.base) {
+		t.Errorf("the credential names hub %q, want %q", got, enrollURL(local.base))
+	}
+}
+
+// An explicit --hub keeps its meaning: it is used, and no hub on this machine
+// is asked in its place.
+func TestEnrollingWithAnExplicitHubDoesNotAskTheHubOnThisMachine(t *testing.T) {
+	local := newRealHub(t, "")
+	m := newTestMachine(t)
+
+	var out bytes.Buffer
+	err := runEnroll(t.Context(), enrollOptions{
+		hub: "wss://elsewhere.example/enroll", credentials: m.credentialPath(), projectDir: "/srv/work",
+	}, m.host, []string{local.base}, &out, &out, strings.NewReader(hubPassword+"\n"))
+	if err == nil || !strings.Contains(err.Error(), "nothing to present") {
+		t.Fatalf("runEnroll = %v, want the refusal to enrol with a hub somewhere else", err)
+	}
+	if got := local.nodeCount(t); got != 0 {
+		t.Errorf("the hub on this machine has %d nodes, want 0", got)
+	}
+}

@@ -147,7 +147,7 @@ func (a *API) sandboxStorageAction(w http.ResponseWriter, r *http.Request) {
 	case lifecycle.KindDeleteDockerData:
 		// Caller must explicitly consent to both retained volume loss and interruption.
 		if !req.ConfirmVolumeLoss || !req.ConfirmInterruption {
-			auth.WriteJSON(w, http.StatusBadRequest, auth.Problem{Error: "confirm volume loss and interruption of agents and terminals"})
+			auth.WriteJSON(w, http.StatusBadRequest, auth.Problem{Error: "confirm volume loss and ending all terminals"})
 			return
 		}
 	case lifecycle.KindForceStop:

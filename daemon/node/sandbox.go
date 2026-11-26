@@ -640,7 +640,7 @@ func (n *Node) ReconcileSandboxes(ctx context.Context) error {
 
 	restored := make(map[string]*sandboxPrep, len(topics))
 	reattached := 0
-	for _, found := range current(topics, n.log()) {
+	for _, found := range current(withoutStopped(topics, n.log()), n.log()) {
 		topic := found.Topic
 		generation := found.Generation
 		_, cancel := context.WithCancel(context.Background())
@@ -755,6 +755,26 @@ func (n *Node) ReconcileSandboxes(ctx context.Context) error {
 		return fmt.Errorf("reconcile sandbox VMs: %w", err)
 	}
 	return nil
+}
+
+// withoutStopped logs and drops the stopped VMs without a snapshot. The node
+// restores no state for them: the same remnant is a running topic whose VM
+// ended with the node's service or the host, and a hard reset or deletion
+// interrupted between its halves (vm.Manager.deleteSteps), which must not be
+// offered back. The topic's terminals are refused until a lifecycle restart
+// captures the disk or Destroy & recreate replaces it.
+func withoutStopped(found []vm.Reconciled, log *slog.Logger) []vm.Reconciled {
+	kept := make([]vm.Reconciled, 0, len(found))
+	for _, one := range found {
+		if !one.Stopped {
+			kept = append(kept, one)
+			continue
+		}
+		log.Warn("sandbox VM is stopped and has no snapshot; it was not reattached, and terminals are refused until the topic is restarted or recreated",
+			"topic", one.Topic, "generation", one.Generation)
+	}
+
+	return kept
 }
 
 // current picks each topic's newest generation out of the runtime's inventory,
@@ -2222,7 +2242,16 @@ func (n *Node) composeGrants(ctx context.Context, topicID string, cfg *sandbox.C
 				n.failPrep(topicID, preparation, "OpenCode credential storage is not available on this node")
 				return nil, nil, false
 			}
-			grant, err = grants.PrepareOpenCode(ctx, protocol.TopicResourceIdentity(topicID, preparation.generation), name, *service.OAuth, sentinels, brokerSocket)
+			var brokered bool
+			grant, brokered, err = grants.PrepareOpenCode(ctx, protocol.TopicResourceIdentity(topicID, preparation.generation), name, *service.OAuth, sentinels, brokerSocket)
+			// The node host has no OpenCode (IDL 0111): the login is not
+			// brokered, and the guest's OpenCode logs in by hand. Its provider's
+			// inject domains and flow endpoints are opened as ordinary egress,
+			// the hosts the grant would have opened, so that login reaches them.
+			if err == nil && !brokered {
+				cfg.Network.Allow = append(cfg.Network.Allow, openCodeLoginHosts(*service.OAuth)...)
+				continue
+			}
 		} else {
 			grant, err = oauthgrant.Compose(
 				ctx,
@@ -2240,6 +2269,23 @@ func (n *Node) composeGrants(ctx context.Context, topicID string, cfg *sandbox.C
 		oauth = append(oauth, grant)
 	}
 	return oauth, repoService, true
+}
+
+// openCodeLoginHosts is the egress an unbrokered OpenCode login needs: the
+// service's inject domains and the hosts of its flow endpoints, as
+// vm.networkPolicy opens them for a grant.
+func openCodeLoginHosts(oauth sandbox.OAuthService) []string {
+	hosts := make([]string, 0, len(oauth.Inject))
+	for _, inject := range oauth.Inject {
+		hosts = append(hosts, inject.Domain)
+	}
+	for _, endpoint := range oauth.Endpoints() {
+		// Caller validation: the catalog validated every endpoint as an HTTPS URL.
+		if parsed, err := url.Parse(endpoint); err == nil {
+			hosts = append(hosts, parsed.Host)
+		}
+	}
+	return hosts
 }
 
 // allowGuestListener prepends the node's own baseline allow, first in the
@@ -2360,7 +2406,11 @@ func (n *Node) guestLaunchEnv(topicID string, generation uint64, checkout string
 }
 
 // Compose inline native settings after the hub's guest environment, using only
-// the accepted service selection. Launch never selects or rebinds host credentials.
+// the grants this generation was prepared with: the accepted service selection
+// less every OAuth service that holds no sentinels for the generation. An
+// OpenCode service skipped because the node host has no OpenCode (IDL 0111)
+// holds none, so the inline document agrees with the prepared global one.
+// Launch never selects or rebinds host credentials.
 func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64, env map[string]string) error {
 	if env["OPENCODE_CONFIG_CONTENT"] == "" {
 		return nil // No inline document can override the prepared guest configuration.
@@ -2378,7 +2428,20 @@ func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64,
 	if err != nil {
 		return fmt.Errorf("decode stamped sandbox config: %w", err)
 	}
-	_, catalog, _, _, _, _, _ := n.sandboxManager()
+	_, catalog, sentinels, _, _, _, _ := n.sandboxManager()
+	// Preparation mints sentinels for every grant it composes and for nothing
+	// it skips, so the sentinel store records which grants this boot carries.
+	prepared := map[string]bool{}
+	if sentinels != nil {
+		ids, err := sentinels.GrantIDs()
+		if err != nil {
+			return fmt.Errorf("read prepared OAuth grants: %w", err)
+		}
+		for _, id := range ids {
+			prepared[id] = true
+		}
+	}
+	identity := protocol.TopicResourceIdentity(topicID, generation)
 	var grants []sandbox.OAuthGrant
 	for _, name := range cfg.Secrets.Services {
 		// Caller validation: a stamped service must still resolve in the node catalog.
@@ -2389,7 +2452,7 @@ func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64,
 		if !ok {
 			return fmt.Errorf("sandbox service %s is unavailable", name)
 		}
-		if service.OAuth != nil {
+		if service.OAuth != nil && prepared[sandbox.GrantID(identity, name)] {
 			grants = append(grants, sandbox.OAuthGrant{OAuth: *service.OAuth})
 		}
 	}
