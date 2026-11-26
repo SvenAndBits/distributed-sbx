@@ -55,9 +55,6 @@ func connect(ctx context.Context, paths Paths, topicID, sshUser string, stdin io
 	if err != nil {
 		return connectRefusal(topicID, err)
 	}
-	if !userPattern.MatchString(access.User) {
-		return fmt.Errorf("the hub named %q as the login user of topic %s, which is not a valid user name", access.User, topicID)
-	}
 	if err := recordAccess(paths, Alias(HubID(creds.Hub), topicID), topicID, access); err != nil {
 		return err
 	}
@@ -184,9 +181,17 @@ func imageDefect(topicID, message string) string {
 // recordAccess writes the topic's host keys into known_hosts, replacing its
 // earlier lines, and caches its login user.
 func recordAccess(paths Paths, alias, topicID string, access protocol.GuestSSHDAccess) error {
+	// Caller validation: the user becomes a User line of ssh_config.
+	if !userPattern.MatchString(access.User) {
+		return fmt.Errorf("the hub named %q as the login user of topic %s, which is not a valid user name", access.User, topicID)
+	}
 	for _, key := range access.HostKeys {
-		// Caller validation: each key becomes a known_hosts line.
-		if _, _, _, rest, err := ssh.ParseAuthorizedKey([]byte(key)); err != nil || len(rest) != 0 || strings.ContainsAny(key, "\r\n") {
+		// Caller validation: each key becomes a known_hosts line after the
+		// alias. Only a bare "type base64" key, as it encodes again, is
+		// written: a marker such as @cert-authority, options, a second key
+		// or a line break would change what the line means.
+		parsed, _, _, _, err := ssh.ParseAuthorizedKey([]byte(key))
+		if err != nil || strings.TrimSpace(string(ssh.MarshalAuthorizedKey(parsed))) != key {
 			return fmt.Errorf("the hub sent a host key for topic %s that is not one public key", topicID)
 		}
 	}

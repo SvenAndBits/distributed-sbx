@@ -5,8 +5,11 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -88,5 +91,45 @@ func TestConnectBoundsTheStreamDial(t *testing.T) {
 	}
 	if elapsed := time.Since(started); elapsed > hubTimeout/2 {
 		t.Fatalf("connect returned after %v, want about %v", elapsed, bound)
+	}
+}
+
+// recordAccess writes only what the hub's answer may hold: each host key one
+// bare public key, and a valid login user. Anything else would add lines or
+// markers to known_hosts or a value to ssh_config.
+func TestRecordAccessRefusesWhatIsNotOneKeyOrUser(t *testing.T) {
+	t.Parallel()
+	hostKey, other := testHostKey(t), testHostKey(t)
+	for name, access := range map[string]protocol.GuestSSHDAccess{
+		"newline in a key":    {User: DefaultUser, HostKeys: []string{hostKey + "\n" + other}},
+		"two keys on a line":  {User: DefaultUser, HostKeys: []string{hostKey + " " + other}},
+		"cert-authority":      {User: DefaultUser, HostKeys: []string{"@cert-authority " + hostKey}},
+		"revoked marker":      {User: DefaultUser, HostKeys: []string{"@revoked " + hostKey}},
+		"no key":              {User: DefaultUser},
+		"user with a space":   {User: "agent x", HostKeys: []string{hostKey}},
+		"user with a newline": {User: "agent\nProxyCommand x", HostKeys: []string{hostKey}},
+		"empty user":          {User: "", HostKeys: []string{hostKey}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			paths := testPaths(t)
+			loggedIn(t, paths, "https://hub.example.com")
+			if err := recordAccess(paths, "dsbx-abcd0123-tpc_one", "tpc_one", access); err == nil {
+				t.Fatalf("recordAccess accepted %q", access)
+			}
+			for _, written := range []string{paths.KnownHosts(), paths.Users()} {
+				if _, err := os.Stat(written); !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("%s written for a refused answer: %v", written, err)
+				}
+			}
+		})
+	}
+	paths := testPaths(t)
+	loggedIn(t, paths, "https://hub.example.com")
+	if err := recordAccess(paths, "dsbx-abcd0123-tpc_one", "tpc_one", protocol.GuestSSHDAccess{User: "dev", HostKeys: []string{hostKey}}); err != nil {
+		t.Fatalf("precondition: a valid answer was refused: %v", err)
+	}
+	if got, want := readFile(t, paths.KnownHosts()), "dsbx-abcd0123-tpc_one "+hostKey+"\n"; got != want {
+		t.Fatalf("known_hosts = %q, want %q", got, want)
 	}
 }
