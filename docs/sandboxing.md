@@ -373,7 +373,7 @@ node stops every running sandbox before it exits: open terminals and SSH connect
 shuts down and writes its disk, the disk is kept as the topic's snapshot, and the topic shows
 **Stopped** in the hub. **Start** boots it again with its disk. On Linux the node allows 60 seconds
 for all VMs together; the system and user units give it 120 seconds before systemd kills what is
-left. On macOS the node allows 12 seconds, and the Homebrew service gives it 30 seconds before
+left. On macOS the node allows 8 seconds, and the Homebrew service gives it 30 seconds before
 launchd kills what is left.
 
 A VM the node could not stop in time, or every VM when the node crashes, is killed or the machine

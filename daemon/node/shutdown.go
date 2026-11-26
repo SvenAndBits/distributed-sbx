@@ -24,10 +24,11 @@ const linuxShutdownStopBudget = 60 * time.Second
 // seconds after SIGTERM unless the job's plist sets ExitTimeOut. The Homebrew
 // formula declares a longer one (stop_timeout in
 // packaging/homebrew/distributed-node.rb.in), which `brew services` stops
-// honor; the budget still fits the default, so the stops and the hub report
-// wait (5 seconds) also finish where launchd applies its default, such as at
-// logout or shutdown.
-const darwinShutdownStopBudget = 12 * time.Second
+// honor. Where launchd applies its default regardless, such as at logout or
+// shutdown, the node's whole exit still fits: 8 seconds of stops, 5 seconds
+// of hub report wait and 5 seconds of API server shutdown grace are 18
+// seconds, under the 20-second default.
+const darwinShutdownStopBudget = 8 * time.Second
 
 // ShutdownStopBudget is the stop budget for the platform the node runs on.
 func ShutdownStopBudget() time.Duration {
