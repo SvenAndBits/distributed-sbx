@@ -178,7 +178,9 @@ func (n *Node) vaultLaunchEpoch(ctx context.Context, topic string) (uint64, erro
 // vaultCredentialLocked belongs to the VM preparation, never to a terminal. A
 // replacement preparation (including a same-generation restart) loses the old
 // binding. Reattached VMs receive a fresh binding on their first new launch.
-// Caller holds prepMu through publication of the process receiving the token.
+// Caller holds prepMu, through publication of the process receiving the
+// token or, where that publication is a guest exec (EnsureGuestSSHD), with
+// the reason it is safe to release it earlier documented at the call.
 func (n *Node) vaultCredentialLocked(p *sandboxPrep, epoch uint64) (string, error) {
 	if n.vaultStopped { // Node shutdown must not mint a new caller identity.
 		return "", ErrVaultUnauthorized

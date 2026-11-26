@@ -87,6 +87,14 @@ func (n *Node) EnsureGuestSSHD(ctx context.Context, topicID, authorizedKey strin
 	}
 	vaultCredential, err := n.vaultCredentialLocked(preparation, vaultEpoch)
 	mcpCredential := preparation.mcpCredential
+	// Unlike a terminal, prepMu is released before the credentials reach the
+	// guest: the ensure is a guest exec of up to tens of seconds, and holding
+	// prepMu would stall every preparation and the idle sweep for that long.
+	// The manager's per-topic lock serialises the exec against stop, restart
+	// and delete. A lifecycle action that wins in between fails closed: the
+	// exec finds no VM, or session.env receives credentials of a replaced
+	// preparation, which the node no longer accepts, until the next connect
+	// rewrites it.
 	n.prepMu.Unlock()
 	if err != nil {
 		return protocol.GuestSSHDAccess{}, err
