@@ -1,7 +1,7 @@
 # distributed-sbx, for Homebrew
 
-The [distributed-sbx](https://github.com/SvenAndBits/distributed-sbx) node and hub daemon, and the
-doctor that installs and diagnoses them, for macOS 26 or later.
+The [distributed-sbx](https://github.com/SvenAndBits/distributed-sbx) node and hub daemon, the
+doctor that installs and diagnoses them, and the Claude Desktop helper, for macOS 26 or later.
 
 This repository is generated. Every release of `SvenAndBits/distributed-sbx` overwrites the formulae
 here — an edit made in this repository is an edit that the next release removes.
@@ -48,6 +48,20 @@ distributed-doctor update --check   # the plan, changing nothing
 ```
 
 `--verbose` shows every check; `--json` is for anything that is not a person.
+
+## Claude Desktop
+
+`distributed-claude-desktop` lists the hub's topics as SSH hosts in Claude Desktop. The doctor does
+not install it:
+
+```
+brew install distributed-claude-desktop
+distributed-claude-desktop login --hub https://hub.example.com
+brew services start distributed-claude-desktop
+```
+
+See
+[Claude Desktop](https://github.com/SvenAndBits/distributed-sbx/blob/main/docs/claude-desktop.md).
 
 ## By hand
 

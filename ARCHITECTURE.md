@@ -300,6 +300,25 @@ needs wildcard DNS and TLS for remote use; HTTP is limited to localhost names.
 guest-local proxy, with guest trust configured at boot for HTTPS. Hubd's external router rejects the
 declared two-label names with `404`. Normal browser-accessible leases are separate.
 
+## Claude Desktop
+
+`distributed-claude-desktop` (`claudedesktop/`) runs on the operator's machine with its own hub
+login. Its `sync` service polls `GET /api/overview` and writes every topic as a `Host` block in its
+own `ssh_config`, included from `~/.ssh/config`, and as an entry of `sshConfigs` in
+`~/.claude/settings.json`; it owns the entries whose id carries its hub prefix
+([ADR 0061](docs/adr/0061-sync-topics-into-claude-desktop-from-a-separate-helper.md),
+[IDL 0110](docs/idl/0110-own-sshconfigs-entries-by-id-prefix.md)). Its `connect` is each host's
+`ProxyCommand`: it asks hubd for the guest sshd's user and host keys, sending the helper's public
+key for the node to authorise ([IDL 0108](docs/idl/0108-authorize-the-helpers-key-on-connect.md)),
+writes the host keys into its `known_hosts`, then carries the SSH bytes over hubd's binary
+WebSocket, which hubd bridges through the node tunnel to the guest's loopback sshd
+([ADR 0060](docs/adr/0060-reach-a-topics-guest-sshd-through-hubd-and-the-node-tunnel.md)). Sync and
+`connect` write the helper's state under a lock on its state directory, and sync writes only while
+the login it started with is still in place; `logout` moves the login aside under that lock before
+it removes anything. The helper ships as the Homebrew formula `distributed-claude-desktop` with a
+`sync` service; the doctor treats it as an optional macOS component. See
+[Claude Desktop](docs/claude-desktop.md).
+
 ## File access
 
 The file browser scopes ordinary reads to the selected root, which does not restrict an operator who

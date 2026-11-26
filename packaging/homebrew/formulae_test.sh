@@ -6,7 +6,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 node_formula="$root/packaging/homebrew/distributed-node.rb.in"
 
 # The Mac support minimum covers every component, including the pure-Go doctor.
-for name in distributed distributed-node distributed-hubd distributed-doctor; do
+for name in distributed distributed-node distributed-hubd distributed-doctor distributed-claude-desktop; do
   if ! grep -Fxq '  depends_on macos: :tahoe' "$root/packaging/homebrew/$name.rb.in"; then
     echo "$name must require macOS 26 or later" >&2
     exit 1
@@ -65,5 +65,17 @@ fi
 doctor_formula="$root/packaging/homebrew/distributed-doctor.rb.in"
 if grep -q "service do" "$doctor_formula"; then
   echo "distributed-doctor is not a daemon and must declare no Homebrew service" >&2
+  exit 1
+fi
+
+# The Claude Desktop helper's service is `sync`, run as the operator: it writes
+# the operator's ~/.claude/settings.json and ~/.ssh/config.
+helper_formula="$root/packaging/homebrew/distributed-claude-desktop.rb.in"
+if ! grep -Fq 'run [opt_bin/"distributed-claude-desktop", "sync"]' "$helper_formula"; then
+  echo "distributed-claude-desktop's Homebrew service must run sync" >&2
+  exit 1
+fi
+if grep -q "require_root" "$helper_formula"; then
+  echo "distributed-claude-desktop's Homebrew service must run as the operator, not root" >&2
   exit 1
 fi

@@ -159,10 +159,13 @@ func TestTheAppsHubScheme(t *testing.T) {
 		hub  string
 		want doctor.Status
 	}{
-		"https anywhere":          {"https://hub.example.test", doctor.Pass},
-		"http on this machine":    {"http://127.0.0.1:29300", doctor.Pass},
-		"http across the network": {"http://hub.example.test", doctor.Fail},
-		"neither":                 {"ftp://hub.example.test", doctor.Fail},
+		"https anywhere":                   {"https://hub.example.test", doctor.Pass},
+		"http on this machine":             {"http://127.0.0.1:29300", doctor.Pass},
+		"http on another loopback address": {"http://127.0.0.2:29300", doctor.Pass},
+		"http on a .localhost name":        {"http://hub.localhost:29300", doctor.Pass},
+		"http on IPv6 loopback":            {"http://[::1]:29300", doctor.Pass},
+		"http across the network":          {"http://hub.example.test", doctor.Fail},
+		"neither":                          {"ftp://hub.example.test", doctor.Fail},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

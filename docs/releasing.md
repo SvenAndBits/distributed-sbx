@@ -44,15 +44,15 @@ release never sets it.
 
 ## What is published where
 
-| What                                                                                      | Where                                                  |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `.deb` for node, hubd and doctor (amd64, arm64); desktop app `.deb` (amd64)               | the GitHub release `vX.Y.Z`                            |
-| Tarballs for node (Linux amd64/arm64, macOS arm64), hubd and doctor (Linux and macOS)     | the GitHub release                                     |
-| Desktop app `.dmg` and `.app.tar.gz` (Apple Silicon)                                      | the GitHub release                                     |
-| `SHA256SUMS` over every asset                                                             | the GitHub release                                     |
-| hubd image, `X.Y.Z` and `latest`                                                          | `ghcr.io/svenandbits/distributed-sbx/distributed-hubd` |
-| Sandbox image, `X.Y.Z`, `X.Y.Z-amd64`, `X.Y.Z-arm64` and `latest`                         | `ghcr.io/svenandbits/distributed-sandbox`              |
-| Formulae `distributed-node`, `distributed-hubd`, `distributed-doctor`; cask `distributed` | the private tap `SvenAndBits/homebrew-distributed-sbx` |
+| What                                                                                                                    | Where                                                  |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `.deb` for node, hubd and doctor (amd64, arm64); desktop app `.deb` (amd64)                                             | the GitHub release `vX.Y.Z`                            |
+| Tarballs for node (Linux amd64/arm64, macOS arm64), hubd and doctor (Linux and macOS), Claude Desktop helper (macOS)    | the GitHub release                                     |
+| Desktop app `.dmg` and `.app.tar.gz` (Apple Silicon)                                                                    | the GitHub release                                     |
+| `SHA256SUMS` over every asset                                                                                           | the GitHub release                                     |
+| hubd image, `X.Y.Z` and `latest`                                                                                        | `ghcr.io/svenandbits/distributed-sbx/distributed-hubd` |
+| Sandbox image, `X.Y.Z`, `X.Y.Z-amd64`, `X.Y.Z-arm64` and `latest`                                                       | `ghcr.io/svenandbits/distributed-sandbox`              |
+| Formulae `distributed-node`, `distributed-hubd`, `distributed-doctor`, `distributed-claude-desktop`; cask `distributed` | the private tap `SvenAndBits/homebrew-distributed-sbx` |
 
 The repository, the tap and both container packages are private. Packages pushed by the workflow are
 created private and linked to this repository.
@@ -130,9 +130,10 @@ version another run already published is never pushed again. To publish a rebuil
 
 ## Builds
 
-All Mac components require macOS 26 or later, including the pure-Go doctor and tarball helpers.
-Every Mac daemon/doctor tarball declares this support minimum in `distributed-platform.json`. The
-Mac node ships for Apple Silicon only; Intel macOS gets hubd and the doctor.
+All Mac components require macOS 26 or later, including the pure-Go doctor, the Claude Desktop
+helper and tarball helpers. Every Mac tarball declares this support minimum in
+`distributed-platform.json`. The Mac node ships for Apple Silicon only; Intel macOS gets hubd, the
+doctor and the Claude Desktop helper. The Claude Desktop helper ships for macOS only.
 
 **macOS hubd** is built on a Mac with cgo — `make darwin-hubd`. `packaging/tarballs.sh` will not
 produce those binaries itself and `packaging/darwin-hubd-verify.sh` refuses a `CGO_ENABLED=0` one.

@@ -39,6 +39,11 @@ const (
 	// still be here tomorrow.
 	Doctor Component = "doctor"
 
+	// ClaudeDesktop is distributed-claude-desktop, which lists the hub's
+	// topics as SSH hosts in Claude Desktop. Optional, macOS only, and
+	// installed on its own rather than by `install` (ADR 0061).
+	ClaudeDesktop Component = "claude-desktop"
+
 	// Machine-wide findings that are about the installation as a whole rather
 	// than about one part of it — a version skew between two components is the
 	// case that exists today.
@@ -54,7 +59,7 @@ func componentName(component Component) string {
 		return "hub"
 	case Install:
 		return "all"
-	case Node, App, Doctor:
+	case Node, App, Doctor, ClaudeDesktop:
 	}
 
 	return string(component)
@@ -316,7 +321,8 @@ func Discover(ctx context.Context, m Machine) ([]Installation, error) {
 
 	return append(found,
 		m.discoverBinary(ctx, Doctor, "distributed-doctor"),
-		discoverApp(ctx, m)), nil
+		discoverApp(ctx, m),
+		discoverClaudeDesktop(ctx, m)), nil
 }
 
 // discoverDaemon is one of the two daemons: where its binary is, what version
