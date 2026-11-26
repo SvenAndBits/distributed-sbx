@@ -8,7 +8,9 @@ At preparation and restart the node also writes the server into the guest's `~/.
 global `opencode.json`, and pre-allows its tools in `~/.claude/settings.json` and `opencode.json`,
 keeping every other setting in those files. Claude Code or OpenCode started by hand in a terminal
 finds the server there. Turning the setting off removes both entries at the topic's next restart;
-turning it on adds them at the next restart.
+turning it on adds them at the next restart. An empty `~/.claude.json` or `~/.claude/settings.json`
+is written anew. One that is not valid JSON is moved to `<file>.malformed-<UTC time>` beside it and
+replaced, and the topic shows a notice naming the moved file.
 
 ## Tool permissions
 
