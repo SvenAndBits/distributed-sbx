@@ -90,9 +90,12 @@ func TestOpenRequiresDomainGroups(t *testing.T) {
 	if tree := open(slog.New(slog.NewTextHandler(&logs, nil)), root); tree != nil {
 		t.Fatal("opened a tree whose groups are not domains")
 	}
-	text := logs.String()
-	if strings.Count(text, "\n") != 1 || !strings.Contains(text, `cgroup.type \"domain threaded\"`) || !strings.Contains(text, "stop and start the node's service") {
-		t.Fatalf("want one line naming the mode and the remedy, got %q", text)
+	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], "level=INFO") || !strings.Contains(lines[0], "threaded root left by an earlier instance") {
+		t.Fatalf("want the repair named first, got %q", lines)
+	}
+	if !strings.Contains(lines[1], "level=WARN") || !strings.Contains(lines[1], `cgroup.type \"domain threaded\"`) || !strings.Contains(lines[1], "stop and start the node's service") {
+		t.Fatalf("want one warning naming the mode and the remedy, got %q", lines[1])
 	}
 	if subtree, err := os.ReadFile(filepath.Join(root, "cgroup.subtree_control")); err != nil || string(subtree) != "+cpu" {
 		t.Fatalf("the controller was not enabled again after the move: %q, %v", subtree, err)

@@ -173,6 +173,9 @@ func TestDelegatedTreeLeavesARestartedThreadedRoot(t *testing.T) {
 	for _, group := range []string{root, filepath.Join(root, "daemon"), filepath.Join(root, "workloads")} {
 		assertFile(t, filepath.Join(group, "cgroup.type"), "domain")
 	}
+	if text := logs.String(); !strings.Contains(text, "threaded root left by an earlier instance") || strings.Contains(text, "level=WARN") {
+		t.Fatalf("want the repair logged and no failure, got %q", text)
+	}
 	assertMember(t, filepath.Join(root, "daemon", "cgroup.procs"), os.Getpid())
 	assertFile(t, filepath.Join(root, "workloads", "cpu.weight"), "100")
 }

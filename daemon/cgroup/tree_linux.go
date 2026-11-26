@@ -55,14 +55,14 @@ func currentRoot() (string, error) {
 }
 
 func open(log *slog.Logger, root string) *Tree {
-	tree, err := openAt(root)
+	tree, err := openAt(log, root)
 	if err != nil {
 		log.Warn("node cgroup protection is unavailable", "error", err)
 	}
 	return tree
 }
 
-func openAt(root string) (*Tree, error) {
+func openAt(log *slog.Logger, root string) (*Tree, error) {
 	path := filepath.Join(root, "cgroup.controllers")
 	controllers, err := os.ReadFile(path)
 	if err != nil {
@@ -81,8 +81,12 @@ func openAt(root string) (*Tree, error) {
 			return nil, fmt.Errorf("create %s: %w", path, err)
 		}
 	}
-	if err := leaveThreadedRoot(root); err != nil {
+	left, err := leaveThreadedRoot(root)
+	if err != nil {
 		return nil, err
+	}
+	if left {
+		log.Info("the node's cgroup was a threaded root left by an earlier instance; its cpu controller was disabled for the move", "cgroup", root)
 	}
 	if err := write(filepath.Join(root, "daemon", "cgroup.procs"), strconv.Itoa(os.Getpid())); err != nil {
 		return nil, err
@@ -128,18 +132,20 @@ const threadedRoot = "domain threaded"
 // their cgroup.procs fails with EOPNOTSUPP. Disabling the controller in the
 // root makes them domains again; openAt enables it once the daemon has left
 // the root.
-func leaveThreadedRoot(root string) error {
+//
+// It reports whether the root was a threaded root.
+func leaveThreadedRoot(root string) (bool, error) {
 	kind, err := cgroupType(root)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if kind != threadedRoot {
-		return nil
+		return false, nil
 	}
 	if err := write(filepath.Join(root, "cgroup.subtree_control"), "-cpu"); err != nil {
-		return fmt.Errorf("%s is a threaded root left by an earlier node instance; disable its cpu controller: %w", root, err)
+		return true, fmt.Errorf("%s is a threaded root left by an earlier node instance; disable its cpu controller: %w", root, err)
 	}
-	return nil
+	return true, nil
 }
 
 // requireDomain fails unless the kernel reports the group as a plain domain.
