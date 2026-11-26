@@ -1,0 +1,203 @@
+package vm
+
+import (
+	_ "embed"
+	"errors"
+	"fmt"
+	"path"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"golang.org/x/crypto/ssh"
+)
+
+// The node-managed guest sshd (ADR 0060, IDL 0108, IDL 0109).
+const (
+	// GuestSSHDPort is the reserved guest-loopback port the node's sshd listens
+	// on. Below Linux's ephemeral range (32768-60999), so an outgoing
+	// connection never holds it, and outside the ports development servers
+	// and the image's own sshd (22, 2222) commonly take.
+	GuestSSHDPort = 29022
+	// GuestSSHDDir holds the node's sshd configuration, host key, authorized
+	// keys and session entry. A sibling of SSHConfigDir, which belongs to the
+	// guest's SSH client. Root-owned and 0755: sshd reads authorized_keys as the
+	// login user, and the session entry runs as that user.
+	GuestSSHDDir = "/etc/distributed-sshd"
+	// GuestSSHDRuntimeDir is the unit's RuntimeDirectory, holding the pid file.
+	GuestSSHDRuntimeDir = "/run/distributed-sshd"
+	// GuestSSHDKeyLimit caps authorized_keys. A helper keeps one key until its
+	// logout; the cap bounds the file across logins without tracking which
+	// keys are retired (IDL 0108). The oldest lines are dropped first.
+	GuestSSHDKeyLimit = 8
+
+	// guestSSHDMissingStatus is sshd_ensure.sh's exit status when the image has
+	// no sshd (EX_UNAVAILABLE).
+	guestSSHDMissingStatus = 69
+	guestSSHDHostKeyMarker = "distributed-sshd-host-key="
+)
+
+// ErrGuestSSHDMissing: the topic's image has no sshd binary.
+var ErrGuestSSHDMissing = errors.New("sandbox image has no sshd; install openssh-server in the image")
+
+// GuestSSHD is what a connect needs to reach the guest's sshd.
+type GuestSSHD struct {
+	User     string   // the image's login user
+	HostKeys []string // public host key lines, "ssh-ed25519 AAAA…", no hostname column
+}
+
+//go:embed sshd_ensure.sh
+var guestSSHDEnsureScript string
+
+//go:embed sshd_session.sh
+var guestSSHDSessionScript string
+
+// guestSSHDConfig is the node-written sshd_config. It ignores the image's own
+// /etc/ssh entirely.
+//
+// The session environment reaches sessions through ForceCommand: the session
+// entry sources session.env, enters the start directory and execs the client's
+// command or a login shell in the user's shell. sshd's own mechanisms cannot
+// carry it: SetEnv and the authorized_keys environment= option are single
+// config lines, so a value with a newline (a certificate in env.vars) cannot be
+// expressed, and neither can change the start directory. The price is SFTP:
+// ForceCommand applies to subsystems too, so internal-sftp cannot be used and
+// the subsystem is the image's sftp-server binary, which the session entry
+// runs like any other command.
+func guestSSHDConfig(dir, run, user string, port int) string {
+	lines := []string{
+		"# Written by distributed-node on every SSH connect; changes are overwritten.",
+		"ListenAddress 127.0.0.1",
+		"Port " + strconv.Itoa(port),
+		"HostKey " + path.Join(dir, "ssh_host_ed25519_key"),
+		"PidFile " + path.Join(run, "sshd.pid"),
+		"AuthorizedKeysFile " + path.Join(dir, "authorized_keys"),
+		"AllowUsers " + user,
+		"PasswordAuthentication no",
+		"KbdInteractiveAuthentication no",
+		"PermitRootLogin no",
+		"UsePAM no",
+		"PermitUserEnvironment no",
+		"ForceCommand " + path.Join(dir, "session"),
+		"Subsystem sftp " + path.Join(dir, "sftp-server"),
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+var guestEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// guestSSHDSessionEnv is session.env: one shell-quoted export per variable,
+// sorted, then the start directory. Single quotes carry any byte except NUL,
+// including newlines.
+func guestSSHDSessionEnv(env map[string]string, startDir string) (string, error) {
+	if startDir != "" && !path.IsAbs(startDir) {
+		return "", fmt.Errorf("SSH session start directory must be absolute, not %q", startDir)
+	}
+	names := make([]string, 0, len(env))
+	for name := range env {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	var b strings.Builder
+	b.WriteString("# Written by distributed-node on every SSH connect: the topic's terminal environment.\n")
+	for _, name := range names {
+		value := env[name]
+		// Caller validation: a name is spliced into a shell script unquoted.
+		if !guestEnvName.MatchString(name) {
+			return "", fmt.Errorf("SSH session environment variable name %q is not a shell name", name)
+		}
+		if strings.ContainsRune(value, 0) {
+			return "", fmt.Errorf("SSH session environment variable %s contains a NUL byte", name)
+		}
+		fmt.Fprintf(&b, "export %s=%s\n", name, shellQuote(value))
+	}
+	if strings.ContainsRune(startDir, 0) {
+		return "", errors.New("SSH session start directory contains a NUL byte")
+	}
+	fmt.Fprintf(&b, "distributed_start_dir=%s\n", shellQuote(startDir))
+	return b.String(), nil
+}
+
+// guestSSHDAuthorizedKey is one public key reduced to "type base64": no
+// options, no comment, no second line. Empty stays empty.
+func guestSSHDAuthorizedKey(line string) (string, error) {
+	if strings.TrimSpace(line) == "" {
+		return "", nil
+	}
+	if strings.ContainsAny(strings.TrimRight(line, "\n"), "\r\n") {
+		return "", errors.New("authorized key must be one line")
+	}
+	key, _, options, rest, err := ssh.ParseAuthorizedKey([]byte(line))
+	if err != nil {
+		return "", fmt.Errorf("parse authorized key: %w", err)
+	}
+	// Caller validation: options such as command= would change what the key may do.
+	if len(options) > 0 || len(rest) > 0 {
+		return "", errors.New("authorized key must be a single public key without options")
+	}
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))), nil
+}
+
+var guestUserName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9._-]*\$?$`)
+
+// guestSSHDScriptEnv is the environment sshd_ensure.sh runs with.
+func guestSSHDScriptEnv(dir, run, user string, port int, authorizedKey string, env map[string]string, startDir string) (map[string]string, error) {
+	// Caller validation: the name becomes an AllowUsers pattern and a script argument.
+	if !guestUserName.MatchString(user) {
+		return nil, fmt.Errorf("image login user %q is not a valid user name", user)
+	}
+	key, err := guestSSHDAuthorizedKey(authorizedKey)
+	if err != nil {
+		return nil, err
+	}
+	session, err := guestSSHDSessionEnv(env, startDir)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		"DISTRIBUTED_SSHD_DIR":            dir,
+		"DISTRIBUTED_SSHD_RUN":            run,
+		"DISTRIBUTED_SSHD_USER":           user,
+		"DISTRIBUTED_SSHD_KEY_LIMIT":      strconv.Itoa(GuestSSHDKeyLimit),
+		"DISTRIBUTED_SSHD_AUTHORIZED_KEY": key,
+		"DISTRIBUTED_SSHD_CONFIG":         guestSSHDConfig(dir, run, user, port),
+		"DISTRIBUTED_SSHD_SESSION":        guestSSHDSessionScript,
+		"DISTRIBUTED_SSHD_SESSION_ENV":    session,
+	}, nil
+}
+
+// guestSSHDResult reads sshd_ensure.sh's outcome.
+func guestSSHDResult(user, stdout, stderr string, status int) (GuestSSHD, error) {
+	switch status {
+	case 0:
+	case guestSSHDMissingStatus:
+		return GuestSSHD{}, ErrGuestSSHDMissing
+	default:
+		return GuestSSHD{}, fmt.Errorf("start guest sshd: exit status %d: %s", status, strings.TrimSpace(stderr))
+	}
+	result := GuestSSHD{User: user}
+	for line := range strings.SplitSeq(stdout, "\n") {
+		text, ok := strings.CutPrefix(strings.TrimSpace(line), guestSSHDHostKeyMarker)
+		if !ok {
+			continue
+		}
+		key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(text))
+		if err != nil {
+			return GuestSSHD{}, fmt.Errorf("parse guest sshd host key: %w", err)
+		}
+		result.HostKeys = append(result.HostKeys, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))))
+	}
+	if len(result.HostKeys) == 0 {
+		return GuestSSHD{}, errors.New("start guest sshd: no host key reported")
+	}
+	return result, nil
+}
+
+// GuestSSHDListener reports whether a listening socket is the node's guest
+// sshd, which the topic's port list hides. Only the node's own sshd is hidden:
+// the process must run with the node-written configuration, which OpenSSH
+// keeps in its listener's process title.
+func GuestSSHDListener(port int, command string) bool {
+	return port == GuestSSHDPort && strings.Contains(command, path.Join(GuestSSHDDir, "sshd_config"))
+}

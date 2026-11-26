@@ -1,0 +1,14 @@
+# Written by distributed-node on every SSH connect; changes are overwritten.
+ListenAddress 127.0.0.1
+Port 29022
+HostKey /etc/distributed-sshd/ssh_host_ed25519_key
+PidFile /run/distributed-sshd/sshd.pid
+AuthorizedKeysFile /etc/distributed-sshd/authorized_keys
+AllowUsers agent
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+UsePAM no
+PermitUserEnvironment no
+ForceCommand /etc/distributed-sshd/session
+Subsystem sftp /etc/distributed-sshd/sftp-server

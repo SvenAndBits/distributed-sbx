@@ -22,7 +22,7 @@ const (
 // BeforeSetup runs after boot and before any clone or project setup command.
 type BeforeSetup func(context.Context) error
 
-type SSHUser struct{ UID, GID, Home, XDGConfigHome string }
+type SSHUser struct{ Name, UID, GID, Home, XDGConfigHome string }
 
 // ManagedSSHEnv is applied last to sandbox launches.
 func ManagedSSHEnv(env map[string]string) map[string]string {

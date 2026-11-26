@@ -251,7 +251,7 @@ func newStatsCommand(out *output) *cobra.Command {
 				return err //nolint:wrapcheck // as above
 			}
 			snap.Ports = ports
-			hideGuestRelayListener(&snap)
+			hideNodeGuestListeners(&snap)
 
 			switch err := stats.NameContainers(cmd.Context(), &snap, dockerSocket, stats.DockerTimeout); {
 			case errors.Is(err, stats.ErrDockerUnanswered):
