@@ -62,7 +62,7 @@ const reportTimeout = 5 * time.Second
 func main() {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-	ctx, stop := shutdownSignals(signals)
+	ctx, stop := shutdownSignals(signals, func() { signal.Stop(signals) })
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	signal.Stop(signals)
 	stop()
