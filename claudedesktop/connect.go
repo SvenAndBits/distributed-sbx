@@ -2,6 +2,7 @@ package claudedesktop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -141,10 +142,31 @@ func connectRefusal(topicID string, err error) error {
 	case http.StatusServiceUnavailable:
 		return fmt.Errorf("the node of topic %s is not connected to the hub", topicID)
 	case http.StatusFailedDependency:
-		return fmt.Errorf("the sandbox image of topic %s has no OpenSSH server (sshd)", topicID)
+		return fmt.Errorf("the sandbox image of topic %s cannot run the SSH server: %s", topicID, imageDefect(topicID, refused.Message))
 	default:
 		return fmt.Errorf("connect to topic %s: %w", topicID, err)
 	}
+}
+
+// imageDefect is the cause in hubd's 424 message: an image without sshd, or
+// with a login user locked for SSH. hubd passes the node's refusal through as
+// "start the guest sshd in topic <id>: node returned HTTP 424: <node body>",
+// and the node body is a protocol.ErrorResponse that names the cause after
+// "start guest sshd in topic <id>: ". A message in another shape is answered
+// whole, so the operator still reads the hub's cause.
+func imageDefect(topicID, message string) string {
+	if message == "" {
+		return "the hub named no cause"
+	}
+	_, nodeBody, ok := strings.Cut(message, "node returned HTTP 424: ")
+	if !ok {
+		return message
+	}
+	var problem protocol.ErrorResponse
+	if err := json.Unmarshal([]byte(nodeBody), &problem); err != nil || problem.Error == "" {
+		return message
+	}
+	return strings.TrimPrefix(problem.Error, "start guest sshd in topic "+topicID+": ")
 }
 
 // recordAccess writes the topic's host keys into known_hosts, replacing its

@@ -365,6 +365,77 @@ func TestClaudeDesktopHelperReachesATopicThroughTheHub(t *testing.T) {
 	}
 }
 
+// defectGuest is a sandbox whose image cannot run the guest sshd: ensuring
+// it fails with err, as the VM manager does for such an image.
+type defectGuest struct {
+	nodetest.ReadySandbox
+	err error
+}
+
+func (g defectGuest) EnsureGuestSSHD(context.Context, string, uint64, string, map[string]string, string) (vm.GuestSSHD, error) {
+	return vm.GuestSSHD{}, g.err
+}
+
+// hubd answers 424 for both image defects; connect prints the cause the node
+// named, through hubd and the tunnel, rather than one fixed guess.
+func TestClaudeDesktopConnectNamesTheImageDefect(t *testing.T) {
+	t.Parallel()
+	for name, defect := range map[string]struct {
+		err  error
+		want string
+	}{
+		"missing sshd": {
+			err:  vm.ErrGuestSSHDMissing,
+			want: "the sandbox image of topic " + desktopTopic + " cannot run the SSH server: sandbox image has no sshd; install openssh-server in the image\n",
+		},
+		"locked login user": {
+			err:  vm.GuestSSHDUserLockedError{User: "agent"},
+			want: "the sandbox image of topic " + desktopTopic + " cannot run the SSH server: the image's login user agent is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' agent in its Dockerfile\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+			n := sshdNode(t, root, defectGuest{err: defect.err}, desktopTopic, quiet)
+			hub, db, nodeID := sshdHub(t, root, n, quiet)
+			hash, err := auth.HashPassword(desktopPassword)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.SetOperatorPassword(t.Context(), hash); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.CreateTopicLifecycle(t.Context(), store.Topic{
+				ID: desktopTopic, NodeID: nodeID, Name: "Defect topic", NameSource: store.NameUser,
+			}, store.NewID("opn"), store.ExecutionProfile{}); err != nil {
+				t.Fatal(err)
+			}
+
+			helper := filepath.Join(root, "bin", "distributed-claude-desktop")
+			build(t, "./claudedesktop/cmd/distributed-claude-desktop", helper)
+			helperHome := t.TempDir()
+			helperRun := func(stdin string, args ...string) (string, string, error) {
+				t.Helper()
+				cmd := exec.CommandContext(t.Context(), helper, args...)
+				cmd.Env = []string{"HOME=" + helperHome, "PATH=" + os.Getenv("PATH")}
+				cmd.Stdin = strings.NewReader(stdin)
+				var stdout, stderr bytes.Buffer
+				cmd.Stdout, cmd.Stderr = &stdout, &stderr
+				err := cmd.Run()
+				return stdout.String(), stderr.String(), err
+			}
+			if out, errOut, err := helperRun(desktopPassword+"\n", "login", "--hub", hub.URL); err != nil {
+				t.Fatalf("login: %v\n%s%s", err, out, errOut)
+			}
+			out, errOut, err := helperRun("", "connect", "--user", "agent", desktopTopic)
+			if err == nil || out != "" || !strings.HasSuffix(errOut, defect.want) {
+				t.Fatalf("connect: %v\nstdout %q\nstderr %q\nwant stderr ending %q", err, out, errOut, defect.want)
+			}
+		})
+	}
+}
+
 func freeLoopbackPort(t *testing.T) int {
 	t.Helper()
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp4", "127.0.0.1:0")
