@@ -153,6 +153,7 @@ vault/      Go — cloud profiles, IAM Terraform generation, and the sandbox cre
 packaging/  Units, package definitions, Dockerfiles, Homebrew formulae.
 e2e/        Go — the tests that need more than one process.
 fleet/      Go — public-only OpenSSH client configuration and the `distributed-fleet` command.
+claudedesktop/ Go — `distributed-claude-desktop`: topics as Claude Desktop SSH hosts, the SSH ProxyCommand.
 sshkeys/    Go — public SSH configuration shared by hubd and node: endpoints, known hosts, keys.
 relayhttp/  Go — HTTP transport rules shared by the relay hops.
 projectidentity/ Go — repository identities of projects shared by hubd, node and the protocol.

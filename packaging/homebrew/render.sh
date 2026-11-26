@@ -40,8 +40,9 @@ mkdir -p "$out/Formula" "$out/lib"
 
 cp "$here/github_cli_download_strategy.rb" "$out/lib/"
 
-# The node is Apple Silicon only; the hub and the doctor also ship for Intel.
-for name in distributed-node distributed-hubd distributed-doctor; do
+# The node is Apple Silicon only; the hub, the doctor and the Claude Desktop
+# helper also ship for Intel.
+for name in distributed-node distributed-hubd distributed-doctor distributed-claude-desktop; do
 	arm64="$(sum "${name}_${version}_darwin_arm64.tar.gz")"
 	amd64=""
 	if [ "$name" != distributed-node ]; then

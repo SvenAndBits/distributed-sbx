@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the release tarballs: a binary archive per daemon and for the doctor, per
-# platform. The web app ships inside the desktop app.
+# Build the release tarballs: a binary archive per daemon, for the doctor and for
+# the Claude Desktop helper, per platform. The web app ships inside the desktop
+# app.
 #
 # This is what a release page holds and what a Homebrew formula downloads. The
 # .deb is built by `packaging/debs.sh` and is a different shape of the same
@@ -33,6 +34,7 @@ declare -A commands=(
 	[distributed-node]=./daemon/cmd/distributed-node
 	[distributed-hubd]=./hubd/cmd/distributed-hubd
 	[distributed-doctor]=./doctor/cmd/distributed-doctor
+	[distributed-claude-desktop]=./claudedesktop/cmd/distributed-claude-desktop
 )
 
 # What travels inside the node's tarball beside the node: the vault CLI and
@@ -192,6 +194,12 @@ for platform in "${platforms[@]}"; do
 		fi
 
 		if [ "$os/$arch/$name" = darwin/amd64/distributed-node ]; then
+			continue
+		fi
+		# The Claude Desktop helper is pure Go like the doctor and ships for
+		# macOS only: it lists topics in Claude Desktop on the operator's Mac
+		# (ADR 0061).
+		if [ "$os" = linux ] && [ "$name" = distributed-claude-desktop ]; then
 			continue
 		fi
 

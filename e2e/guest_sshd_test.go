@@ -122,54 +122,12 @@ func openGuestSSHDStream(t *testing.T, guest string) net.Conn {
 	root := t.TempDir()
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// The node, its topic prepared through a lifecycle command.
-	n := sshdNode(t, root, sshdGuest{sshd: guest}, quiet)
-	const nodeToken = "e2e-sshd-node-api"
-	nodeAPI := httptest.NewServer((&httpapi.Server{Node: n, Token: nodeToken, Logger: quiet}).Handler())
-	t.Cleanup(nodeAPI.Close)
-
-	// hubd: the enrolment socket and the gated operator API.
-	db := storetest.Open(t)
-	way, err := auth.New(db, auth.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := nodes.NewRegistry()
-	t.Cleanup(registry.CloseAll)
-	hubAPI := &api.API{Store: db, Nodes: registry, Auth: way, Client: &http.Client{}, Logger: quiet}
-	t.Cleanup(hubAPI.Stop)
-	mux := http.NewServeMux()
-	mux.Handle(nodes.Path, &nodes.Enroller{Store: db, Registry: registry, Logger: quiet})
-	mux.Handle("/", hubAPI.Handler())
-	hub := httptest.NewServer(mux)
-	t.Cleanup(hub.Close)
+	n := sshdNode(t, root, sshdGuest{sshd: guest}, sshdE2ETopic, quiet)
+	hub, db, nodeID := sshdHub(t, root, n, quiet)
 	operator, err := db.CreateOperatorSession(t.Context(), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	issued, err := db.CreateEnrollmentToken(t.Context(), store.TokenGrant{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// The tunnel client, in a process of its own.
-	probe := filepath.Join(root, "tunnel-probe")
-	build(t, "./daemon/cmd/tunnel-probe", probe)
-	run(t, probe,
-		"--hub", "ws"+strings.TrimPrefix(hub.URL, "http")+nodes.Path,
-		"--target", nodeAPI.Listener.Addr().String(),
-		"--token", issued.Token,
-		"--api-token", nodeToken,
-		"--credentials", filepath.Join(root, "probe.json"),
-	)
-	var nodeID string
-	waitFor(t, "the probe to enroll", func() bool {
-		connected := registry.List()
-		if len(connected) == 0 {
-			return false
-		}
-		nodeID = connected[0].Record.ID
-		return true
-	})
 	if _, err := db.CreateTopicLifecycle(t.Context(), store.Topic{
 		ID: sshdE2ETopic, NodeID: nodeID, Name: "sshd", NameSource: store.NameUser,
 	}, store.NewID("opn"), store.ExecutionProfile{}); err != nil {
@@ -282,10 +240,60 @@ func TestGuestSSHDStreamIsDroppedWhenTheGuestStopsReading(t *testing.T) {
 	}
 }
 
-// sshdNode is a node API's node with the ad-hoc topic prepared ready: every
+// sshdHub serves node n's API, and hubd's enrolment socket and gated operator
+// API, each on a loopback socket, and connects them through the tunnel-probe
+// process. It answers hubd's URL, its store and the enrolled node's id.
+func sshdHub(t *testing.T, root string, n *execution.Node, quiet *slog.Logger) (*httptest.Server, *store.Store, string) {
+	t.Helper()
+	const nodeToken = "e2e-sshd-node-api"
+	nodeAPI := httptest.NewServer((&httpapi.Server{Node: n, Token: nodeToken, Logger: quiet}).Handler())
+	t.Cleanup(nodeAPI.Close)
+
+	db := storetest.Open(t)
+	way, err := auth.New(db, auth.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := nodes.NewRegistry()
+	t.Cleanup(registry.CloseAll)
+	hubAPI := &api.API{Store: db, Nodes: registry, Auth: way, Client: &http.Client{}, Logger: quiet}
+	t.Cleanup(hubAPI.Stop)
+	mux := http.NewServeMux()
+	mux.Handle(nodes.Path, &nodes.Enroller{Store: db, Registry: registry, Logger: quiet})
+	mux.Handle("/", hubAPI.Handler())
+	hub := httptest.NewServer(mux)
+	t.Cleanup(hub.Close)
+	issued, err := db.CreateEnrollmentToken(t.Context(), store.TokenGrant{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The tunnel client, in a process of its own.
+	probe := filepath.Join(root, "tunnel-probe")
+	build(t, "./daemon/cmd/tunnel-probe", probe)
+	run(t, probe,
+		"--hub", "ws"+strings.TrimPrefix(hub.URL, "http")+nodes.Path,
+		"--target", nodeAPI.Listener.Addr().String(),
+		"--token", issued.Token,
+		"--api-token", nodeToken,
+		"--credentials", filepath.Join(root, "probe.json"),
+	)
+	var nodeID string
+	waitFor(t, "the probe to enroll", func() bool {
+		connected := registry.List()
+		if len(connected) == 0 {
+			return false
+		}
+		nodeID = connected[0].Record.ID
+		return true
+	})
+	return hub, db, nodeID
+}
+
+// sshdNode is a node API's node with an ad-hoc topic prepared ready: every
 // store a sandboxed preparation needs, and a lifecycle command that stamps the
 // topic's environment as hubd would.
-func sshdNode(t *testing.T, root string, guest sshdGuest, logger *slog.Logger) *execution.Node {
+func sshdNode(t *testing.T, root string, guest execution.SandboxManager, topicID string, logger *slog.Logger) *execution.Node {
 	t.Helper()
 	n, err := execution.New(execution.Config{
 		ID: "e2e-sshd-node", Endpoint: "http://127.0.0.1:1", Cols: 80, Rows: 24,
@@ -326,14 +334,14 @@ func sshdNode(t *testing.T, root string, guest sshdGuest, logger *slog.Logger) *
 	n.UseSandboxPreparations(&sandbox.PreparedStore{Dir: filepath.Join(state, "prepared")})
 	n.UseLifecycleCustody(&execution.AcceptanceStore{Dir: filepath.Join(state, "lifecycle")}, nil)
 	if err := n.AcceptLifecycleCommand(protocol.LifecycleCommand{
-		TopicID: sshdE2ETopic, OperationID: "opn_e2e_sshd", Kind: protocol.OperationPrepare,
+		TopicID: topicID, OperationID: "opn_" + topicID, Kind: protocol.OperationPrepare,
 		Generation: 1, Revision: 1, ImageTag: "2.1.0", ProfileHash: "e2e",
 		EffectiveSandboxConfig: &protocol.EffectiveSandboxConfig{YAML: []byte("env:\n  vars: {E2E: sshd}\n"), RuntimeConfigHash: "e2e"},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the topic to be prepared", func() bool {
-		p, ok := n.TopicPreparation(sshdE2ETopic)
+		p, ok := n.TopicPreparation(topicID)
 		if ok && p.Status == "failed" {
 			t.Fatalf("preparation failed: %+v", p)
 		}

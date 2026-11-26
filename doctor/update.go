@@ -175,7 +175,7 @@ func PlanUpdate(m Machine, installations []Installation, release Release, fleet 
 	// The doctor first. It is the thing that will carry out the plan, and a
 	// release may need newer update logic than the doctor that planned it —
 	// so it moves before anything it would move.
-	for _, component := range []Component{Doctor, Node, Hubd, App} {
+	for _, component := range []Component{Doctor, Node, Hubd, App, ClaudeDesktop} {
 		installation := find(installations, component)
 		if !installation.Present {
 			continue
@@ -288,6 +288,9 @@ func (m Machine) step(installation Installation, release Release) Step {
 // restarts is the service a moved daemon is restarted through, and what that
 // costs. Nothing when no service runs it: restart leaves such a daemon alone.
 func (m Machine) restarts(installation Installation) (service, cost string) {
+	if installation.Component == ClaudeDesktop && installation.Owner == Homebrew {
+		return "brew service if running", ""
+	}
 	if installation.Component != Node && installation.Component != Hubd {
 		return "", ""
 	}

@@ -368,6 +368,16 @@ func (m Machine) carryOut(ctx context.Context, step Step, installation Installat
 			moved += ", left stopped: no service is turned on"
 		}
 
+	case ClaudeDesktop:
+		// The running sync is the old binary until its service restarts.
+		restarted, err := m.restartService(ctx, claudeDesktopBinary)
+		if err != nil {
+			return failed(moved + " installed, and then: " + err.Error())
+		}
+		if !restarted {
+			moved += ", its service is not running"
+		}
+
 	case App:
 	case Install:
 		// Never a step: PlanUpdate plans the four components and not the
@@ -526,7 +536,7 @@ func (m Machine) restart(ctx context.Context, daemon setup.Daemon, service *Serv
 				daemon.Unit)
 		}
 
-		return m.restartService(ctx, daemon)
+		return m.restartService(ctx, daemon.Unit)
 	}
 	if service.Active == "" {
 		return false, nil
@@ -556,27 +566,34 @@ func (m Machine) restart(ctx context.Context, daemon setup.Daemon, service *Serv
 //
 // Only a service that is running is restarted; one that is not is not
 // started, for the reason restart gives.
-func (m Machine) restartService(ctx context.Context, daemon setup.Daemon) (bool, error) {
-	said, err := m.ask(ctx, controlTimeout, "brew", "services", "info", daemon.Unit, "--json")
+func (m Machine) restartService(ctx context.Context, formula string) (bool, error) {
+	running, err := m.brewServiceRunning(ctx, formula)
+	if err != nil || !running {
+		return false, err
+	}
+
+	if said, err := m.ask(ctx, controlTimeout, "brew", "services", "restart", formula); err != nil {
+		return false, fmt.Errorf("brew services restart %s: %w: %s", formula, err, said)
+	}
+
+	return true, nil
+}
+
+// brewServiceRunning is whether Homebrew's service for a formula is running.
+func (m Machine) brewServiceRunning(ctx context.Context, formula string) (bool, error) {
+	said, err := m.ask(ctx, controlTimeout, "brew", "services", "info", formula, "--json")
 	if err != nil {
-		return false, fmt.Errorf("brew services info %s: %w: %s", daemon.Unit, err, said)
+		return false, fmt.Errorf("brew services info %s: %w: %s", formula, err, said)
 	}
 
 	var services []struct {
 		Running bool `json:"running"`
 	}
 	if err := json.Unmarshal([]byte(said), &services); err != nil {
-		return false, fmt.Errorf("read what brew says about %s: %w", daemon.Unit, err)
-	}
-	if len(services) == 0 || !services[0].Running {
-		return false, nil
+		return false, fmt.Errorf("read what brew says about %s: %w", formula, err)
 	}
 
-	if said, err := m.ask(ctx, controlTimeout, "brew", "services", "restart", daemon.Unit); err != nil {
-		return false, fmt.Errorf("brew services restart %s: %w: %s", daemon.Unit, err, said)
-	}
-
-	return true, nil
+	return len(services) > 0 && services[0].Running, nil
 }
 
 // asRoot runs a program as root: directly when this process is root, and

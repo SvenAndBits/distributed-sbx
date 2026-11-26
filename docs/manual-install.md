@@ -48,6 +48,9 @@ brew install distributed-hubd distributed-node distributed-doctor
 
 launchd has no equivalent to the delegated cgroup policy; both daemons remain unprotected on macOS.
 
+`distributed-claude-desktop`, which lists the hub's topics as SSH hosts in Claude Desktop, is a
+separate formula from the same tap; see [Claude Desktop](claude-desktop.md).
+
 A Homebrew service reads `~/.config/distributed/<daemon>.env` through `serve --env-file` — the same
 file a Linux user unit reads, and one a release leaves alone. `setup` and `enroll` write it and run
 `brew services restart`, so the commands below are the same as on Linux, without `sudo` and without

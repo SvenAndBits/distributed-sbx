@@ -182,7 +182,7 @@ func state(s reportStyle, installation Installation, report Report) string {
 		}
 	case Hubd:
 		text += " · " + runtime.Address
-	case App, Doctor, Install:
+	case App, Doctor, ClaudeDesktop, Install:
 	}
 
 	return s.paint(color, text)

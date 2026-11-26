@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
 	"github.com/SvenAndBits/distributed-sbx/hubd/relay"
@@ -150,6 +152,8 @@ func componentChecks(ctx context.Context, m Machine, installation *Installation)
 		results = append(results, found...)
 	case App:
 		results = append(results, appHubChecks(*installation)...)
+	case ClaudeDesktop:
+		results = append(results, claudeDesktopChecks(ctx, m, *installation, time.Now())...)
 	case Doctor, Install:
 	}
 
@@ -701,14 +705,18 @@ func relayCheck(service *Service, acceptedAt string) []Result {
 	return []Result{pass(Hubd, check, observed, rule)}
 }
 
-// loopback is whether a host names this machine.
+// loopback is whether a host names this machine: localhost, a name below
+// .localhost, an address in 127.0.0.0/8, ::1, or no host. The Claude Desktop
+// helper's loopbackHost (claudedesktop/hub.go) applies the same rule to its
+// hub URL; this package does not import the helper's.
 func loopback(host string) bool {
-	switch strings.ToLower(host) {
-	case "localhost", "127.0.0.1", "::1", "":
+	host = strings.ToLower(host)
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return true
 	}
+	address, err := netip.ParseAddr(host)
 
-	return false
+	return err == nil && address.IsLoopback()
 }
 
 // defaultCredentials is where a node keeps its credential when nothing names
