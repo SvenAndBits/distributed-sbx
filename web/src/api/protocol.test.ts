@@ -13,6 +13,8 @@ import {
   isFileDetails,
   isFileList,
   isGoldenCheck,
+  isGuestSSHDAccess,
+  isGuestSSHDEnsureCommand,
   isHealth,
   isInventory,
   isLifecycleCommand,
@@ -202,6 +204,8 @@ const cases: ReadonlyArray<[string, (v: unknown) => boolean]> = [
   ['topic-stats', isTopicStats],
   ['relay-target', isRelayTarget],
   ['relay-probe-result', isRelayProbeResult],
+  ['guest-sshd-ensure-command', isGuestSSHDEnsureCommand],
+  ['guest-sshd-access', isGuestSSHDAccess],
 ]
 
 describe('protocol golden files', () => {

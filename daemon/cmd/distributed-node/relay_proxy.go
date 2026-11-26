@@ -30,9 +30,13 @@ func newRelayProxyCommand(out io.Writer) *cobra.Command {
 	return command
 }
 
-func hideGuestRelayListener(snapshot *stats.Snapshot) {
+// hideNodeGuestListeners removes the node's own guest listeners from the
+// topic's port list: the relay's proxy and the node-managed sshd.
+func hideNodeGuestListeners(snapshot *stats.Snapshot) {
 	owned := make(map[int]bool)
+	commands := make(map[int]string)
 	for _, process := range snapshot.Processes {
+		commands[process.PID] = process.Command
 		args := strings.Fields(process.Command)
 		// Only the layer's internal proxy is hidden; an application that took
 		// the public port remains visible when arming reports a conflict.
@@ -40,5 +44,7 @@ func hideGuestRelayListener(snapshot *stats.Snapshot) {
 			owned[process.PID] = true
 		}
 	}
-	snapshot.Ports = slices.DeleteFunc(snapshot.Ports, func(port stats.Port) bool { return owned[port.PID] })
+	snapshot.Ports = slices.DeleteFunc(snapshot.Ports, func(port stats.Port) bool {
+		return owned[port.PID] || vm.GuestSSHDListener(port.Port, commands[port.PID])
+	})
 }

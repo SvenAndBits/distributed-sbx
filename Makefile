@@ -939,8 +939,9 @@ icons: ## Regenerate the checked-in file-icon SVGs from the icon map
 fonts: ## Regenerate the checked-in terminal and code fonts from the pinned release
 	cd web && node scripts/fonts.mjs
 
-golden: ## Regenerate protocol golden files after an intentional change
+golden: ## Regenerate golden files after an intentional change
 	UPDATE_GOLDEN=1 go test ./protocol/... ./tunnel/... ./daemon/pty/...
+	UPDATE_GOLDEN=1 go test ./daemon/sandbox/vm -run 'TestGuestSSHD.*Golden'
 
 clean: ## Remove build artifacts
 	rm -rf bin dist web/dist app/build app/out

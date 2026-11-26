@@ -1978,6 +1978,29 @@ export const isRelayTarget = (v: unknown): v is RelayTarget =>
 
 export const isRelayProbeResult = (v: unknown): v is RelayProbeResult =>
   matchesShape(v, { scheme: isOneOf(['http', 'https']) })
+
+/** hubd's command to the node: authorise a key and start the topic's guest sshd. */
+export interface GuestSSHDEnsureCommand {
+  topicId: string
+  authorizedKey: string
+  guestEnv?: Record<string, string>
+}
+
+/** The login user and host keys of a topic's guest sshd. */
+export interface GuestSSHDAccess {
+  user: string
+  hostKeys: string[]
+}
+
+export const isGuestSSHDEnsureCommand = (v: unknown): v is GuestSSHDEnsureCommand =>
+  matchesShape(v, {
+    topicId: isString,
+    authorizedKey: isString,
+    guestEnv: optional(isStringRecord),
+  })
+
+export const isGuestSSHDAccess = (v: unknown): v is GuestSSHDAccess =>
+  matchesShape(v, { user: isString, hostKeys: isStringArray })
 export const isOperationPhases = (v: unknown): v is OperationPhases =>
   matchesShape(v, operationPhasesShape)
 

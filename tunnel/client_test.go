@@ -555,25 +555,30 @@ func TestAStreamThatStopsReadingDoesNotHoldUpTheOthers(t *testing.T) {
 	// which is the moment the tunnel has to choose between this stream and the
 	// rest.
 	chunk := make([]byte, 64*1024)
-	for range 8 * 1024 * 1024 / len(chunk) {
+	for range flood / len(chunk) {
 		h.send(tunnel.Frame{Stream: 1, Kind: tunnel.KindData, Payload: chunk})
 	}
 
 	h.send(tunnel.Frame{Stream: 2, Kind: tunnel.KindOpen})
 	h.send(tunnel.Frame{Stream: 2, Kind: tunnel.KindData, Payload: []byte("still here")})
 
-	// The dropped stream reports its own close, which may arrive before or
-	// after the echo; only the echo says the tunnel is still working.
-	for {
+	// The echo says the tunnel is still working. The dropped stream's close,
+	// which may arrive before or after it, says the node closed the local
+	// connection instead of leaving the stream blocked on a write the service
+	// never takes: the service holds its end open until the test ends, so the
+	// close can only come from the node. recv bounds each wait.
+	echoed, closed := false, false
+	for !echoed || !closed {
 		f := h.recv()
-		if f.Stream == 2 && f.Kind == tunnel.KindData {
+		switch {
+		case f.Stream == 2 && f.Kind == tunnel.KindData:
 			if got := string(f.Payload); got != "still here" {
 				t.Fatalf("echoed %q, want %q", got, "still here")
 			}
-
-			return
-		}
-		if f.Stream != 1 {
+			echoed = true
+		case f.Stream == 1 && f.Kind == tunnel.KindClose:
+			closed = true
+		case f.Stream != 1:
 			t.Fatalf("got a %s frame on stream %d, want the echo on 2", f.Kind, f.Stream)
 		}
 	}

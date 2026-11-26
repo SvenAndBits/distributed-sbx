@@ -67,13 +67,8 @@ func (n *Node) OpenTerminal(command protocol.TerminalOpenCommand) (protocol.Term
 	if err != nil {
 		return protocol.TerminalCreationResult{}, fmt.Errorf("select terminal shell: %w", err)
 	}
-	// The clone's own directory, the same derivation the file API uses; the guest home when the topic has no checkout.
-	guestCwd := "."
-	if checkout != "" {
-		guestCwd = filepath.Base(checkout)
-	}
 	argv, err := n.guestArgvIn(topicID, generation,
-		append([]string{shell.Executable}, shell.Args...), guestCwd, checkout, command.GuestEnv)
+		append([]string{shell.Executable}, shell.Args...), guestWorkDir(checkout), checkout, command.GuestEnv)
 	if err != nil {
 		return protocol.TerminalCreationResult{}, fmt.Errorf("open terminal: %w", err)
 	}
@@ -399,6 +394,16 @@ func (n *Node) guestShell(topicID string, generation uint64, list protocol.Shell
 		return protocol.ShellCommand{}, fmt.Errorf("the guest named no shell: %q", stdout)
 	}
 	return protocol.ShellCommand{Executable: executable, Args: slices.Clone(candidates[which].Args)}, nil
+}
+
+// guestWorkDir is where a terminal or SSH session in the topic starts, relative
+// to the guest user's home: the clone's own directory, the same derivation the
+// file API uses, or the home itself when the topic has no checkout.
+func guestWorkDir(checkout string) string {
+	if checkout == "" {
+		return "."
+	}
+	return filepath.Base(checkout)
 }
 
 // guestShellTimeout bounds the resolution exec: a guest that cannot answer

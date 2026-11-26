@@ -35,7 +35,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stderr io.Writer) error {
-	var hub, target, token, credentials, name string
+	var hub, target, token, credentials, name, apiToken string
 
 	cmd := &cobra.Command{
 		Use:   "tunnel-probe --hub URL --target ADDR [flags]",
@@ -49,7 +49,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) error {
 		// one command here and it is built where the context already is, so
 		// taking it back out of cobra would be a longer way to the same value.
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return probe(ctx, hub, target, token, credentials, name)
+			return probe(ctx, hub, target, token, credentials, name, apiToken)
 		},
 	}
 
@@ -60,6 +60,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) error {
 	f.StringVar(&credentials, "credentials", "tunnel-probe.json",
 		"where to keep the issued credential")
 	f.StringVar(&name, "name", "tunnel-probe", "how this node calls itself to the hub")
+	f.StringVar(&apiToken, "api-token", "", "bearer token the hub presents to the target, as a node announces its API token")
 
 	// Both are the whole point of the command, so cobra refuses without them
 	// rather than the probe enrolling nowhere and dialling nothing.
@@ -83,7 +84,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) error {
 }
 
 // probe enrolls as a node would and terminates every stream the hub opens.
-func probe(ctx context.Context, hub, target, token, credentials, name string) error {
+func probe(ctx context.Context, hub, target, token, credentials, name, apiToken string) error {
 	link := &hublink.Link{
 		Hub:            hub,
 		Target:         target,
@@ -94,6 +95,7 @@ func probe(ctx context.Context, hub, target, token, credentials, name string) er
 			Name:       name,
 			Platform:   runtime.GOOS + "/" + runtime.GOARCH,
 			Version:    "probe",
+			Token:      apiToken,
 		},
 	}
 

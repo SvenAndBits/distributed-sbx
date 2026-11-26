@@ -507,6 +507,8 @@ func (a *API) OperatorRoutes() []OperatorRoute {
 	inside.HandleFunc("GET /api/topics/{topicId}/terminals", a.listTerminals)
 	inside.HandleFunc("DELETE /api/topics/{topicId}/terminals/{terminalId}", a.closeTerminal)
 	inside.HandleFunc("POST /api/nodes/{id}/attach-ticket", a.issueNodeTicket)
+	inside.HandleFunc("GET /api/topics/{topicId}/sshd", a.guestSSHDAccess)
+	inside.HandleFunc("GET /api/topics/{topicId}/sshd/stream", a.guestSSHDStream)
 	inside.HandleFunc("GET /api/nodes/{id}/file-details", a.nodeFileDetails)
 	inside.HandleFunc("POST /api/nodes/{id}/sandbox-probes", a.sandboxProbe)
 
