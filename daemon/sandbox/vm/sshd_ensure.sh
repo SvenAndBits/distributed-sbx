@@ -44,6 +44,13 @@ umask 022
 mkdir -p "$dir"
 chown "$owner" "$dir"
 chmod 755 "$dir"
+# Temporary files hold credentials until they are renamed into place. One left
+# by an ensure that was killed is removed here; the topic's lock keeps any other
+# ensure from using the directory. The trap removes this run's on any exit.
+rm -f "$dir"/.next.*
+tmp=
+trap '[ -z "$tmp" ] || rm -f "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
 
 # write <file> <mode> <group> <content>: atomic replace, never truncated in place.
 write() {
@@ -76,15 +83,16 @@ write "$keys" 644 "$(id -g)" "${current:+$current
 # the user's primary group only.
 write "$dir/session" 755 "$(id -g)" "$DISTRIBUTED_SSHD_SESSION"
 # session.env from standard input; its size proves the node sent all of it.
+# mktemp creates the file 0600: it becomes readable by the user's group only
+# once it holds all of session.env, just before it replaces the previous one.
 tmp=$(mktemp "$dir/.next.XXXXXX")
-chown "$owner:$group" "$tmp"
-chmod 640 "$tmp"
 cat >"$tmp"
 if [ "$(wc -c <"$tmp" | tr -d ' ')" != "$DISTRIBUTED_SSHD_SESSION_BYTES" ]; then
-  rm -f "$tmp"
   echo "session.env arrived incomplete; expected $DISTRIBUTED_SSHD_SESSION_BYTES bytes" >&2
   exit 1
 fi
+chown "$owner:$group" "$tmp"
+chmod 640 "$tmp"
 mv -f "$tmp" "$dir/session.env"
 
 config=$dir/sshd_config
@@ -93,7 +101,7 @@ if ! printf '%s' "$DISTRIBUTED_SSHD_CONFIG" | cmp -s - "$config"; then
   tmp=$(mktemp "$dir/.next.XXXXXX")
   printf '%s' "$DISTRIBUTED_SSHD_CONFIG" >"$tmp"
   chmod 644 "$tmp"
-  "$sshd" -t -f "$tmp" || { rm -f "$tmp"; echo 'sshd rejected the node-written configuration' >&2; exit 1; }
+  "$sshd" -t -f "$tmp" || { echo 'sshd rejected the node-written configuration' >&2; exit 1; }
   mv -f "$tmp" "$config"
   changed=1
 fi

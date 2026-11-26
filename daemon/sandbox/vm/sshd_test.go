@@ -137,12 +137,18 @@ func runEnsure(t *testing.T, dir, run, login string, port int, key string, env m
 	if shadow != "" {
 		scriptEnv["DISTRIBUTED_SSHD_SHADOW"] = shadow
 	}
+	return runEnsureScript(t, login, scriptEnv, session, path)
+}
+
+// runEnsureScript runs sshd_ensure.sh with scriptEnv and stdin as given.
+func runEnsureScript(t *testing.T, login string, scriptEnv map[string]string, stdin, path string) (GuestSSHD, error) {
+	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", guestSSHDEnsureScript)
 	cmd.Env = append(os.Environ(), "DISTRIBUTED_SSHD_DIRECT=1", "PATH="+path)
 	for name, value := range scriptEnv {
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}
-	cmd.Stdin = strings.NewReader(session)
+	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	status := 0
@@ -211,6 +217,61 @@ func TestGuestSSHDEnsureWithALockedUserIsErrGuestSSHDUserLocked(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "sshd")); !os.IsNotExist(err) {
 		t.Fatalf("script created state for a locked user: %v", err)
+	}
+}
+
+// session.env arriving shorter or longer than the node announced fails the
+// ensure and keeps the previous session.env. No temporary file is left: not
+// this run's, which holds the credentials in the topic environment, and not
+// one an earlier ensure left when it was killed.
+func TestGuestSSHDEnsureWithIncompleteSessionEnvKeepsThePreviousOne(t *testing.T) {
+	t.Parallel()
+	requireOpenSSH(t)
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, cut := range map[string]func(string) string{
+		"shorter": func(session string) string { return session[:len(session)/2] },
+		"longer":  func(session string) string { return session + "export EXTRA='x'\n" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			base := t.TempDir()
+			dir := filepath.Join(base, "sshd")
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			const previous = "export PREVIOUS='kept'\n"
+			if err := os.WriteFile(filepath.Join(dir, "session.env"), []byte(previous), 0o640); err != nil {
+				t.Fatal(err)
+			}
+			stale := filepath.Join(dir, ".next.killed")
+			if err := os.WriteFile(stale, []byte("export DISTRIBUTED_MCP_TOKEN='stale'\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			scriptEnv, session, err := guestSSHDScriptEnv(dir, filepath.Join(base, "run"), current.Username, freePort(t), "",
+				map[string]string{"DISTRIBUTED_MCP_TOKEN": "token"}, "/")
+			if err != nil {
+				t.Fatal(err)
+			}
+			scriptEnv["DISTRIBUTED_SSHD_SHADOW"] = shadowFile(t, current.Username, "*")
+
+			_, err = runEnsureScript(t, current.Username, scriptEnv, cut(session), os.Getenv("PATH"))
+			if err == nil || !strings.Contains(err.Error(), "session.env arrived incomplete") {
+				t.Fatalf("err = %v, want an incomplete session.env", err)
+			}
+			if got, err := os.ReadFile(filepath.Join(dir, "session.env")); err != nil || string(got) != previous {
+				t.Fatalf("session.env = %q, %v; want the previous %q", got, err, previous)
+			}
+			left, err := filepath.Glob(filepath.Join(dir, ".next.*"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(left) != 0 {
+				t.Fatalf("temporary files left behind: %v", left)
+			}
+		})
 	}
 }
 
