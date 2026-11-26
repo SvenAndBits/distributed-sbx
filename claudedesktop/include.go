@@ -51,8 +51,14 @@ func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
 // file a dotfile manager links to rather than the link.
 func resolveLink(path string) (string, error) {
 	info, err := os.Lstat(path)
-	if err != nil || info.Mode()&fs.ModeSymlink == 0 {
-		return path, nil //nolint:nilerr // a missing file is written where it is named
+	if errors.Is(err, fs.ErrNotExist) {
+		return path, nil // a missing file is written where it is named
+	}
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	if info.Mode()&fs.ModeSymlink == 0 {
+		return path, nil
 	}
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {

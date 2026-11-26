@@ -78,9 +78,6 @@ mkdir -p "$out"
 
 staged="dist/staged-tarball"
 
-# The Claude Desktop helper is pure Go like the doctor and ships for macOS
-# only: it lists topics in Claude Desktop on the operator's Mac (ADR 0061).
-
 # The doctor takes none of the exceptions below. It is pure Go on every platform
 # — no cgo, no runtime beside it, no guest image — so it is cross-compiled here
 # for all four and needs nothing handed in. That is the reason it can be the
@@ -199,6 +196,9 @@ for platform in "${platforms[@]}"; do
 		if [ "$os/$arch/$name" = darwin/amd64/distributed-node ]; then
 			continue
 		fi
+		# The Claude Desktop helper is pure Go like the doctor and ships for
+		# macOS only: it lists topics in Claude Desktop on the operator's Mac
+		# (ADR 0061).
 		if [ "$os" = linux ] && [ "$name" = distributed-claude-desktop ]; then
 			continue
 		fi

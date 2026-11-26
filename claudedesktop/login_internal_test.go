@@ -478,3 +478,21 @@ func TestLogoutStoppedPartWayRunsAgainAndBlocksALogin(t *testing.T) {
 		t.Fatalf("the state directory exists after the repeated logout: %v", err)
 	}
 }
+
+// resolveLink answers a missing file as named and reports any other failure
+// to read the path.
+func TestResolveLinkReportsAnUnreadablePath(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "config")
+	if got, err := resolveLink(missing); err != nil || got != missing {
+		t.Fatalf("missing file: %q, %v; want it as named", got, err)
+	}
+	notADir := filepath.Join(dir, "file")
+	if err := os.WriteFile(notADir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := resolveLink(filepath.Join(notADir, "config")); err == nil {
+		t.Fatalf("a path below a file resolved to %q", got)
+	}
+}
