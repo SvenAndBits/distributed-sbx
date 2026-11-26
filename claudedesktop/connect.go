@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 	"golang.org/x/crypto/ssh"
@@ -31,6 +32,12 @@ const streamChunk = 32 << 10
 // sshUser is the user ssh logs in as (%r); a user other than the topic's
 // fails with a message, after the user cache is updated for the next sync.
 func Connect(ctx context.Context, paths Paths, topicID, sshUser string, stdin io.Reader, stdout io.Writer) error {
+	return connect(ctx, paths, topicID, sshUser, stdin, stdout, hubTimeout)
+}
+
+// connect is Connect with the bound on the stream's WebSocket dial, the
+// upgrade included; the stream after it has no bound.
+func connect(ctx context.Context, paths Paths, topicID, sshUser string, stdin io.Reader, stdout io.Writer, dialTimeout time.Duration) error {
 	// Caller validation: the topic id becomes part of the alias and the URL.
 	if !topicIDPattern.MatchString(topicID) {
 		return fmt.Errorf("%q is not a topic id", topicID)
@@ -58,13 +65,18 @@ func Connect(ctx context.Context, paths Paths, topicID, sshUser string, stdin io
 		return fmt.Errorf("topic %s logs in as %s, not %s: the SSH configuration uses %s after the next sync, within 10 seconds; connect again then", topicID, access.User, sshUser, access.User)
 	}
 
-	socket, response, err := websocket.Dial(ctx, socketURL(creds.Hub)+sshdPath(topicID)+"/stream", &websocket.DialOptions{
+	// A hub that accepts the connection and stalls the upgrade would hang
+	// ssh's ProxyCommand; the dial context ends with the handshake, and the
+	// socket does not use it after.
+	dialCtx, cancelDial := context.WithTimeout(ctx, dialTimeout)
+	socket, response, err := websocket.Dial(dialCtx, socketURL(creds.Hub)+sshdPath(topicID)+"/stream", &websocket.DialOptions{
 		HTTPClient: client.streamHTTP(),
 		HTTPHeader: http.Header{
 			"Authorization":             {"Bearer " + creds.Token},
 			protocol.GuestSSHDKeyHeader: {key},
 		},
 	})
+	cancelDial()
 	if err != nil {
 		if response != nil {
 			body, _ := io.ReadAll(io.LimitReader(response.Body, hubAnswerMost))

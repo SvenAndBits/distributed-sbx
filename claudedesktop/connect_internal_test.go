@@ -1,8 +1,19 @@
 package claudedesktop
 
 import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/crypto/ssh"
+
+	"github.com/SvenAndBits/distributed-sbx/protocol"
 )
 
 // A 424 names the cause the hub sent: the node's message when hubd passed
@@ -21,5 +32,61 @@ func TestConnectRefusalNamesTheImageDefect(t *testing.T) {
 		if got.Error() != want {
 			t.Errorf("message %q:\n got  %q\n want %q", message, got, want)
 		}
+	}
+}
+
+// testHostKey is a fresh Ed25519 public key as one authorized_keys line.
+func testHostKey(t *testing.T) string {
+	t.Helper()
+	public, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ssh.NewPublicKey(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
+}
+
+// A hub that accepts the stream's connection and never answers the upgrade
+// fails connect after the dial bound; the stream itself has no bound.
+func TestConnectBoundsTheStreamDial(t *testing.T) {
+	t.Parallel()
+	const topic = "tpc_stalled"
+	hostKey := testHostKey(t)
+	stalled := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case sshdPath(topic):
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(protocol.GuestSSHDAccess{User: DefaultUser, HostKeys: []string{hostKey}}) // a failed write fails the test's connect
+		case sshdPath(topic) + "/stream":
+			close(stalled)
+			<-r.Context().Done()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	paths := testPaths(t)
+	loggedIn(t, paths, server.URL)
+	if err := ensureKey(paths); err != nil {
+		t.Fatal(err)
+	}
+	const bound = 200 * time.Millisecond
+	started := time.Now()
+	var out bytes.Buffer
+	err := connect(t.Context(), paths, topic, DefaultUser, strings.NewReader(""), &out, bound)
+	if err == nil || !strings.Contains(err.Error(), "open the SSH stream to topic "+topic) {
+		t.Fatalf("connect to a stalled hub: %v", err)
+	}
+	select {
+	case <-stalled:
+	default:
+		t.Fatal("precondition: the hub never received the stream request")
+	}
+	if elapsed := time.Since(started); elapsed > hubTimeout/2 {
+		t.Fatalf("connect returned after %v, want about %v", elapsed, bound)
 	}
 }
