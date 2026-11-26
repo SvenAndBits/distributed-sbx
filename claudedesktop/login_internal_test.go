@@ -175,6 +175,7 @@ func TestLoginRefusesBeforeAskingThePassword(t *testing.T) {
 	for hubURL, want := range map[string]string{
 		"ftp://hub.example.com": "must be an http or https URL",
 		"https://other.example": "logout first",
+		"http://hub.lan":        "must use https unless the hub is on this machine",
 	} {
 		if _, err := Login(t.Context(), paths, hubURL, notAsked, time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("login to %s: %v, want %q", hubURL, err, want)

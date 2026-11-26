@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -161,3 +162,42 @@ func storeArchived(archived bool) store.TopicViewPatch {
 }
 
 func storeStopped(stopped bool) store.TopicViewPatch { return store.TopicViewPatch{Stopped: &stopped} }
+
+// HubURL normalises a hub URL, and allows http only to a hub on this
+// machine: login sends the hub password and every later request the bearer.
+func TestHubURL(t *testing.T) {
+	t.Parallel()
+	for raw, want := range map[string]string{
+		"https://Hub.Example.com/":     "https://hub.example.com",
+		"https://hub.example.com:8443": "https://hub.example.com:8443",
+		"https://hub.example.com/sub/": "https://hub.example.com/sub",
+		"http://localhost:7000":        "http://localhost:7000",
+		"http://LOCALHOST:7000/":       "http://localhost:7000",
+		"http://hub.localhost":         "http://hub.localhost",
+		"http://127.0.0.1:7000":        "http://127.0.0.1:7000",
+		"http://127.1.2.3":             "http://127.1.2.3",
+		"http://[::1]:7000":            "http://[::1]:7000",
+	} {
+		got, err := HubURL(raw)
+		if err != nil || got != want {
+			t.Errorf("HubURL(%q) = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	for raw, want := range map[string]string{
+		"http://hub.lan":                  "must use https unless the hub is on this machine",
+		"http://192.168.1.10:7000":        "must use https unless the hub is on this machine",
+		"http://[fe80::1]":                "must use https unless the hub is on this machine",
+		"http://localhost.example.com":    "must use https unless the hub is on this machine",
+		"http://128.0.0.1":                "must use https unless the hub is on this machine",
+		"ftp://hub.example.com":           "must be an http or https URL",
+		"https://":                        "must be an http or https URL",
+		"https://user:pw@hub.example.com": "must be an http or https URL",
+		"https://hub.example.com/?a=b":    "must be an http or https URL",
+		"https://hub.example.com/#x":      "must be an http or https URL",
+		"hub.example.com":                 "must be an http or https URL",
+	} {
+		if got, err := HubURL(raw); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("HubURL(%q) = %q, %v; want an error containing %q", raw, got, err, want)
+		}
+	}
+}

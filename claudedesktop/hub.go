@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -64,16 +65,36 @@ func loadLogin(paths Paths) (Credentials, error) {
 	return creds, err
 }
 
-// HubURL checks and normalises a hub URL: http or https, a host, no query,
-// no credentials, no trailing slash.
+// HubURL checks and normalises a hub URL: https, or http to a loopback host;
+// a host, no query, no credentials, no trailing slash.
 func HubURL(raw string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" ||
 		parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", fmt.Errorf("the hub URL must be an http or https URL without credentials or query, not %q", raw)
 	}
+	// Caller validation: login sends the hub password, and sync and connect
+	// send the session's bearer, which opens a shell in every sandbox. Over
+	// http to another machine both cross the network unencrypted; on
+	// loopback they stay on this machine.
+	if parsed.Scheme == "http" && !loopbackHost(parsed.Hostname()) {
+		return "", fmt.Errorf("the hub URL must use https unless the hub is on this machine (localhost, *.localhost, 127.0.0.0/8 or ::1), not %q", raw)
+	}
 	parsed.Host = strings.ToLower(parsed.Host)
 	return strings.TrimSuffix(parsed.String(), "/"), nil
+}
+
+// loopbackHost is whether host names this machine over loopback: localhost,
+// a name below .localhost, an address in 127.0.0.0/8, or ::1. The doctor's
+// loopback (doctor/checks.go) applies the same rule to the app's hub
+// profiles; the doctor does not import this package.
+func loopbackHost(host string) bool {
+	host = strings.ToLower(host)
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	address, err := netip.ParseAddr(host)
+	return err == nil && address.IsLoopback()
 }
 
 // HubID is a short, stable identifier of a hub, from its URL. It separates

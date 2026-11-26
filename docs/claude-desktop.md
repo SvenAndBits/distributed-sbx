@@ -34,6 +34,10 @@ distributed-claude-desktop login --hub https://hub.example.com
 the terminal without echo, or one line from standard input when standard input is not a terminal. It
 does not take the password as an argument.
 
+The hub URL must use `https://`. `login` sends the hub password and every later request carries the
+session token, so it accepts `http://` only for a hub on the same machine: `localhost`, a name
+ending in `.localhost`, an address in `127.0.0.0/8`, or `::1`.
+
 A hub session lasts 30 days. Run `login` again before it ends; after it ends, connections fail with
 `the hub login has expired or was closed: run distributed-claude-desktop login`, and `sync` stops
 asking the hub until the next `login`.
