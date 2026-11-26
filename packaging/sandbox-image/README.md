@@ -16,8 +16,8 @@ packages, not BusyBox replacements. Language runtimes and build toolchains remai
 
 The image includes the OpenSSH server (`sshd`) and `bubblewrap` (`bwrap`). Nothing starts `sshd`:
 `ssh.service` and `ssh.socket` are masked, and the image carries no host keys. The node starts
-`sshd` itself on a loopback port, with a host key generated for that guest. The `agent` user has
-no password (`*` in shadow, not locked), so `sshd` accepts it by public key without PAM.
+`sshd` itself on a loopback port, with a host key generated for that guest. The `agent` user has no
+password (`*` in shadow, not locked), so `sshd` accepts it by public key without PAM.
 
 ## Publication
 
