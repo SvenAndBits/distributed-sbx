@@ -345,7 +345,7 @@ func (a *API) reconcileLifecycles(ctx context.Context, node nodes.Connected) err
 				// generation explains stays a configuration failure.
 				ssh, sshErr := a.Store.TopicSSHState(ctx, topic.ID)
 				if sshErr == nil && ssh.Applied != nil && ssh.Applied.Binding.BootID != "" &&
-					ssh.Applied.Binding.Generation == generation && ssh.Applied.Binding.OperationID != expectedBootOperationID {
+					ssh.Applied.Binding.Generation == generation {
 					project, source, err = a.bootRepository(ctx, topic, generation, ssh.Applied.Binding.OperationID, nil)
 				}
 			}
