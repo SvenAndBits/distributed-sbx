@@ -169,10 +169,24 @@ copies follow the guest's normal temporary-file policy
 Every topic runs in a sandbox ([ADR 0056](docs/adr/0056-run-every-topic-in-a-sandbox.md)), and its
 node is fixed. A topic's terminals share one microVM. A project topic's VM is prepared from the node
 account's project checkout; an ad-hoc topic has none. A node without the VM runtime (the build
-without the `sandboxvm` tag) reports no sandbox capability and runs no topic. Detached VMs can be
-adopted after a node restart. Stop retains disk state, not processes or terminal screens. If an
-expected VM or snapshot is missing, the node fails rather than booting a replacement
+without the `sandboxvm` tag) reports no sandbox capability and runs no topic. Stop retains disk
+state, not processes or terminal screens. If an expected VM or snapshot is missing, the node fails
+rather than booting a replacement
 ([ADR 0024](docs/adr/0024-keep-sandbox-runtime-state-under-one-node-owned-data-root.md)).
+
+When the node stops (service stop or restart, package upgrade, reboot), it stops every running VM
+the way the idle stop does, in parallel within 60 seconds: terminals and SSH end, the guest shuts
+down, its disk is captured into the topic's snapshot, and the topic is reported stopped to hubd,
+which shows it with Start. Lifecycle commands arriving meanwhile are left undelivered. The systemd
+units send SIGTERM to the node alone (`KillMode=mixed`) and kill what remains after it exits or
+after 120 seconds. At startup the node reattaches running VMs. A stopped VM without a snapshot,
+which a crash, a kill or a VM that did not stop in time leaves, is restored as stopped when the
+topic's prepared mark is present, its generation is the one lifecycle custody last accepted, and no
+deletion is fenced; any other such VM, the remnant of an interrupted delete or rebuild, is not
+offered back ([IDL 0112](docs/idl/0112-stop-sandbox-vms-when-the-node-stops.md)). On Linux the node
+moves itself into a `daemon` leaf of its delegated cgroup and its VMs and terminals into
+`workloads`; a root that a restart left as a threaded root is turned back into a domain first
+([ADR 0038](docs/adr/0038-isolate-node-sessions-in-a-delegated-cgroup-subtree.md)).
 
 The new-topic dialog and agents (through `probe_sandbox`) probe project eligibility and node
 capability, including builder availability where applicable. The probe may clone a checkout and is

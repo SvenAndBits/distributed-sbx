@@ -13,7 +13,7 @@ import (
 // its sandbox VMs, all of them together. A guest normally shuts down and is
 // captured in a few seconds; the budget leaves a guest systemd room to flush.
 // The service units give the node this budget plus margin before the service
-// manager kills what is left (packaging/systemd, IDL 0112).
+// manager kills what is left (packaging/systemd, docs/idl/0112).
 const ShutdownStopBudget = 60 * time.Second
 
 // StopSandboxes stops every ready sandbox VM before the node exits, the way
