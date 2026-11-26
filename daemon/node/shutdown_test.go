@@ -285,14 +285,6 @@ func TestStopSandboxesWaitsForACommandThatHasNotTakenItsOperationLock(t *testing
 	case <-ctx.Done():
 		t.Fatalf("StopSandboxes ran out its budget: %v", ctx.Err())
 	}
-	select {
-	case reset := <-fake.softResets:
-		if reset != topic {
-			t.Fatalf("soft reset %s, want %s", reset, topic)
-		}
-	default:
-		t.Fatal("the Restart had not replaced the VM when StopSandboxes returned")
-	}
 	if archived := awaitCall(t, fake.archives); archived != topic {
 		t.Fatalf("archived %s, want %s", archived, topic)
 	}

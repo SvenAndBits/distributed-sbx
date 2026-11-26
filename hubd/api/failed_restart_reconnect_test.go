@@ -191,9 +191,10 @@ func TestReconnectFailsRunningTopicWithoutAnyKnownBoot(t *testing.T) {
 // fallback's own guards. The failed Restart's guest acknowledged its SSH
 // application and the Prepare's did not, so only the applied SSH record can
 // name the running boot. It stands in only when it is of the topic's resource
-// generation, carries the guest's BootID and names another operation than the
-// applied configuration; otherwise the running VM stays unexplained and the
-// topic fails.
+// generation and carries the guest's BootID; otherwise the running VM stays
+// unexplained and the topic fails. A record naming the Prepare's operation
+// fails too, because the first lookup's failure repeats, not because the
+// fallback rejects it.
 func TestReconnectAcceptsOnlyTheRunningBootsAppliedSSHRecord(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
