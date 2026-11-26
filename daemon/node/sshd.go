@@ -19,6 +19,10 @@ import (
 // ErrGuestSSHDMissing is a connect to a topic whose image has no sshd.
 var ErrGuestSSHDMissing = vm.ErrGuestSSHDMissing
 
+// ErrGuestSSHDUserLocked is a connect to a topic whose image's login user is
+// locked for SSH login.
+var ErrGuestSSHDUserLocked = vm.ErrGuestSSHDUserLocked
+
 // GuestSSHDManager is the part of a sandbox manager that runs the guest sshd.
 // The production manager implements it; a node whose manager does not answers
 // that the sandbox is not ready.
@@ -49,8 +53,9 @@ func (n *Node) readyGuestSSHDTopic(topicID string) (*sandboxPrep, error) {
 // sets. guestEnv is the hub's guest environment, as on OpenTerminal. Sessions
 // start in the terminal's directory.
 //
-// An image without sshd answers ErrGuestSSHDMissing and raises a topic notice;
-// a later successful ensure clears it.
+// An image without sshd answers ErrGuestSSHDMissing, an image whose login
+// user is locked ErrGuestSSHDUserLocked; both raise a topic notice, which a
+// later successful ensure clears.
 func (n *Node) EnsureGuestSSHD(ctx context.Context, topicID, authorizedKey string, guestEnv map[string]string) (protocol.GuestSSHDAccess, error) {
 	preparation, err := n.readyGuestSSHDTopic(topicID)
 	if err != nil {
@@ -88,26 +93,41 @@ func (n *Node) EnsureGuestSSHD(ctx context.Context, topicID, authorizedKey strin
 	}
 	env := vm.GuestEnv(n.guestEndpointURL(), vaultCredential, mcpCredential, "", "", launch)
 	access, err := sshd.EnsureGuestSSHD(ctx, topicID, generation, authorizedKey, env, guestWorkDir(checkout))
-	if errors.Is(err, vm.ErrGuestSSHDMissing) {
-		n.guestSSHDNotice(topicID, false)
-		return protocol.GuestSSHDAccess{}, fmt.Errorf("start guest sshd in topic %s: %w", topicID, err)
+	switch {
+	case errors.Is(err, vm.ErrGuestSSHDMissing):
+		n.guestSSHDNotice(topicID, guestSSHDNoticeMissing)
+	case errors.Is(err, vm.ErrGuestSSHDUserLocked):
+		n.guestSSHDNotice(topicID, guestSSHDNoticeLocked)
+	case err == nil:
+		n.guestSSHDNotice(topicID, nil)
+		return protocol.GuestSSHDAccess{User: access.User, HostKeys: access.HostKeys}, nil
 	}
-	if err != nil {
-		return protocol.GuestSSHDAccess{}, fmt.Errorf("start guest sshd in topic %s: %w", topicID, err)
-	}
-	n.guestSSHDNotice(topicID, true)
-	return protocol.GuestSSHDAccess{User: access.User, HostKeys: access.HostKeys}, nil
+	return protocol.GuestSSHDAccess{}, fmt.Errorf("start guest sshd in topic %s: %w", topicID, err)
 }
 
-// guestSSHDNotice raises or clears the topic notice about an image without
-// sshd. It is raised by a failed connect only; nothing probes at boot. hubd
-// drops a topic's notices when the topic is restarted or recreated.
-func (n *Node) guestSSHDNotice(topicID string, cleared bool) {
-	n.Notify(protocol.Notice{
-		TopicID: topicID, Source: "sshd", Key: "missing",
-		Title: "Sandbox image has no sshd", Detail: "Install openssh-server in the image.",
-		Cleared: cleared,
-	})
+// guestSSHDNoticeKind is one image defect a connect reports as a topic notice.
+type guestSSHDNoticeKind struct{ key, title, detail string }
+
+var (
+	guestSSHDNoticeMissing = &guestSSHDNoticeKind{key: "missing", title: "Sandbox image has no sshd", detail: "Install openssh-server in the image."}
+	guestSSHDNoticeLocked  = &guestSSHDNoticeKind{
+		key: "locked", title: "Sandbox image login user is locked for SSH",
+		detail: "Rebuild the image from distributed-sandbox 2.3.0, or run usermod -p '*' on the login user in its Dockerfile.",
+	}
+)
+
+// guestSSHDNotice raises the topic notice of kind, or clears the image
+// notices when kind is nil. It is raised by a failed connect only; nothing
+// probes at boot. hubd drops a topic's notices when the topic is restarted or
+// recreated.
+func (n *Node) guestSSHDNotice(topicID string, kind *guestSSHDNoticeKind) {
+	if kind == nil {
+		for _, cleared := range []*guestSSHDNoticeKind{guestSSHDNoticeMissing, guestSSHDNoticeLocked} {
+			n.Notify(protocol.Notice{TopicID: topicID, Source: "sshd", Key: cleared.key, Cleared: true})
+		}
+		return
+	}
+	n.Notify(protocol.Notice{TopicID: topicID, Source: "sshd", Key: kind.key, Title: kind.title, Detail: kind.detail})
 }
 
 // DialGuestSSHD connects to the topic's guest sshd on its reserved loopback

@@ -29,6 +29,7 @@ const (
 	sshdNotReady    = "tpc_00000000000000aa"
 	sshdMissing     = "tpc_00000000000000bb"
 	sshdOfflineNode = "tpc_00000000000000cc"
+	sshdLocked      = "tpc_00000000000000dd"
 )
 
 // sshdKeys are the helper's Ed25519 key, as the header carries it (with a
@@ -87,6 +88,9 @@ func (f *sshdNode) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case sshdMissing:
 			w.WriteHeader(http.StatusFailedDependency)
 			_ = json.NewEncoder(w).Encode(protocol.ErrorResponse{Error: "sandbox image has no sshd; install openssh-server in the image"})
+		case sshdLocked:
+			w.WriteHeader(http.StatusFailedDependency)
+			_ = json.NewEncoder(w).Encode(protocol.ErrorResponse{Error: sshdLockedMessage})
 		default:
 			_ = json.NewEncoder(w).Encode(protocol.GuestSSHDAccess{User: "agent", HostKeys: []string{"ssh-ed25519 AAAAhost"}})
 		}
@@ -138,7 +142,7 @@ func sshdHub(t *testing.T) (*hub, *sshdNode) {
 	}, "daemon"); err != nil {
 		t.Fatal(err)
 	}
-	for id, nodeID := range map[string]string{sshdNotReady: connected.record.ID, sshdMissing: connected.record.ID, sshdOfflineNode: offline.ID} {
+	for id, nodeID := range map[string]string{sshdNotReady: connected.record.ID, sshdMissing: connected.record.ID, sshdLocked: connected.record.ID, sshdOfflineNode: offline.ID} {
 		if _, err := createTestTopic(ctx, h.store, store.Topic{ID: id, NodeID: nodeID, Name: id, NameSource: store.NameUser, CreatedAt: store.Stamp(at(0))}); err != nil {
 			t.Fatal(err)
 		}
@@ -253,8 +257,14 @@ func TestTheGuestSSHDRoutesRefuseBrowsersCookiesAndBadKeys(t *testing.T) {
 	}
 }
 
-// Unknown topic, node offline, sandbox not ready and image without sshd are
-// distinct statuses, on both routes and before any WebSocket opens.
+// sshdLockedMessage is the node's refusal for an image whose login user is
+// locked for SSH login.
+const sshdLockedMessage = "start guest sshd in topic " + sshdLocked + ": the image's login user agent is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' agent in its Dockerfile"
+
+// Unknown topic, node offline, sandbox not ready, an image without sshd and an
+// image with a locked login user are distinct statuses, on both routes and
+// before any WebSocket opens; the two image defects share 424 and the body
+// names which.
 func TestTheGuestSSHDRoutesRefuseWithDistinctStatuses(t *testing.T) {
 	t.Parallel()
 	h, fake := sshdHub(t)
@@ -264,6 +274,7 @@ func TestTheGuestSSHDRoutesRefuseWithDistinctStatuses(t *testing.T) {
 		sshdOfflineNode:        http.StatusServiceUnavailable,
 		sshdNotReady:           http.StatusConflict,
 		sshdMissing:            http.StatusFailedDependency,
+		sshdLocked:             http.StatusFailedDependency,
 	} {
 		if got := h.sshdRequest("/api/topics/"+topic+"/sshd", h.helperHeader(helper)).StatusCode; got != want {
 			t.Errorf("access %s: status %d, want %d", topic, got, want)
@@ -271,6 +282,16 @@ func TestTheGuestSSHDRoutesRefuseWithDistinctStatuses(t *testing.T) {
 		_, response, err := h.sshdStream(topic, h.helperHeader(helper))
 		if err == nil || response == nil || response.StatusCode != want {
 			t.Errorf("stream %s: %v %v, want status %d", topic, response, err, want)
+		}
+	}
+	for topic, cause := range map[string]string{sshdMissing: "sandbox image has no sshd", sshdLocked: "usermod -p '*' agent"} {
+		var problem protocol.ErrorResponse
+		response := h.sshdRequest("/api/topics/"+topic+"/sshd", h.helperHeader(helper))
+		if err := json.NewDecoder(response.Body).Decode(&problem); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(problem.Error, cause) {
+			t.Errorf("access %s: body %q does not name the cause %q", topic, problem.Error, cause)
 		}
 	}
 	fake.mu.Lock()

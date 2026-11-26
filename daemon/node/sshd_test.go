@@ -264,6 +264,27 @@ func TestAMissingGuestSSHDRaisesANoticeThatASuccessClears(t *testing.T) {
 	}
 }
 
+// An image whose login user is locked for SSH login fails the connect with
+// the named error, naming the user and the fix, and raises its own notice.
+func TestALockedGuestSSHDUserRaisesANotice(t *testing.T) {
+	t.Parallel()
+	const topic = "tpc_sshd_locked"
+	notices := make(chan protocol.Notice, 4)
+	n, fake := sshdTopicNode(t, topic, node.Config{AnnounceNotice: func(notice protocol.Notice) { notices <- notice }})
+
+	fake.mu.Lock()
+	fake.ensureErr = vm.GuestSSHDUserLockedError{User: "agent"}
+	fake.mu.Unlock()
+	_, err := n.EnsureGuestSSHD(t.Context(), topic, sshdTestKey, nil)
+	if !errors.Is(err, node.ErrGuestSSHDUserLocked) || !strings.Contains(err.Error(), "usermod -p '*' agent") {
+		t.Fatalf("EnsureGuestSSHD = %v, want ErrGuestSSHDUserLocked naming the fix", err)
+	}
+	raised := awaitCall(t, notices)
+	if raised.TopicID != topic || raised.Source != "sshd" || raised.Key != "locked" || raised.Cleared || !strings.Contains(raised.Detail, "usermod -p '*'") {
+		t.Fatalf("notice = %+v", raised)
+	}
+}
+
 // A topic without a ready sandbox is refused before anything reaches the guest.
 func TestAGuestSSHDOnATopicWithoutAReadySandboxIsRefused(t *testing.T) {
 	t.Parallel()
@@ -402,14 +423,31 @@ func TestTheGuestSSHDRoutesRefuseWithDistinctStatuses(t *testing.T) {
 		}
 	}
 
-	fake.mu.Lock()
-	fake.ensureErr = vm.ErrGuestSSHDMissing
-	fake.mu.Unlock()
 	body, err := json.Marshal(protocol.GuestSSHDEnsureCommand{TopicID: topic, AuthorizedKey: sshdTestKey})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]int{topic: http.StatusFailedDependency, "tpc_unknown": http.StatusBadRequest} {
+	for _, imageErr := range []error{vm.ErrGuestSSHDMissing, vm.GuestSSHDUserLockedError{User: "agent"}} {
+		fake.mu.Lock()
+		fake.ensureErr = imageErr
+		fake.mu.Unlock()
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/topics/"+topic+"/sshd", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer sshd-test")
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var refused protocol.ErrorResponse
+		decodeErr := json.NewDecoder(response.Body).Decode(&refused)
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusFailedDependency || decodeErr != nil || !strings.Contains(refused.Error, imageErr.Error()) {
+			t.Fatalf("ensure with %v = %d %q (%v), want 424 naming the cause", imageErr, response.StatusCode, refused.Error, decodeErr)
+		}
+	}
+	for path, want := range map[string]int{"tpc_unknown": http.StatusBadRequest} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/topics/"+path+"/sshd", bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)

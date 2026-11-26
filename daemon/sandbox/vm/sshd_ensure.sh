@@ -7,6 +7,7 @@ run=$DISTRIBUTED_SSHD_RUN
 user=$DISTRIBUTED_SSHD_USER
 limit=$DISTRIBUTED_SSHD_KEY_LIMIT
 key=$DISTRIBUTED_SSHD_AUTHORIZED_KEY
+shadow=$DISTRIBUTED_SSHD_SHADOW
 
 # sshd is optional for an image; its absence has its own status, which the
 # node maps to ErrGuestSSHDMissing.
@@ -19,6 +20,17 @@ for candidate in /usr/lib/openssh/sftp-server /usr/libexec/openssh/sftp-server /
   if [ -x "$candidate" ]; then sftp=$candidate; break; fi
 done
 [ -n "$sftp" ] || { echo "sftp-server not found beside $sshd; install openssh-sftp-server in the image" >&2; exit 1; }
+
+# sshd runs without PAM and then refuses every login of an account whose shadow
+# password field starts with `!`, which useradd writes by default. Its own
+# status, which the node maps to ErrGuestSSHDUserLocked. A system without a
+# shadow file has no locked field.
+if [ -e "$shadow" ]; then
+  password=$(awk -F: -v user="$user" '$1 == user { print $2 }' "$shadow")
+  case "$password" in
+    '!'*) echo "the login user $user is locked in $shadow" >&2; exit 78 ;;
+  esac
+fi
 
 # root in the guest. sshd StrictModes requires the directory and every file it
 # reads as the login user (authorized_keys) to be owned by root or that user

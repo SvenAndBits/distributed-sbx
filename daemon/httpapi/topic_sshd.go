@@ -20,7 +20,8 @@ import (
 // host keys. The body is a protocol.GuestSSHDEnsureCommand: the key and the
 // hub's guest environment travel here rather than in headers because the
 // environment can be large and multi-line. 409 is a topic whose sandbox is not
-// ready; 424 is an image without sshd, which also raises a topic notice.
+// ready; 424 is an image without sshd or with a login user locked for SSH,
+// which also raises a topic notice; the body names the cause.
 func (s *Server) ensureGuestSSHD(w http.ResponseWriter, r *http.Request) {
 	var command protocol.GuestSSHDEnsureCommand
 	if !s.decode(w, r, &command) {
@@ -31,7 +32,7 @@ func (s *Server) ensureGuestSSHD(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	access, err := s.Node.EnsureGuestSSHD(r.Context(), command.TopicID, command.AuthorizedKey, command.GuestEnv)
-	if errors.Is(err, node.ErrGuestSSHDMissing) {
+	if errors.Is(err, node.ErrGuestSSHDMissing) || errors.Is(err, node.ErrGuestSSHDUserLocked) {
 		s.fail(w, http.StatusFailedDependency, err)
 		return
 	}

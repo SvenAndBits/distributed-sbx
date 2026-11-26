@@ -25,7 +25,8 @@ import (
 // Both routes ensure sshd runs and authorise the helper's key, sent in
 // protocol.GuestSSHDKeyHeader, with the topic's relay environment (IDL 0108).
 // Statuses: 404 unknown topic, 503 node not connected, 409 sandbox not ready
-// or stopped, 424 image without sshd, 400 a malformed key.
+// or stopped, 424 an image without sshd or with a login user locked for SSH
+// (the body names which), 400 a malformed key.
 
 // guestSSHDAccess answers the login user and host keys of the topic's guest
 // sshd, starting it and authorising the key first.
@@ -155,7 +156,8 @@ func (a *API) ensureGuestSSHD(w http.ResponseWriter, r *http.Request, node nodes
 	if err := a.sendJSON(r.Context(), node, http.MethodPost, "/topics/"+url.PathEscape(topicID)+"/sshd",
 		protocol.GuestSSHDEnsureCommand{TopicID: topicID, AuthorizedKey: key, GuestEnv: guestEnv}, &access); err != nil {
 		var refused nodeResponseError
-		// The node's refusal passes through: 409 not ready, 424 no sshd.
+		// The node's refusal passes through: 409 not ready, 424 no sshd or a
+		// locked login user, with the node's message naming the cause.
 		if errors.As(err, &refused) && refused.status < http.StatusInternalServerError {
 			auth.WriteJSON(w, refused.status, auth.Problem{Error: fmt.Sprintf("start the guest sshd in topic %s: %v", topicID, err)})
 			return protocol.GuestSSHDAccess{}, false

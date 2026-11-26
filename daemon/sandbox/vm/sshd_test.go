@@ -127,11 +127,15 @@ func TestGuestSSHDAuthorizedKeyIsOneBareKey(t *testing.T) {
 
 // runEnsure runs the embedded sshd_ensure.sh for real, with sshd started
 // directly instead of through systemd-run.
-func runEnsure(t *testing.T, dir, run, login string, port int, key string, env map[string]string, startDir string, path string) (GuestSSHD, error) {
+// shadow, when not empty, stands in for /etc/shadow.
+func runEnsure(t *testing.T, dir, run, login string, port int, key string, env map[string]string, startDir, path, shadow string) (GuestSSHD, error) {
 	t.Helper()
 	scriptEnv, err := guestSSHDScriptEnv(dir, run, login, port, key, env, startDir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if shadow != "" {
+		scriptEnv["DISTRIBUTED_SSHD_SHADOW"] = shadow
 	}
 	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", guestSSHDEnsureScript)
 	cmd.Env = append(os.Environ(), "DISTRIBUTED_SSHD_DIRECT=1", "PATH="+path)
@@ -159,7 +163,7 @@ func TestGuestSSHDEnsureWithoutSSHDIsErrGuestSSHDMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	// PATH names an empty directory: no sshd, as in an image without openssh-server.
-	_, err = runEnsure(t, filepath.Join(dir, "sshd"), filepath.Join(dir, "run"), current.Username, GuestSSHDPort, "", nil, "", t.TempDir())
+	_, err = runEnsure(t, filepath.Join(dir, "sshd"), filepath.Join(dir, "run"), current.Username, GuestSSHDPort, "", nil, "", t.TempDir(), "")
 	if !errors.Is(err, ErrGuestSSHDMissing) {
 		t.Fatalf("err = %v, want ErrGuestSSHDMissing", err)
 	}
@@ -168,12 +172,44 @@ func TestGuestSSHDEnsureWithoutSSHDIsErrGuestSSHDMissing(t *testing.T) {
 	}
 }
 
+// shadowFile is an /etc/shadow with one entry for login.
+func shadowFile(t *testing.T, login, password string) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "shadow")
+	if err := os.WriteFile(file, []byte("root:*:20000:0:99999:7:::\n"+login+":"+password+":20000:0:99999:7:::\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
 func requireOpenSSH(t *testing.T) {
 	t.Helper()
 	for _, tool := range []string{"sshd", "ssh", "sftp", "ssh-keygen", "ssh-agent"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Fatalf("%s must be on PATH (devbox provides OpenSSH): %v", tool, err)
 		}
+	}
+}
+
+// A login user whose shadow entry is locked (useradd's default `!`) is a named
+// error that says how to fix the image, before any state is written.
+func TestGuestSSHDEnsureWithALockedUserIsErrGuestSSHDUserLocked(t *testing.T) {
+	t.Parallel()
+	requireOpenSSH(t)
+	dir := t.TempDir()
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = runEnsure(t, filepath.Join(dir, "sshd"), filepath.Join(dir, "run"), current.Username, freePort(t), "", nil, "", os.Getenv("PATH"), shadowFile(t, current.Username, "!"))
+	if !errors.Is(err, ErrGuestSSHDUserLocked) {
+		t.Fatalf("err = %v, want ErrGuestSSHDUserLocked", err)
+	}
+	if want := "login user " + current.Username + " is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' " + current.Username; !strings.Contains(err.Error(), want) {
+		t.Fatalf("err = %q, want it to contain %q", err, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sshd")); !os.IsNotExist(err) {
+		t.Fatalf("script created state for a locked user: %v", err)
 	}
 }
 
@@ -263,6 +299,7 @@ func TestGuestSSHDEnsureRunsARealSSHD(t *testing.T) {
 		"DISTRIBUTED_TEST_VALUE": awkwardValue, "DISTRIBUTED_TEST_PLAIN": "plain",
 		"SHELL": "/nonexistent/shell", "SSH_ORIGINAL_COMMAND": "echo hijacked",
 	}
+	shadow := shadowFile(t, current.Username, "*")
 	port := freePort(t)
 
 	keys := make([]string, GuestSSHDKeyLimit+2)
@@ -284,7 +321,7 @@ func TestGuestSSHDEnsureRunsARealSSHD(t *testing.T) {
 		if key != "" {
 			key += " comment@helper"
 		}
-		got, err := runEnsure(t, dir, run, current.Username, port, key, env, start, path)
+		got, err := runEnsure(t, dir, run, current.Username, port, key, env, start, path, shadow)
 		if err != nil {
 			t.Fatal(err)
 		}

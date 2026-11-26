@@ -42,6 +42,14 @@ fixes the listen address, port, allowed user and authentication regardless of wh
   recreate. The helper fetches the current host keys before each connect.
 - An image without `sshd`: the topic is created and usable. A connect fails with a named error and
   raises a topic notice. Nothing probes at boot, so a topic nobody connects to shows no notice.
+- A login user whose shadow password field starts with `!` is locked, and sshd without PAM refuses
+  every login of a locked user, public-key login included. `useradd` writes `!` by default, so the
+  `agent` user of an image built from base 2.2.0 or older, and a user a project image creates
+  itself, are locked. The ensure script checks the field before it starts sshd; a locked user fails
+  the connect with its own named error (HTTP 424, like a missing sshd) and a topic notice that names
+  the fix: build from `distributed-sandbox:2.3.0`, whose `agent` has `*` (no password, not locked),
+  or run `usermod -p '*' <user>` in the image's Dockerfile. The node does not unlock the user
+  itself: that would change the image's account database on every guest disk.
 - The default image installs `openssh-server` and masks `ssh.service` and `ssh.socket`.
 - Existing topics get sshd only with the new image, through Destroy & recreate or a new topic.
 - Session environment: the node writes the terminal environment of the topic to a root-owned file in

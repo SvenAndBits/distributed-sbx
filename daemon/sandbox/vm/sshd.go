@@ -37,11 +37,29 @@ const (
 	// guestSSHDMissingStatus is sshd_ensure.sh's exit status when the image has
 	// no sshd (EX_UNAVAILABLE).
 	guestSSHDMissingStatus = 69
+	// guestSSHDLockedStatus is sshd_ensure.sh's exit status when the login
+	// user's shadow entry is locked (EX_CONFIG).
+	guestSSHDLockedStatus  = 78
 	guestSSHDHostKeyMarker = "distributed-sshd-host-key="
 )
 
 // ErrGuestSSHDMissing: the topic's image has no sshd binary.
 var ErrGuestSSHDMissing = errors.New("sandbox image has no sshd; install openssh-server in the image")
+
+// ErrGuestSSHDUserLocked: the image's login user has a locked shadow entry
+// (`!`, which useradd writes by default). sshd runs with UsePAM no and then
+// refuses every login of a locked account, public-key login included. The
+// error a connect returns is a GuestSSHDUserLockedError naming the user.
+var ErrGuestSSHDUserLocked = errors.New("sandbox image login user is locked for SSH login")
+
+// GuestSSHDUserLockedError is ErrGuestSSHDUserLocked for one login user.
+type GuestSSHDUserLockedError struct{ User string }
+
+func (e GuestSSHDUserLockedError) Error() string {
+	return fmt.Sprintf("the image's login user %s is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' %s in its Dockerfile", e.User, e.User)
+}
+
+func (GuestSSHDUserLockedError) Is(target error) bool { return target == ErrGuestSSHDUserLocked }
 
 // GuestSSHD is what a connect needs to reach the guest's sshd.
 type GuestSSHD struct {
@@ -221,6 +239,7 @@ func guestSSHDScriptEnv(dir, run, user string, port int, authorizedKey string, e
 		"DISTRIBUTED_SSHD_CONFIG":         guestSSHDConfig(dir, run, user, port),
 		"DISTRIBUTED_SSHD_SESSION":        guestSSHDSessionScript,
 		"DISTRIBUTED_SSHD_SESSION_ENV":    session,
+		"DISTRIBUTED_SSHD_SHADOW":         "/etc/shadow",
 	}, nil
 }
 
@@ -230,6 +249,8 @@ func guestSSHDResult(user, stdout, stderr string, status int) (GuestSSHD, error)
 	case 0:
 	case guestSSHDMissingStatus:
 		return GuestSSHD{}, ErrGuestSSHDMissing
+	case guestSSHDLockedStatus:
+		return GuestSSHD{}, GuestSSHDUserLockedError{User: user}
 	default:
 		return GuestSSHD{}, fmt.Errorf("start guest sshd: exit status %d: %s", status, strings.TrimSpace(stderr))
 	}
