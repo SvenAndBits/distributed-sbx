@@ -71,10 +71,13 @@ topic's name; renaming the topic renames the entry. A deleted topic's entry is r
 Connecting to a topic that is not running fails with `topic <id> is not running: start it in the
 hub`. Connecting does not start the topic.
 
-The topic's sandbox image needs an OpenSSH server (`sshd`). The default image 2.3.0 has one. A
-project that builds its own image installs `openssh-server`. Connecting to a topic whose image has
-no `sshd` fails with `the sandbox image of topic <id> has no OpenSSH server (sshd)`, and the topic
-shows a notice.
+The topic's sandbox image needs an OpenSSH server (`sshd`) and a login user that is not locked. The
+default image 2.3.0 has both. A project that builds its own image installs `openssh-server` and
+unlocks its login user with `usermod -p '*' <user>`; `useradd` locks a new user by default, and the
+images built from 2.2.0 or older have a locked `agent`. Connecting to a topic whose image lacks
+either fails with `the sandbox image of topic <id> cannot run the SSH server:` followed by the cause
+the node reports, `sandbox image has no sshd; install openssh-server in the image` or `the image's
+login user <user> is locked for SSH login; ...`, and the topic shows a notice.
 
 The SSH user is the image's user. Until the helper has connected to a topic once, its configuration
 uses `agent`, the default image's user. A topic whose image has another user fails its first
@@ -106,7 +109,18 @@ it, and `~/.ssh` when it is then empty.
 checks them. A topic recreated with **Destroy & recreate** gets new host keys and connects without a
 host key prompt.
 
+## Forwarding
+
+The topic's SSH server allows TCP forwarding from the operator's machine to the sandbox (`ssh -L`
+and `ssh -W`). It refuses remote forwarding (`ssh -R`), agent forwarding, Unix socket forwarding,
+X11 and tunnel devices.
+
 ## Limits
+
+The SSH server listens on port 29022 on the sandbox's loopback interface. A process in the sandbox
+that binds this port before the first connection blocks the server: connecting fails with an error
+that contains `sshd cannot listen on 127.0.0.1:29022: another process in the sandbox holds the
+port`, until that process releases it.
 
 The node tunnel has no flow control. An SSH connection is dropped when more than 8 MiB is queued for
 it in the tunnel, or more than 1 MiB with no progress for 5 seconds. A large transfer into a sandbox
