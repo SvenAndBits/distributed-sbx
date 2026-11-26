@@ -171,7 +171,7 @@ func enroll(
 	holdsCredential := known.Hub == remembered && known.Credential != "" && !opts.newIdentity
 	needsToken := opts.token == "" && !holdsCredential
 
-	hub, base, err := findHub(ctx, named, remembered, needsToken, probes, stdout)
+	hub, base, err := findHub(ctx, named, configured["DISTRIBUTED_HUB"], remembered, needsToken, probes, stdout)
 	if err != nil {
 		return enrollResult{}, err
 	}
@@ -656,8 +656,13 @@ func describeThisMachine(
 // a browser. It outranks a remembered hub only when askLocal is set, because a
 // remembered hub with a credential to present needs no token, while one without
 // would otherwise block asking the hub that is running here.
+//
+// envHub is the hub the daemon's environment file names. The hub on this
+// machine takes its place only when it is the same hub: enrolling with a
+// different one would re-point a node that belongs to a remote hub at whatever
+// hubd answers on loopback, so that is refused, naming both.
 func findHub(
-	ctx context.Context, asked, remembered string, askLocal bool, probes []string, stdout io.Writer,
+	ctx context.Context, asked, envHub, remembered string, askLocal bool, probes []string, stdout io.Writer,
 ) (hub, base string, err error) {
 	if asked != "" {
 		return asked, httpBase(asked), nil
@@ -665,6 +670,14 @@ func findHub(
 
 	if remembered != "" && askLocal {
 		if found, hello, err := probeLoopback(ctx, probes); err == nil {
+			if local := localEnrollURL(found, hello); envHub != "" && !sameHub(envHub, local) {
+				return "", "", fmt.Errorf(
+					"the node's environment file names the hub %s, and a different hub answers on "+
+						"this machine at %s: pass --hub %s to enrol with the hub on this machine, or "+
+						"--enroll-token with a token from the Nodes screen of %s",
+					envHub, local, enrollURL(found), envHub,
+				)
+			}
 			return announceLocalHub(stdout, found, hello)
 		}
 	}
@@ -694,14 +707,38 @@ func announceLocalHub(stdout io.Writer, found string, hello hublink.Hello) (hub,
 		return "", "", err
 	}
 
-	// What the hub's operator configured, if they configured anything. Otherwise
-	// the address that just answered, which on this machine is the right one and
-	// is a good deal more useful than refusing because nobody set --public-url.
+	return localEnrollURL(found, hello), found, nil
+}
+
+// localEnrollURL is the enrollment endpoint of the hub that answered on this
+// machine at found. What the hub's operator configured, if they configured
+// anything. Otherwise the address that just answered, which on this machine is
+// the right one and is a good deal more useful than refusing because nobody set
+// --public-url.
+func localEnrollURL(found string, hello hublink.Hello) string {
 	if hello.EnrollURL != "" {
-		return hello.EnrollURL, found, nil
+		return hello.EnrollURL
 	}
 
-	return enrollURL(found), found, nil
+	return enrollURL(found)
+}
+
+// sameHub reports whether two enrollment endpoints name the same hub, ignoring
+// the case of scheme and host and a trailing slash.
+func sameHub(a, b string) bool {
+	normal := func(raw string) string {
+		parsed, err := url.Parse(raw)
+		if err != nil {
+			return raw
+		}
+		parsed.Scheme = strings.ToLower(parsed.Scheme)
+		parsed.Host = strings.ToLower(parsed.Host)
+		parsed.Path = strings.TrimSuffix(parsed.Path, "/")
+
+		return parsed.String()
+	}
+
+	return normal(a) == normal(b)
 }
 
 // probeLoopback looks for a hub on this machine.
