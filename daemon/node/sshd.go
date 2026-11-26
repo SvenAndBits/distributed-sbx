@@ -116,18 +116,36 @@ var (
 	}
 )
 
-// guestSSHDNotice raises the topic notice of kind, or clears the image
-// notices when kind is nil. It is raised by a failed connect only; nothing
-// probes at boot. hubd drops a topic's notices when the topic is restarted or
-// recreated.
+// guestSSHDNotice raises the topic notice of kind, or clears the standing one
+// when kind is nil. It is raised by a failed connect only; nothing probes at
+// boot. A notice nobody raised is not cleared, so connects to a working image
+// stay out of the operator's notice stream. hubd drops a topic's notices when
+// the topic is restarted or recreated.
 func (n *Node) guestSSHDNotice(topicID string, kind *guestSSHDNoticeKind) {
-	if kind == nil {
-		for _, cleared := range []*guestSSHDNoticeKind{guestSSHDNoticeMissing, guestSSHDNoticeLocked} {
-			n.Notify(protocol.Notice{TopicID: topicID, Source: "sshd", Key: cleared.key, Cleared: true})
-		}
-		return
+	n.prepMu.Lock()
+	if n.guestSSHDNotices == nil {
+		n.guestSSHDNotices = map[string]string{}
 	}
-	n.Notify(protocol.Notice{TopicID: topicID, Source: "sshd", Key: kind.key, Title: kind.title, Detail: kind.detail})
+	// Topics that left the prep map — deleted, reset — take their bookkeeping
+	// with them, as the minted-secret notices do.
+	for known := range n.guestSSHDNotices {
+		if _, held := n.prep[known]; !held {
+			delete(n.guestSSHDNotices, known)
+		}
+	}
+	standing := n.guestSSHDNotices[topicID]
+	if kind == nil {
+		delete(n.guestSSHDNotices, topicID)
+	} else {
+		n.guestSSHDNotices[topicID] = kind.key
+	}
+	n.prepMu.Unlock()
+	if standing != "" && (kind == nil || kind.key != standing) {
+		n.Notify(protocol.Notice{TopicID: topicID, Source: "sshd", Key: standing, Cleared: true})
+	}
+	if kind != nil {
+		n.Notify(protocol.Notice{TopicID: topicID, Source: "sshd", Key: kind.key, Title: kind.title, Detail: kind.detail})
+	}
 }
 
 // DialGuestSSHD connects to the topic's guest sshd on its reserved loopback

@@ -234,12 +234,18 @@ func TestAGuestSSHDSessionGetsTheEnvironmentOfATerminal(t *testing.T) {
 }
 
 // An image without sshd fails the connect with the named error and raises a
-// topic notice; the next successful connect clears it.
+// topic notice; the next successful connect clears it. A successful connect
+// with no standing notice sends nothing.
 func TestAMissingGuestSSHDRaisesANoticeThatASuccessClears(t *testing.T) {
 	t.Parallel()
 	const topic = "tpc_sshd_missing"
 	notices := make(chan protocol.Notice, 4)
 	n, fake := sshdTopicNode(t, topic, node.Config{AnnounceNotice: func(notice protocol.Notice) { notices <- notice }})
+
+	if _, err := n.EnsureGuestSSHD(t.Context(), topic, sshdTestKey, nil); err != nil {
+		t.Fatalf("EnsureGuestSSHD: %v", err)
+	}
+	assertQuiet(t, notices)
 
 	fake.mu.Lock()
 	fake.ensureErr = vm.ErrGuestSSHDMissing
@@ -262,6 +268,10 @@ func TestAMissingGuestSSHDRaisesANoticeThatASuccessClears(t *testing.T) {
 	if cleared.TopicID != topic || cleared.Source != raised.Source || cleared.Key != raised.Key || !cleared.Cleared {
 		t.Fatalf("notice after success = %+v, want the same notice cleared", cleared)
 	}
+	if _, err := n.EnsureGuestSSHD(t.Context(), topic, sshdTestKey, nil); err != nil {
+		t.Fatalf("EnsureGuestSSHD: %v", err)
+	}
+	assertQuiet(t, notices)
 }
 
 // An image whose login user is locked for SSH login fails the connect with

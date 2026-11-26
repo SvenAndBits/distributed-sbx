@@ -267,6 +267,9 @@ type Node struct {
 	// notice nobody raised is not cleared, so a preparation that has nothing
 	// to say about minted secrets stays out of the operator's notice stream.
 	mintedNotices map[string]bool
+	// guestSSHDNotices is the key of each topic's standing guest sshd notice
+	// (EnsureGuestSSHD). Guarded by prepMu, like mintedNotices.
+	guestSSHDNotices map[string]string
 	// idleSince stamps when each ready sandboxed topic last went quiet — no
 	// terminal — for SBX-17's idle stop. Guarded by
 	// prepMu like the map it describes; lazily made by the sweep.
