@@ -85,7 +85,7 @@ func TestOpenCodeSandboxCustodyRetiresAfterShutdownAndSentinels(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				store, err := oauthgrant.NewStore(catalog, home)
+				store, err := oauthgrant.NewStore(catalog, home, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -200,32 +200,83 @@ INSERT INTO credential VALUES ('account', 'anthropic', '', '{"type":"oauth","met
 	}
 }
 
-func TestOpenCodeGuestLaunchComposesAfterTheHubsGuestEnvironment(t *testing.T) {
+// launchDocument is the inline OpenCode document a guest launch received.
+type launchDocument struct {
+	Model     string `json:"model"`
+	Providers map[string]struct {
+		Settings struct {
+			Transport   string  `json:"transport"`
+			Temperature float64 `json:"temperature"`
+		} `json:"settings"`
+	} `json:"providers"`
+	Plugins []struct {
+		Package string `json:"package"`
+	} `json:"plugins"`
+}
+
+// openCodeLaunchNode is a node with a ready generation 7 of tpc_env whose stamp
+// selects openai and opencode-anthropic. brokered mints both services'
+// sentinels for that generation, as preparation does for a brokered grant;
+// without it the services were skipped (IDL 0111) and hold none.
+func openCodeLaunchNode(t *testing.T, brokered bool) (*Node, *openCodeCleanupVM) {
+	t.Helper()
+
 	catalog, err := sandbox.DefaultCatalog()
 	if err != nil {
+		t.Fatal(err)
+	}
+	sentinels, err := oauthgrant.NewSentinelStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := protocol.TopicResourceIdentity("tpc_env", 7)
+	if brokered {
+		for _, service := range []string{"openai", "opencode-anthropic"} {
+			if _, err := sentinels.For(identity, service, catalog.Services[service].OAuth.SentinelShape(), oauthgrant.Grant{Access: "access", Refresh: "refresh"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Another generation's sentinels never count for this one.
+	if _, err := sentinels.For(protocol.TopicResourceIdentity("tpc_env", 6), "openai", catalog.Services["openai"].OAuth.SentinelShape(), oauthgrant.Grant{Access: "access", Refresh: "refresh"}); err != nil {
 		t.Fatal(err)
 	}
 	manager := &openCodeCleanupVM{}
 	stamp := &protocol.EffectiveSandboxConfig{YAML: []byte("secrets:\n  services: [openai, opencode-anthropic]\n")}
 	n := &Node{prep: map[string]*sandboxPrep{"tpc_env": {status: prepReady, generation: 7, effective: stamp}}}
 	n.UseSandbox(manager, catalog, nil, nil)
-	env := map[string]string{"HOME": t.TempDir(), "OPENCODE_CONFIG_CONTENT": `{"model":"openai/chosen","providers":{"openai":{"settings":{"transport":"websocket","temperature":0.3}},"other":{"settings":{"transport":"websocket"}}}}`}
-	_, err = n.guestArgvIn("tpc_env", 7, []string{"opencode"}, "project", "", env)
-	if err != nil {
+	n.UseSandboxOAuth(sentinels, "", nil, nil)
+	return n, manager
+}
+
+// A topic whose OpenCode services were skipped launches with the project's
+// inline document as written: no login plugin pinned and no transport forced,
+// as in the global document its preparation wrote without those grants.
+func TestOpenCodeGuestLaunchOfASkippedTopicPinsNothing(t *testing.T) {
+	n, manager := openCodeLaunchNode(t, false)
+	env := map[string]string{"HOME": t.TempDir(), "OPENCODE_CONFIG_CONTENT": `{"providers":{"openai":{"settings":{"transport":"websocket"}}}}`}
+	if _, err := n.guestArgvIn("tpc_env", 7, []string{"opencode"}, "project", "", env); err != nil {
 		t.Fatal(err)
 	}
-	var document struct {
-		Model     string `json:"model"`
-		Providers map[string]struct {
-			Settings struct {
-				Transport   string  `json:"transport"`
-				Temperature float64 `json:"temperature"`
-			} `json:"settings"`
-		} `json:"providers"`
-		Plugins []struct {
-			Package string `json:"package"`
-		} `json:"plugins"`
+	var document launchDocument
+	if err := json.Unmarshal([]byte(manager.launch["OPENCODE_CONFIG_CONTENT"]), &document); err != nil {
+		t.Fatal(err)
 	}
+	if document.Providers["openai"].Settings.Transport != "websocket" {
+		t.Fatalf("a skipped openai service forced transport: %+v", document)
+	}
+	if len(document.Plugins) != 0 {
+		t.Fatalf("a skipped opencode-anthropic service pinned plugins: %+v", document.Plugins)
+	}
+}
+
+func TestOpenCodeGuestLaunchComposesAfterTheHubsGuestEnvironment(t *testing.T) {
+	n, manager := openCodeLaunchNode(t, true)
+	env := map[string]string{"HOME": t.TempDir(), "OPENCODE_CONFIG_CONTENT": `{"model":"openai/chosen","providers":{"openai":{"settings":{"transport":"websocket","temperature":0.3}},"other":{"settings":{"transport":"websocket"}}}}`}
+	if _, err := n.guestArgvIn("tpc_env", 7, []string{"opencode"}, "project", "", env); err != nil {
+		t.Fatal(err)
+	}
+	var document launchDocument
 	if err := json.Unmarshal([]byte(manager.launch["OPENCODE_CONFIG_CONTENT"]), &document); err != nil {
 		t.Fatal(err)
 	}

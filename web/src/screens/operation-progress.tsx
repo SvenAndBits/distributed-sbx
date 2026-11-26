@@ -352,9 +352,9 @@ const PROGRESS_POLL_MS = 700
  * asked once, in the question, and never repeated on the progress screen.
  */
 export const RESTART_CONSEQUENCE =
-  'Running agents, terminals and screens end. The guest disk, work, dependencies, conversations and Docker disks are retained while the Sandbox restarts with current configuration.'
+  'Terminals, their processes and screens end. The guest disk, work, dependencies and Docker disks are retained while the Sandbox restarts with current configuration.'
 export const RECREATE_CONSEQUENCE =
-  'The guest VM, snapshots, root disk, work, dependencies, Docker working data and guest-only conversations are destroyed, then the Sandbox is rebuilt from image, clone, and setup. Docker volumes are retained.'
+  'The guest VM, snapshots, root disk, work, dependencies, the conversation history of Claude Code and OpenCode on the guest disk, and Docker working data are destroyed, then the Sandbox is rebuilt from image, clone, and setup. Docker volumes are retained.'
 
 /**
  * The rebuild sentence, naming the image the rebuild moves to when it moves

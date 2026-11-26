@@ -49,13 +49,15 @@ func (r TopicResources) Identities() []string {
 // shapes it holds it in: a running VM to reattach to, or a snapshot with no VM
 // that the topic's next lifecycle start restores.
 //
-// A topic with neither is not here at all: there is nothing to reattach to and
-// nothing this node will restore from. That is not quite the same as nothing on
-// the machine — a stopped sandbox with no snapshot still holds its disk, and
-// what happens to it is that the topic's next create reaps the remnant and
-// boots fresh. Whether that is the right thing to do with it is SBX-16 and
-// SBX-19's question rather than this function's; inventory_test.go says why it
-// is worth asking.
+// A topic with neither holds nothing to reattach to and nothing this node will
+// restore from. A stopped sandbox with no snapshot still holds its disk: a
+// running topic whose VM the node's service stop or a host reboot ended, or a
+// hard reset or deletion interrupted between its halves (Manager.deleteSteps).
+// It is reported as Stopped so the node can say so, and is otherwise treated
+// as absent: what happens to it is that the topic's next create reaps the
+// remnant and boots fresh, or its next soft reset captures it. Whether it
+// should be restored instead is SBX-16 and SBX-19's question rather than this
+// function's; inventory_test.go says why it is worth asking.
 type Reconciled struct {
 	// Topic is the topic id, read back out of the name the resource carries.
 	Topic      string
@@ -69,6 +71,10 @@ type Reconciled struct {
 	// the caller that finds no other evidence the boot finished has somewhere
 	// to send it that is not a hard reset.
 	Snapshot bool
+	// Stopped is true for a stopped sandbox with no snapshot: nothing to
+	// reattach to or restore from. It is reported, never attached, archived or
+	// restored, so the node can log the topic rather than drop it silently.
+	Stopped bool
 }
 
 // Reconciliation is what a restarted manager can say about the machine, and it
@@ -78,8 +84,9 @@ type Reconciled struct {
 // A topic is running when its sandbox is up. Otherwise a snapshot makes it
 // archived — including the topic that also has a stopped sandbox behind it: a
 // host reboot leaves that remnant, it can open no terminal, and the snapshot is
-// the disk the topic is restored from. A topic with neither is absent from the
-// answer, and nothing here deletes anything either way.
+// the disk the topic is restored from. A stopped sandbox alone is reported as
+// Stopped; a topic with nothing is absent from the answer, and nothing here
+// deletes anything either way.
 //
 // It is separate from the manager, and untagged, for GroupByTopic's reason:
 // the SDK is needed to fetch the names and the statuses, not to decide what
@@ -93,6 +100,8 @@ func Reconciliation(owned []TopicResources, running map[string]bool) []Reconcile
 			found = append(found, Reconciled{Topic: entry.Topic, Generation: entry.Generation, Snapshot: snapshot})
 		case snapshot:
 			found = append(found, Reconciled{Topic: entry.Topic, Generation: entry.Generation, Archived: true, Snapshot: true})
+		case entry.Sandbox != "":
+			found = append(found, Reconciled{Topic: entry.Topic, Generation: entry.Generation, Stopped: true})
 		}
 	}
 	return found

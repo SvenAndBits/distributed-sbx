@@ -124,7 +124,9 @@ func openCodeUser(home string) (openCodeOwner, error) {
 
 // openCodeChecks check the host OpenCode the node brokers provider logins
 // with: its CLI version, which opencodeserver.Locate requires, and the store
-// it reads grants from, which the node requires and never creates.
+// it reads grants from, which the node requires and never creates. OpenCode on
+// the node host is optional (IDL 0111): without it the node brokers no OpenCode
+// login.
 func openCodeChecks(ctx context.Context, m Machine, installation Installation) []Result {
 	const check = "node.opencode.version"
 	expected := "installed OpenCode uses the full native stable CLI at version " + opencodeserver.MinimumVersion + " or newer"
@@ -148,7 +150,7 @@ func openCodeChecks(ctx context.Context, m Machine, installation Installation) [
 	switch {
 	// Caller validation: lookup failure is not proof of absence unless PATH had no match.
 	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound):
-		return []Result{pass(Node, check, "OpenCode was not found on the node's PATH.", expected)}
+		return []Result{pass(Node, check, "OpenCode was not found on the node's PATH; OpenCode logins are not brokered into sandboxes.", expected)}
 	case err != nil:
 		return []Result{fail(Node, check, fmt.Sprintf("Could not locate OpenCode on the node's PATH: %v.", err), expected, nil)}
 	// Caller validation: the doctor runs opencode only as the node's user.

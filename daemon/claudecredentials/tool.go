@@ -9,7 +9,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"testing"
 )
+
+// ErrDefaultKeychainInTest refuses the default Keychain search list inside a
+// test binary. See validateToolTarget.
+var ErrDefaultKeychainInTest = errors.New("default Claude Keychain search list refused in a test binary: use a temporary Keychain path or inject a fixture")
 
 // validateToolTarget prevents C-string truncation and security's silent default
 // Keychain fallback for a missing explicit store. The file check is not atomic
@@ -17,6 +22,18 @@ import (
 func validateToolTarget(path string, profile Profile) error {
 	if profile.Service == "" || profile.Account == "" || strings.ContainsRune(path+profile.Service+profile.Account, 0) {
 		return &Error{Kind: InvalidRequest}
+	}
+	// Operator credential isolation: an empty path selects the user's default
+	// Keychain search list, which holds the operator's real Claude login. Every
+	// native metadata read and security invocation passes through here, so a
+	// test binary can never read, print or rotate that login, whatever wiring
+	// a test reaches. Tests use a temporary Keychain by explicit path. The one
+	// exemption is the real-provider refresh proof: a binary built with
+	// -tags claude_native_refresh_proof that also has the operator's consent
+	// (DISTRIBUTED_CLAUDE_PROVIDER_PROOF) in its environment. The tag alone does
+	// not lift the guard.
+	if path == "" && testing.Testing() && !operatorConsentedProof() {
+		return ErrDefaultKeychainInTest
 	}
 	if path != "" {
 		info, err := os.Lstat(path)

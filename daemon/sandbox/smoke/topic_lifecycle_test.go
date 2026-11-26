@@ -249,7 +249,7 @@ func runSandboxRealLifecycle(t *testing.T, root setup.DataRoot, adhoc bool) {
 	if adhoc {
 		// The real broker starts with an empty private account home. The bash
 		// workload makes no provider request and needs no operator credentials.
-		grants, err := oauthgrant.NewStore(catalog, t.TempDir())
+		grants, err := oauthgrant.NewStore(catalog, t.TempDir(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

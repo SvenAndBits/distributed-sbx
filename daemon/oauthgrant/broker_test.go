@@ -426,7 +426,7 @@ func jwtStore(t *testing.T, access, refresh string) (*Store, string) {
 			},
 		}},
 	}}
-	store, err := NewStore(catalog, home)
+	store, err := NewStore(catalog, home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,8 @@ import {
   outputAssembler,
   PREP_STEPS,
   preparationOf,
+  RECREATE_CONSEQUENCE,
+  RESTART_CONSEQUENCE,
   RESTART_STEPS,
   recoveryFor,
   recreateConsequence,
@@ -355,5 +357,14 @@ describe('what the screen is about', () => {
     expect(operationShown(at('ready'))).toBeUndefined()
     // An ad-hoc topic has no record at all, and absence is not a state.
     expect(operationShown(undefined)).toBeUndefined()
+  })
+})
+
+describe('restart and recreate consequences', () => {
+  it('name terminals and the guest disk, not agents or conversations of removed features', () => {
+    expect(RESTART_CONSEQUENCE).toContain('Terminals, their processes and screens end.')
+    expect(RESTART_CONSEQUENCE).not.toMatch(/agents|conversations/i)
+    expect(RECREATE_CONSEQUENCE).toContain('Claude Code and OpenCode on the guest disk')
+    expect(RECREATE_CONSEQUENCE).not.toMatch(/agents|guest-only/i)
   })
 })
