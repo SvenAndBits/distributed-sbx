@@ -581,10 +581,16 @@ func (s *Store) ApplyLifecycleReconcile(
 			if row.Op == nil || report.OperationID != row.Op.ID || report.Generation != row.Generation {
 				return LifecycleSnapshot{}, lifecycle.ErrStaleReport
 			}
-			if err := persistStorageObservation(ctx, tx, topicID, report.Generation, report.SandboxStorage); err != nil {
+			// A restarted node reports the observation its last operation
+			// recorded, which periodic samples have usually superseded. Only the
+			// observation is history then; the report's evidence still applies.
+			switch err := persistStorageObservation(ctx, tx, topicID, report.Generation, report.SandboxStorage); {
+			case err == nil:
+				changed = true
+			case errors.Is(err, lifecycle.ErrStaleReport):
+			default:
 				return LifecycleSnapshot{}, err
 			}
-			changed = true
 		}
 		if row.Op != nil && next.Op != nil && row.Op.Status != next.Op.Status && next.Op.Status == lifecycle.StatusSucceeded && next.Op.Kind == lifecycle.KindDeleteDockerData {
 			if err := completeDockerPurge(ctx, tx, topicID, report.Cleanup.CompletedAt); err != nil {
