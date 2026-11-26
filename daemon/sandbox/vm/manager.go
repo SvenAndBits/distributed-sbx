@@ -594,9 +594,10 @@ func (m *Manager) inventoryNames(ctx context.Context) ([]string, []string, map[s
 }
 
 // Detach releases every connection this manager holds without stopping a single
-// VM. It is what a daemon shutting down calls, and it is the whole reason the
-// VMs are detached: the topics keep running, and the next manager reconciles
-// back onto them.
+// VM. A daemon shutting down calls it after the node stopped every VM it could
+// (node.Node.StopSandboxes); what is still attached then is a VM that did not
+// stop in time, which the service manager kills, or one that outlives the
+// daemon where nothing kills it, and the next manager reconciles back onto it.
 func (m *Manager) Detach(ctx context.Context) error {
 	m.mu.Lock()
 	attached := m.attached
@@ -1098,6 +1099,17 @@ type deleteStep struct {
 // Removing a snapshot out from under a running VM is safe, and the runtime is
 // where that is settled rather than here: a snapshot boot copies the captured
 // upper into the sandbox rather than referencing it.
+//
+// A topic with managed storage is the exception: delete stops its VM before
+// these steps, because managed data is not deleted after an unacknowledged
+// shutdown. A delete interrupted between that stop and the snapshot's removal
+// leaves a stopped VM and its snapshot, which Reconciliation reports as
+// archived, with no mark or fence check. For a deleted topic, the removal of
+// the hub's row, the forget errand and the node's startup reap of unclaimed
+// sandboxes keep it from being offered back. For an interrupted Destroy &
+// recreate, the pending Recreate at the new generation, the node's refusal of
+// the generation mismatch and the cleanup proof a Recreate needs keep it from
+// being offered back (docs/idl/0112).
 func (m *Manager) deleteSteps() []deleteStep {
 	return []deleteStep{
 		{"removing the snapshot", m.discardSnapshots},

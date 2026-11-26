@@ -334,6 +334,21 @@ func (a *API) reconcileLifecycles(ctx context.Context, node nodes.Connected) err
 				generation = pinned.Generation
 			}
 			project, source, err = a.bootRepository(ctx, topic, generation, expectedBootOperationID, pinned)
+			if err != nil && !bootPinned {
+				// Resource custody: a Restart that booted its guest and then
+				// failed leaves that guest running at the applied boot's
+				// generation, but its acknowledgement replaced the applied
+				// boot's SSH application and its operation row replaced the
+				// applied boot's command. The guest's acknowledged SSH
+				// application names the boot that is actually running; only it
+				// may stand in. A running VM no acknowledged boot of this
+				// generation explains stays a configuration failure.
+				ssh, sshErr := a.Store.TopicSSHState(ctx, topic.ID)
+				if sshErr == nil && ssh.Applied != nil && ssh.Applied.Binding.BootID != "" &&
+					ssh.Applied.Binding.Generation == generation {
+					project, source, err = a.bootRepository(ctx, topic, generation, ssh.Applied.Binding.OperationID, nil)
+				}
+			}
 			if err == nil {
 				repo = project.Namespace
 				// Boot custody owns inventory provenance, even when current-topic
@@ -484,7 +499,11 @@ func (a *API) applyReconcile(ctx context.Context, report protocol.LifecycleRecon
 		// The topic was deleted while its node's snapshot was in flight.
 		return nil
 	case errors.Is(err, lifecycle.ErrStaleReport):
-		// History; the record has already moved past it.
+		// History; the record has already moved past it. Logged, because a
+		// topic whose state does not follow its node is diagnosed from here.
+		a.log().Warn("ignored a stale reconciliation report",
+			"topic", report.TopicID, "operation", report.OperationID, "daemon", report.Daemon,
+			"seq", report.Seq, "evidence", report.Evidence, "error", err)
 		return nil
 	case errors.Is(err, lifecycle.ErrInvalidReport), errors.Is(err, store.ErrReportConflict):
 		// A node-side bug: retrying cannot mend malformed evidence or a

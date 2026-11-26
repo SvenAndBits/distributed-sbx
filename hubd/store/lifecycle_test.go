@@ -164,6 +164,42 @@ func TestSuccessfulRecreateCollapsesExactCleanupToCurrentGeneration(t *testing.T
 	assertCleanupGenerations(t, forget.Manifest, "tpc_completed_recreate", []uint64{2})
 }
 
+// A restarted node reports the recreate it completed earlier, cleanup proof
+// included, as its last-applied evidence. The proof was checked when the
+// recreate completed; a later snapshot carrying it again is applied for its
+// environment evidence, so a stopped VM moves the ready topic to stopped.
+func TestReconcileAfterACompletedRecreateAppliesItsEvidence(t *testing.T) {
+	t.Parallel()
+
+	s, _ := open(t)
+	ctx := t.Context()
+	ready := makeReady(t, s, createSandboxTopic(t, s, "tpc_recreated").TopicID, "op_1")
+	accepted, err := s.IntendLifecycle(ctx, "tpc_recreated", lifecycle.KindRecreate, "op_2", ready.Revision)
+	if err != nil {
+		t.Fatalf("accept recreate: %v", err)
+	}
+	proof := successfulCleanupProof(accepted)
+	completed, err := s.ApplyLifecycleProgress(ctx, "tpc_recreated", lifecycle.Progress{
+		OperationID: "op_2", Generation: accepted.Generation, Daemon: "d1", Seq: 1,
+		Status: lifecycle.StatusSucceeded, Digest: "sha256:def", Cleanup: proof,
+	}, "d1")
+	if err != nil || completed.State != lifecycle.StateReady {
+		t.Fatalf("complete recreate: %+v err %v", completed.Record, err)
+	}
+
+	stopped, err := s.ApplyLifecycleReconcile(ctx, "tpc_recreated", lifecycle.Reconcile{
+		Daemon: "d2", Seq: 1, OperationID: "op_2", Generation: accepted.Generation,
+		Outcome: lifecycle.StatusSucceeded, Digest: "sha256:def", Cleanup: proof,
+		Evidence: lifecycle.EvidenceStopped,
+	})
+	if err != nil {
+		t.Fatalf("reconcile after recreate: %v", err)
+	}
+	if stopped.State != lifecycle.StateStopped || stopped.Op.Status != lifecycle.StatusSucceeded {
+		t.Fatalf("reconciled = %+v op %+v, want stopped with the recreate retained", stopped.Record, stopped.Op)
+	}
+}
+
 func TestFailedRecreateCarriesEveryOlderGenerationIntoTheNextAttempt(t *testing.T) {
 	t.Parallel()
 

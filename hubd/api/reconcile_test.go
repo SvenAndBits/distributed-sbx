@@ -708,3 +708,50 @@ func TestReconnectDropsInvalidEvidenceWithoutDisconnecting(t *testing.T) {
 		t.Fatalf("the dropped evidence was not logged: %s", said)
 	}
 }
+
+// A snapshot older than one the hub already applied from the same daemon
+// changes nothing, and the hub says so in its log: a report the hub ignores
+// must be visible to the operator reading why a topic did not move.
+func TestReconnectLogsAStaleSnapshot(t *testing.T) {
+	t.Parallel()
+
+	h := newHub(t, "")
+	machine := &inventoryNode{}
+	node := h.online("a node", machine)
+	h.sandboxedTopicOn(node.record.ID, "top_vm", "sandboxed work")
+	h.sandboxedTopicOn(node.record.ID, "top_marker", "applied after the stale report")
+	if _, err := h.store.ApplyLifecycleReconcile(t.Context(), "top_vm", lifecycle.Reconcile{
+		Daemon: "ins_reborn", Seq: 5, Evidence: lifecycle.EvidenceReady, Generation: 1,
+	}); err != nil {
+		t.Fatalf("apply the newer snapshot: %v", err)
+	}
+	before, _, err := h.store.Lifecycle(t.Context(), "top_vm")
+	if err != nil || before.State != lifecycle.StateReady {
+		t.Fatalf("precondition: %+v err %v", before.Record, err)
+	}
+
+	machine.mu.Lock()
+	machine.answer = func(protocol.LifecycleQuery) protocol.LifecycleInventory {
+		return protocol.LifecycleInventory{Reports: []protocol.LifecycleReconcileReport{{
+			TopicID: "top_vm", Daemon: "ins_reborn", Seq: 1,
+			Evidence: protocol.LifecycleEvidenceStopped, Generation: 1,
+		}, {
+			// Applied after the stale report, so reaching stopped says the
+			// pass has looked at both.
+			TopicID: "top_marker", Daemon: "ins_reborn", Seq: 1,
+			Evidence: protocol.LifecycleEvidenceStopped, Generation: 1,
+		}}}
+	}
+	machine.mu.Unlock()
+	h.api.NodeConnected(node.connected(), alreadyRegistered())
+	awaitLifecycleState(t, h, "top_marker", lifecycle.StateStopped)
+	h.api.Stop()
+
+	after, _, err := h.store.Lifecycle(t.Context(), "top_vm")
+	if err != nil || after.State != lifecycle.StateReady || after.Revision != before.Revision {
+		t.Fatalf("a stale snapshot moved the record: %+v err %v", after.Record, err)
+	}
+	if said := h.said.String(); !strings.Contains(said, "ignored a stale reconciliation report") || !strings.Contains(said, "top_vm") {
+		t.Fatalf("the stale snapshot was not logged: %s", said)
+	}
+}

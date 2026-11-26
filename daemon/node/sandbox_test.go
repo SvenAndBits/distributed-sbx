@@ -2580,24 +2580,65 @@ func TestReconcileRestoresAnArchivedTopicWithoutItsMark(t *testing.T) {
 	assertQuiet(t, fake.deleted)
 }
 
-// TestReconcileNamesAStoppedVMWithoutASnapshot is the packaged node after
-// `systemctl restart` or a reboot: the unit's stop ends every VM it started,
-// and a topic that never had a snapshot comes back as a stopped VM alone. The
-// node restores no state for it — the same remnant is an interrupted hard
-// reset — but it says so, once per topic, instead of dropping it silently.
-func TestReconcileNamesAStoppedVMWithoutASnapshot(t *testing.T) {
+// TestReconcileReportsAPreparedStoppedVMAsStopped is the packaged node after a
+// crash, a SIGKILL or a host reboot: the VM ended with the node and a topic
+// that never had a snapshot comes back as a stopped VM alone. Its prepared mark
+// and lifecycle custody prove it a whole sandbox the operator still has, so it
+// comes back stopped, the state an idle stop leaves, for Start to boot.
+//
+// The same remnant is also what a deletion or a hard reset interrupted between
+// its halves leaves (vm.Manager.deleteSteps), and that disk must never be
+// offered back. Every such path clears the mark or fences the generation for
+// deletion before it removes anything, and a recreate's accepted command names
+// a newer generation; each of those comes back absent, named once in the log.
+func TestReconcileReportsAPreparedStoppedVMAsStopped(t *testing.T) {
 	t.Parallel()
 
 	said := &logSink{}
 	fake := newRecordingSandbox()
 	fake.reconcileTopics = []string{"tpc_running"}
 	fake.markReady("tpc_running", 1)
-	fake.reconcileFound = []vm.Reconciled{{Topic: "tpc_stopped_with_node", Generation: 1, Stopped: true}}
+	fake.reconcileFound = []vm.Reconciled{
+		{Topic: "tpc_stopped_with_node", Generation: 1, Stopped: true},
+		{Topic: "tpc_unmarked", Generation: 1, Stopped: true},
+		{Topic: "tpc_deleting", Generation: 1, Stopped: true},
+		{Topic: "tpc_recreating", Generation: 1, Stopped: true},
+		{Topic: "tpc_no_custody", Generation: 1, Stopped: true},
+	}
 	restarted := nodeWith(t, node.Config{
 		Logger: slog.New(slog.NewTextHandler(said, nil)),
 	})
 	restarted.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
-	preparedMarks(t, restarted, "tpc_running", "tpc_stopped_with_node")
+	preparedMarks(t, restarted, "tpc_running", "tpc_stopped_with_node", "tpc_deleting", "tpc_recreating", "tpc_no_custody")
+	custody := &node.AcceptanceStore{Dir: filepath.Join(t.TempDir(), "lifecycle")}
+	restarted.UseLifecycleCustody(custody, nil)
+	for _, topic := range []string{"tpc_running", "tpc_stopped_with_node", "tpc_unmarked", "tpc_deleting", "tpc_recreating"} {
+		operation := "opn_prepare_" + topic
+		if err := custody.Accept(topic, node.Acceptance{
+			OperationID: operation, Kind: string(protocol.OperationPrepare), Generation: 1, Daemon: "ins_gone",
+		}); err != nil {
+			t.Fatalf("accept %s's preparation: %v", topic, err)
+		}
+		if err := custody.Run(topic, operation); err != nil {
+			t.Fatalf("run %s's preparation: %v", topic, err)
+		}
+		if err := custody.Complete(topic, node.LastApplied{
+			OperationID: operation, Generation: 1, Outcome: string(protocol.OperationSucceeded),
+		}); err != nil {
+			t.Fatalf("complete %s's preparation: %v", topic, err)
+		}
+	}
+	// A deletion accepted and interrupted before its cleanup removed the mark.
+	if err := custody.FenceCleanup("tpc_deleting", node.DeletionFence{OperationID: "opn_delete", Generation: 1}); err != nil {
+		t.Fatalf("fence tpc_deleting: %v", err)
+	}
+	// A recreate accepted for generation 2 and interrupted before generation 1
+	// was cleaned up.
+	if err := custody.Accept("tpc_recreating", node.Acceptance{
+		OperationID: "opn_recreate", Kind: string(protocol.OperationRecreate), Generation: 2, Daemon: "ins_gone",
+	}); err != nil {
+		t.Fatalf("accept tpc_recreating's recreate: %v", err)
+	}
 
 	if err := restarted.ReconcileSandboxes(t.Context()); err != nil {
 		t.Fatalf("ReconcileSandboxes: %v", err)
@@ -2607,21 +2648,93 @@ func TestReconcileNamesAStoppedVMWithoutASnapshot(t *testing.T) {
 	if preparation, ok := restarted.TopicPreparation("tpc_running"); !ok || preparation.Status != "ready" {
 		t.Fatalf("the running topic came back %+v, %v; want ready", preparation, ok)
 	}
-	if preparation, ok := restarted.TopicPreparation("tpc_stopped_with_node"); ok {
-		t.Fatalf("the stopped VM was restored as %+v; want no preparation", preparation)
+	if preparation, ok := restarted.TopicPreparation("tpc_stopped_with_node"); !ok || preparation.Status != "archived" {
+		t.Fatalf("the prepared stopped VM came back %+v, %v; want archived", preparation, ok)
+	}
+	// What the hub hears on reconnect: stopped, which it shows with Start.
+	inventory := restarted.LifecycleInventory(t.Context(), protocol.LifecycleQuery{Topics: []protocol.LifecycleTopicQuery{
+		{TopicID: "tpc_stopped_with_node", Generation: 1},
+	}})
+	if len(inventory.Reports) != 1 || inventory.Reports[0].Evidence != protocol.LifecycleEvidenceStopped {
+		t.Fatalf("reconnect inventory = %+v, want stopped evidence", inventory.Reports)
 	}
 	const line = "sandbox VM is stopped and has no snapshot"
-	var named []string
-	for _, logged := range strings.Split(said.eventually(t, line), "\n") {
-		if strings.Contains(logged, line) {
-			named = append(named, logged)
+	logged := said.eventually(t, "topic=tpc_no_custody")
+	for _, topic := range []string{"tpc_unmarked", "tpc_deleting", "tpc_recreating", "tpc_no_custody"} {
+		if preparation, ok := restarted.TopicPreparation(topic); ok {
+			t.Fatalf("%s was restored as %+v; want no preparation", topic, preparation)
+		}
+		var named []string
+		for _, entry := range strings.Split(logged, "\n") {
+			if strings.Contains(entry, line) && strings.Contains(entry, "topic="+topic+" ") {
+				named = append(named, entry)
+			}
+		}
+		if len(named) != 1 || !strings.Contains(named[0], "level=WARN") {
+			t.Fatalf("want one warning naming %s, got %q", topic, named)
 		}
 	}
-	if len(named) != 1 || !strings.Contains(named[0], "level=WARN") || !strings.Contains(named[0], "topic=tpc_stopped_with_node") {
-		t.Fatalf("want one warning naming the stopped topic, got %q", named)
+	for _, entry := range strings.Split(logged, "\n") {
+		if strings.Contains(entry, line) && strings.Contains(entry, "topic=tpc_stopped_with_node ") {
+			t.Fatalf("the prepared stopped VM was logged as unrestorable: %s", entry)
+		}
 	}
 	assertQuiet(t, fake.deletes)
 	assertQuiet(t, fake.softResets)
+}
+
+// TestReconcileDropsAStoppedVMWhoseMarkCannotBeRead is the fail-closed side of
+// the mark check: a mark that exists but cannot be read proves no finished
+// preparation, so the stopped VM is dropped as an unmarked one is, and the
+// warning names the read error.
+func TestReconcileDropsAStoppedVMWhoseMarkCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	const topic = "tpc_unreadable_mark"
+	said := &logSink{}
+	fake := newRecordingSandbox()
+	fake.reconcileFound = []vm.Reconciled{{Topic: topic, Generation: 1, Stopped: true}}
+	restarted := nodeWith(t, node.Config{
+		Logger: slog.New(slog.NewTextHandler(said, nil)),
+	})
+	restarted.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	marks := preparedMarks(t, restarted, topic)
+	if err := os.WriteFile(filepath.Join(marks.Dir, protocol.TopicResourceIdentity(topic, 1)), []byte("{not a mark"), 0o600); err != nil {
+		t.Fatalf("damage the prepared mark: %v", err)
+	}
+	custody := &node.AcceptanceStore{Dir: filepath.Join(t.TempDir(), "lifecycle")}
+	restarted.UseLifecycleCustody(custody, nil)
+	if err := custody.Accept(topic, node.Acceptance{
+		OperationID: "opn_prepare", Kind: string(protocol.OperationPrepare), Generation: 1, Daemon: "ins_gone",
+	}); err != nil {
+		t.Fatalf("accept the preparation: %v", err)
+	}
+	if err := custody.Run(topic, "opn_prepare"); err != nil {
+		t.Fatalf("run the preparation: %v", err)
+	}
+	if err := custody.Complete(topic, node.LastApplied{
+		OperationID: "opn_prepare", Generation: 1, Outcome: string(protocol.OperationSucceeded),
+	}); err != nil {
+		t.Fatalf("complete the preparation: %v", err)
+	}
+
+	if err := restarted.ReconcileSandboxes(t.Context()); err != nil {
+		t.Fatalf("ReconcileSandboxes: %v", err)
+	}
+	logged := said.eventually(t, "topic="+topic)
+	if preparation, ok := restarted.TopicPreparation(topic); ok {
+		t.Fatalf("the VM behind an unreadable mark was restored as %+v; want no preparation", preparation)
+	}
+	var named []string
+	for _, entry := range strings.Split(logged, "\n") {
+		if strings.Contains(entry, "sandbox VM is stopped and has no snapshot") && strings.Contains(entry, "topic="+topic+" ") {
+			named = append(named, entry)
+		}
+	}
+	if len(named) != 1 || !strings.Contains(named[0], "level=WARN") || !strings.Contains(named[0], "the prepared mark could not be read") {
+		t.Fatalf("want one warning naming the unreadable mark, got %q", named)
+	}
+	assertQuiet(t, fake.deletes)
 }
 
 // TestReconcileWithoutAMarkStoreRestoresReadyAndSaysSo pins the other half of

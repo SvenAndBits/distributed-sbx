@@ -5,6 +5,7 @@ package vm
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"sync"
@@ -140,5 +141,33 @@ func TestTCPReleaseRecordsOneOutcome(t *testing.T) {
 				t.Fatalf("lease notifications = %d, want 1", notifications)
 			}
 		})
+	}
+}
+
+// releasedTCPRead models the pinned SDK's Read after end of stream on a
+// connection whose native handle was already released.
+type releasedTCPRead struct{ guestTCPConn }
+
+func (releasedTCPRead) Read([]byte) (int, error) {
+	return 0, fmt.Errorf("microsandbox: guest TCP read status: %w", &microsandbox.Error{Kind: microsandbox.ErrInvalidHandle, Message: "unknown sandbox handle: 12"})
+}
+
+// emptyErrorList is an error whose Unwrap() []error carries no failure.
+type emptyErrorList struct{}
+
+func (emptyErrorList) Error() string   { return "empty" }
+func (emptyErrorList) Unwrap() []error { return nil }
+
+func TestTCPReadOnAReleasedHandleIsGuestGone(t *testing.T) {
+	_, err := (&tcpConn{conn: releasedTCPRead{}}).Read(make([]byte, 1))
+	var gone *GuestGone
+	if !errors.As(err, &gone) || !OnlyGuestGone(err) || !microsandbox.IsKind(err, microsandbox.ErrInvalidHandle) {
+		t.Fatalf("released handle read = %v, want GuestGone around the SDK error", err)
+	}
+	if OnlyGuestGone(errors.Join(err, errors.New("host listener close failed"))) || OnlyGuestGone(&RemoteCleanupUnknown{Cause: err}) {
+		t.Fatal("another failure beside a gone guest side was classified as guest gone")
+	}
+	if OnlyGuestGone(emptyErrorList{}) {
+		t.Fatal("an error carrying an empty list was classified as guest gone")
 	}
 }

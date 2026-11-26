@@ -335,9 +335,10 @@ func (n *Node) retireSSHBinding(ctx context.Context, identity string, held *topi
 			if errors.As(err, &unknown) {
 				return errors.Join(fleetErr, fmt.Errorf("SSH helper cleanup: %w", err))
 			}
+			topic, _, _ := protocol.ParseTopicResourceIdentity(identity)
 			// A reported process exit with nonzero status is a service failure,
 			// not evidence that the helper still occupies this VM.
-			n.log().Warn("SSH helper exited with failure during cleanup", "identity", identity, "error", err)
+			n.log().Warn("SSH helper exited with failure during cleanup", "topic", topic, "identity", identity, "error", err)
 		}
 	}
 	var unknown *vm.RemoteCleanupUnknown

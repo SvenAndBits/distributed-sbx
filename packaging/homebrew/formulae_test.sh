@@ -21,6 +21,14 @@ if ! grep -Eq '^[[:space:]]+LANG:[[:space:]]+"en_US.UTF-8",?$' "$node_formula"; 
   exit 1
 fi
 
+# The node stops its sandbox VMs before it exits; launchd must wait for that
+# longer than its 20-second default (docs/idl/0112). The key is guarded:
+# Homebrew older than 6.0.13 has no stop_timeout and raises NoMethodError.
+if ! grep -Eq '^[[:space:]]+stop_timeout 30 if respond_to\?\(:stop_timeout\)$' "$node_formula"; then
+  echo "distributed-node's Homebrew service must set stop_timeout 30 where Homebrew supports it" >&2
+  exit 1
+fi
+
 # Each daemon's service reads the user-scope environment file `setup` writes —
 # setup.Host.EnvPath names the same path — so its configuration survives the
 # release that replaces the formula.

@@ -251,7 +251,9 @@ func (b *sshAgentBridge) finish(err error)      { b.end.Do(func() { b.bridgeErr 
 func (b *sshAgentBridge) Close() error { return b.closeContext(context.Background()) }
 
 func (b *sshAgentBridge) closeContext(parent context.Context) error {
+	first := false
 	b.closeOnce.Do(func() {
+		first = true
 		b.finish(nil)
 		b.cancel()
 		// The bridge's own connection closes in order, so the helper reads the
@@ -299,7 +301,18 @@ func (b *sshAgentBridge) closeContext(parent context.Context) error {
 		<-b.observerDone
 		b.closeErr = errors.Join(b.closeErr, b.exitErr, b.exec.Close())
 	})
-	return b.closeErr
+	if first {
+		return b.closeErr
+	}
+	// The first close released every resource and reported its outcome. A
+	// later close repeats only an unconfirmed guest release, which remains
+	// true until the VM is replaced; anything else would fail every later
+	// Restart, Stop or Delete with an outcome already reported.
+	var unknown *RemoteCleanupUnknown
+	if errors.As(b.closeErr, &unknown) {
+		return unknown
+	}
+	return nil
 }
 
 func (b *sshAgentBridge) reportCleanup(err error) {

@@ -431,7 +431,8 @@ type Evidence string
 const (
 	// EvidenceReady is a running VM plus matching prepared record.
 	EvidenceReady Evidence = "ready"
-	// EvidenceStopped is a matching prepared record plus snapshot and no VM.
+	// EvidenceStopped is a matching prepared record and no running VM: the
+	// disk is a snapshot, a stopped VM, or both, and Start boots it again.
 	EvidenceStopped Evidence = "stopped"
 	// EvidenceContradictory is named evidence that proves neither usable form.
 	EvidenceContradictory Evidence = "contradictory"

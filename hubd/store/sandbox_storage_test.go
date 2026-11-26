@@ -386,3 +386,33 @@ func TestSandboxStorageForceStopEvidenceSurvivesObservationRefreshAndReopen(t *t
 		t.Fatalf("retained force stop = %+v %v", value, err)
 	}
 }
+
+// A restarted node's reconnect report carries the storage observation its
+// last operation recorded, which the periodic samples since have superseded.
+// The older observation is not stored, and the report's environment evidence
+// still applies: a ready topic whose VM stopped with the node becomes stopped.
+func TestReconcileAppliesEvidenceBesideAnOlderStorageObservation(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	ready := storageReady(t, s, "storage")
+	applied := storageObservation(s, "storage", ready.Generation, 1)
+	sample := applied
+	sample.At = applied.At.Add(time.Minute)
+	if err := s.ApplySandboxStorageReport(ctx, "nod_1", "daemon", protocol.SandboxStorageReport{
+		TopicID: "storage", OperationID: ready.Op.ID, Generation: ready.Generation, Daemon: "daemon", Seq: 1, Observation: sample,
+	}); err != nil {
+		t.Fatalf("periodic sample: %v", err)
+	}
+
+	stopped, err := s.ApplyLifecycleReconcile(ctx, "storage", lifecycle.Reconcile{
+		Daemon: "restarted", Seq: 1, OperationID: ready.Op.ID, Generation: ready.Generation,
+		Outcome: lifecycle.StatusSucceeded, SandboxStorage: &applied, Evidence: lifecycle.EvidenceStopped,
+	})
+	if err != nil || stopped.State != lifecycle.StateStopped {
+		t.Fatalf("reconcile = %+v %v, want stopped", stopped.Record, err)
+	}
+	value, err := s.TopicSandboxStorage(ctx, "storage")
+	if err != nil || value.Observation == nil || !value.Observation.At.Equal(sample.At) {
+		t.Fatalf("stored observation = %+v %v, want the newer sample kept", value.Observation, err)
+	}
+}

@@ -75,6 +75,13 @@ class DistributedNode < Formula
   service do
     run [opt_bin/"distributed-node", "serve", "--env-file", "#{Dir.home}/.config/distributed/node.env"]
     keep_alive true
+    # launchd's ExitTimeOut: the node stops its sandbox VMs (8 seconds), waits
+    # for the hub's acknowledgement (5 seconds) and shuts down its API server
+    # (5 seconds) before it exits, which the 20-second default leaves little
+    # margin for (docs/idl/0112). The service block runs on Homebrew's service
+    # DSL, which has stop_timeout from Homebrew 6.0.13 on; an older Homebrew
+    # raises NoMethodError on it, so the key is set only where it exists.
+    stop_timeout 30 if respond_to?(:stop_timeout)
     working_dir var
     log_path var/"log/distributed-node.log"
     error_log_path var/"log/distributed-node.log"

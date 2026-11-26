@@ -59,7 +59,7 @@ func (n *Node) SweepIdleSandboxes(ctx context.Context, now time.Time, threshold 
 			// pass released them, and a terminal that arrived in
 			// between is an operator re-attaching at the threshold — they win,
 			// and the topic's quiet clock starts over.
-			claimed := n.claimIdleStop(topic)
+			claimed := n.claimIdleStop(topic, true)
 			if claimed == nil {
 				return
 			}
@@ -145,7 +145,9 @@ type idleStopClaim struct {
 	generation          uint64
 }
 
-func (n *Node) claimIdleStop(topic string) *idleStopClaim {
+// quiet requires no open terminal or SSH stream, which the idle sweep needs
+// and a node shutdown, which ends them, does not.
+func (n *Node) claimIdleStop(topic string, quiet bool) *idleStopClaim {
 	n.prepMu.Lock()
 	defer n.prepMu.Unlock()
 	n.mu.Lock()
@@ -155,7 +157,7 @@ func (n *Node) claimIdleStop(topic string) *idleStopClaim {
 		delete(n.idleSince, topic)
 		return nil
 	}
-	if len(n.topicTerminalsLocked(topic)) != 0 || n.openGuestSSHDStreamsLocked(topic) != 0 {
+	if quiet && (len(n.topicTerminalsLocked(topic)) != 0 || n.openGuestSSHDStreamsLocked(topic) != 0) {
 		delete(n.idleSince, topic)
 		return nil
 	}
