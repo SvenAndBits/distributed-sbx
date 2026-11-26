@@ -496,3 +496,31 @@ func TestResolveLinkReportsAnUnreadablePath(t *testing.T) {
 		t.Fatalf("a path below a file resolved to %q", got)
 	}
 }
+
+// A private key whose public half was removed gets it back from the private
+// key: login keeps the helper's key rather than failing.
+func TestLoginRestoresAMissingPublicKey(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	before := readFile(t, paths.Key()+".pub")
+	private := readFile(t, paths.Key())
+	if err := os.Remove(paths.Key() + ".pub"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
+		t.Fatalf("login without the public key: %v", err)
+	}
+	if got := readFile(t, paths.Key()+".pub"); got != before {
+		t.Fatalf("public key = %q, want the private key's %q", got, before)
+	}
+	if readFile(t, paths.Key()) != private {
+		t.Fatal("login replaced the private key")
+	}
+	if info, err := os.Stat(paths.Key() + ".pub"); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("public key: %v; want mode 0600", err)
+	}
+}

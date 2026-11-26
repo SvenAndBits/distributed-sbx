@@ -16,12 +16,12 @@ import (
 // keyComment names the key in the guest's authorized_keys.
 const keyComment = "distributed-claude-desktop"
 
-// ensureKey generates the helper's Ed25519 key when it has none.
+// ensureKey generates the helper's Ed25519 key when it has none, and writes
+// its public half again from the private key when only that is missing.
 func ensureKey(paths Paths) error {
-	_, err := os.Stat(paths.Key())
+	data, err := os.ReadFile(paths.Key())
 	if err == nil {
-		_, err = publicKey(paths)
-		return err
+		return ensurePublicKey(paths, data)
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("read %s: %w", paths.Key(), err)
@@ -38,11 +38,30 @@ func ensureKey(paths Paths) error {
 	if err != nil {
 		return fmt.Errorf("encode the SSH key: %w", err)
 	}
-	line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))) + " " + keyComment + "\n"
-	if err := writeAtomic(paths.Key()+".pub", []byte(line), 0o600); err != nil {
+	if err := writePublicKey(paths, key); err != nil {
 		return err
 	}
 	return writeAtomic(paths.Key(), pem.EncodeToMemory(block), 0o600)
+}
+
+// ensurePublicKey checks the public half of the private key private, and
+// writes it from the private key when the file is missing.
+func ensurePublicKey(paths Paths, private []byte) error {
+	_, err := publicKey(paths)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	signer, err := ssh.ParsePrivateKey(private)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", paths.Key(), err)
+	}
+	return writePublicKey(paths, signer.PublicKey())
+}
+
+// writePublicKey writes key as the helper's public key file.
+func writePublicKey(paths Paths, key ssh.PublicKey) error {
+	line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))) + " " + keyComment + "\n"
+	return writeAtomic(paths.Key()+".pub", []byte(line), 0o600)
 }
 
 // publicKey is the helper's public key as one "ssh-ed25519 AAAA…" line,
