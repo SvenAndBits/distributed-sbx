@@ -63,8 +63,6 @@ RUN apt-get update \
     openssh-client \
     openssh-server \
     bubblewrap \
-    openssh-server \
-    bubblewrap \
     systemd-sysv \
     dbus \
     iptables \
@@ -84,12 +82,6 @@ RUN apt-get update \
   && apt-get update \
   && apt-get install -y --no-install-recommends gh \
   && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*
-
-# openssh-server and bubblewrap serve remote sessions: the node starts sshd itself on a
-# loopback port, per guest. Nothing here starts it. The package's postinst generates host keys
-# and enables ssh.service and ssh.socket, so the keys are deleted (each guest generates its own,
-# never one baked into a shared image) and both units are masked below.
-RUN rm -f /etc/ssh/ssh_host_*
 
 # The tested GitLab CLI baseline is shared with devbox. Verify native upstream
 # archives rather than relying on a distribution's older glab package.
@@ -214,7 +206,6 @@ RUN mkdir -p /etc/distributed-sandbox \
   && starship_answer="$(starship --version)" \
   && ssh_answer="$(ssh -V 2>&1)" \
   && bwrap_answer="$(bwrap --version)" \
-  && bwrap_answer="$(bwrap --version)" \
   && read -r claude_version <<<"$claude_answer" \
   && read -r opencode_version <<<"$opencode_answer" \
   && read -r gh_version <<<"$gh_answer" \
@@ -232,13 +223,12 @@ RUN mkdir -p /etc/distributed-sandbox \
     echo "git=$(git --version)"; \
     echo "openssh=$ssh_answer"; \
     echo "bubblewrap=$bwrap_answer"; \
-    echo "bubblewrap=$bwrap_answer"; \
     echo "direnv=$(direnv version)"; \
     echo "fish=$fish_answer"; \
     echo "zsh=$zsh_answer"; \
     echo "nushell=$nu_answer"; \
     echo "starship=$starship_version"; \
-    dpkg-query -W -f='${Package}=${Version}\n' openssh-server openssh-server systemd docker-ce docker-ce-cli containerd.io docker-compose-plugin; \
+    dpkg-query -W -f='${Package}=${Version}\n' openssh-server systemd docker-ce docker-ce-cli containerd.io docker-compose-plugin; \
   } > /etc/distributed-sandbox/versions \
   && cat /etc/distributed-sandbox/versions
 

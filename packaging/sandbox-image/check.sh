@@ -55,6 +55,12 @@ sshd_version="${sshd_version%% *}"
 sshd_version="${sshd_version%%p*}"
 dpkg --compare-versions "$sshd_version" ge 9.9
 cat /etc/distributed-sandbox/versions
+# The versions file becomes OCI labels: one line per component.
+duplicates="$(cut -d= -f1 /etc/distributed-sandbox/versions | sort | uniq -d)"
+if [ -n "$duplicates" ]; then
+  echo "versions file lists a component more than once: $duplicates" >&2
+  exit 1
+fi
 # The image's prompt: the file is there, starship 1.22 renders it without a
 # warning (a missing file is silently the stock prompt, so the file is asked
 # for by name), and a login shell of each kind draws it on a real PTY —
