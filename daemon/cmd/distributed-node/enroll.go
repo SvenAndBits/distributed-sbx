@@ -168,8 +168,8 @@ func enroll(
 	remembered := firstOf(configured["DISTRIBUTED_HUB"], known.Hub)
 	// Whether this enrol has no token and no credential for the remembered hub,
 	// so the hub on this machine, if there is one, is asked for a token.
-	needsToken := opts.token == "" &&
-		!(known.Hub == remembered && known.Credential != "" && !opts.newIdentity)
+	holdsCredential := known.Hub == remembered && known.Credential != "" && !opts.newIdentity
+	needsToken := opts.token == "" && !holdsCredential
 
 	hub, base, err := findHub(ctx, named, remembered, needsToken, probes, stdout)
 	if err != nil {
