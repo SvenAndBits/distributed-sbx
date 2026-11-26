@@ -66,9 +66,12 @@ func (f grantStartupFixture) prepare(t *testing.T, store *oauthgrant.Store, reso
 	if err != nil {
 		t.Fatal(err)
 	}
-	grant, err := store.PrepareOpenCode(t.Context(), resource, "opencode-anthropic", *f.catalog.Services["opencode-anthropic"].OAuth, sentinels, filepath.Join(f.state, "broker.sock"))
+	grant, brokered, err := store.PrepareOpenCode(t.Context(), resource, "opencode-anthropic", *f.catalog.Services["opencode-anthropic"].OAuth, sentinels, filepath.Join(f.state, "broker.sock"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !brokered {
+		t.Fatal("an installed OpenCode did not broker the grant")
 	}
 	return grant
 }
@@ -359,7 +362,7 @@ func TestOpenCodeGrantStartupPreservesDeletedAccountAndServesOtherGrants(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := recovered.PrepareOpenCode(t.Context(), "tpc_deleted-g1", "opencode-anthropic", *f.catalog.Services["opencode-anthropic"].OAuth, sentinels, "/broker.sock"); !errors.Is(err, oauthgrant.ErrBoundCredentialMissing) {
+	if _, _, err := recovered.PrepareOpenCode(t.Context(), "tpc_deleted-g1", "opencode-anthropic", *f.catalog.Services["opencode-anthropic"].OAuth, sentinels, "/broker.sock"); !errors.Is(err, oauthgrant.ErrBoundCredentialMissing) {
 		t.Fatalf("preparation reselected the deleted account: %v", err)
 	}
 	after, err := os.ReadFile(custodyPath)
@@ -600,5 +603,84 @@ func TestOpenCodeGrantRefusesAStoreOtherThanExistingGrantsAreBoundTo(t *testing.
 	_, err := store.ResolveOpenCodeDatabase(t.Context())
 	if err == nil || !strings.Contains(err.Error(), other) || !strings.Contains(err.Error(), f.database) {
 		t.Fatalf("a new grant may bind to %s beside grants bound to %s: %v", other, f.database, err)
+	}
+}
+
+// OpenCode on the node host is optional (IDL 0111): without it a topic is
+// prepared without an OpenCode grant, and no custody or sentinel is written.
+func TestOpenCodeGrantIsSkippedWhenTheNodeHostHasNoOpenCode(t *testing.T) {
+	f := newGrantStartupFixture(t)
+	f.env = []string{"HOME=" + f.home, "PATH=" + t.TempDir()}
+	store := f.start(t)
+	sentinels, err := oauthgrant.NewSentinelStore(f.state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant, brokered, err := store.PrepareOpenCode(t.Context(), "tpc_plain-g1", "opencode-anthropic", *f.catalog.Services["opencode-anthropic"].OAuth, sentinels, filepath.Join(f.state, "broker.sock"))
+	if err != nil {
+		t.Fatalf("a node without OpenCode failed preparation: %v", err)
+	}
+	if brokered || grant.ID != "" {
+		t.Fatalf("a node without OpenCode brokered grant %+v", grant)
+	}
+	if _, err := os.Stat(filepath.Join(f.state, openCodeCustodyFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("custody was written for a skipped grant: %v", err)
+	}
+	held, err := sentinels.Held("tpc_plain-g1")
+	if err != nil || len(held) != 0 {
+		t.Fatalf("sentinels were minted for a skipped grant: %v %v", held, err)
+	}
+}
+
+// A topic that already holds custody keeps its brokered login from the bound
+// database when OpenCode later leaves the node's PATH.
+func TestOpenCodeGrantHeldCustodySurvivesOpenCodeLeavingThePath(t *testing.T) {
+	f := newGrantStartupFixture(t)
+	first := f.prepare(t, f.start(t), "tpc_held-g1")
+	f.env = []string{"HOME=" + f.home, "PATH=" + t.TempDir()}
+	store := f.start(t)
+	sentinels, err := oauthgrant.NewSentinelStore(f.state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant, brokered, err := store.PrepareOpenCode(t.Context(), "tpc_held-g1", "opencode-anthropic", *f.catalog.Services["opencode-anthropic"].OAuth, sentinels, filepath.Join(f.state, "broker.sock"))
+	if err != nil || !brokered {
+		t.Fatalf("held custody was not prepared: brokered=%v err=%v", brokered, err)
+	}
+	if grant.CredentialID != first.CredentialID || grant.AccessSentinel != first.AccessSentinel {
+		t.Fatal("held custody was rebound or reminted")
+	}
+}
+
+// Only absence skips: an installed OpenCode without its store, or one that
+// cannot run, still fails preparation.
+func TestOpenCodeGrantFailsForAnInstalledOpenCodeItCannotUse(t *testing.T) {
+	broken := t.TempDir()
+	if err := os.WriteFile(filepath.Join(broken, "opencode"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(*testing.T, *grantStartupFixture){
+		"no store": func(t *testing.T, f *grantStartupFixture) {
+			if err := os.Remove(f.database); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"cannot run": func(_ *testing.T, f *grantStartupFixture) {
+			f.env = []string{"HOME=" + f.home, "PATH=" + broken}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newGrantStartupFixture(t)
+			mutate(t, &f)
+			store := f.start(t)
+			sentinels, err := oauthgrant.NewSentinelStore(f.state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, brokered, err := store.PrepareOpenCode(t.Context(), "tpc_broken-g1", "opencode-anthropic", *f.catalog.Services["opencode-anthropic"].OAuth, sentinels, filepath.Join(f.state, "broker.sock"))
+			if err == nil || brokered {
+				t.Fatalf("an unusable installed OpenCode was skipped: brokered=%v err=%v", brokered, err)
+			}
+		})
 	}
 }

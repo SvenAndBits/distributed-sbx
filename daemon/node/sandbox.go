@@ -2222,7 +2222,16 @@ func (n *Node) composeGrants(ctx context.Context, topicID string, cfg *sandbox.C
 				n.failPrep(topicID, preparation, "OpenCode credential storage is not available on this node")
 				return nil, nil, false
 			}
-			grant, err = grants.PrepareOpenCode(ctx, protocol.TopicResourceIdentity(topicID, preparation.generation), name, *service.OAuth, sentinels, brokerSocket)
+			var brokered bool
+			grant, brokered, err = grants.PrepareOpenCode(ctx, protocol.TopicResourceIdentity(topicID, preparation.generation), name, *service.OAuth, sentinels, brokerSocket)
+			// The node host has no OpenCode (IDL 0111): the login is not
+			// brokered, and the guest's OpenCode logs in by hand. Its provider's
+			// inject domains and flow endpoints are opened as ordinary egress,
+			// the hosts the grant would have opened, so that login reaches them.
+			if err == nil && !brokered {
+				cfg.Network.Allow = append(cfg.Network.Allow, openCodeLoginHosts(*service.OAuth)...)
+				continue
+			}
 		} else {
 			grant, err = oauthgrant.Compose(
 				ctx,
@@ -2240,6 +2249,23 @@ func (n *Node) composeGrants(ctx context.Context, topicID string, cfg *sandbox.C
 		oauth = append(oauth, grant)
 	}
 	return oauth, repoService, true
+}
+
+// openCodeLoginHosts is the egress an unbrokered OpenCode login needs: the
+// service's inject domains and the hosts of its flow endpoints, as
+// vm.networkPolicy opens them for a grant.
+func openCodeLoginHosts(oauth sandbox.OAuthService) []string {
+	hosts := make([]string, 0, len(oauth.Inject))
+	for _, inject := range oauth.Inject {
+		hosts = append(hosts, inject.Domain)
+	}
+	for _, endpoint := range oauth.Endpoints() {
+		// Caller validation: the catalog validated every endpoint as an HTTPS URL.
+		if parsed, err := url.Parse(endpoint); err == nil {
+			hosts = append(hosts, parsed.Host)
+		}
+	}
+	return hosts
 }
 
 // allowGuestListener prepends the node's own baseline allow, first in the

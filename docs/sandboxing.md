@@ -23,6 +23,10 @@ what to know before you trust one with something.
   on the host needs no login there first: sign in from a topic terminal, and the real tokens land on
   the node while the VM keeps placeholders. Every sandbox on a node shares the node's login: once
   the node holds one, signing in again inside a VM replaces it, the way a token refresh does.
+- **OpenCode logins are brokered only from a node with OpenCode.** A node without `opencode` on its
+  service's PATH prepares topics normally but brokers no OpenCode login: OpenCode in the guest signs
+  in by itself, and its real tokens stay in the VM. A topic that already holds an OpenCode login
+  keeps it.
 - **A harness brings its own login.** The project does not ask for it and cannot: which providers a
   topic signs in to follows from the harnesses it can run, and the project names them nowhere. A
   project that lists a harness's login under `secrets.services` is refused, saying so. Narrowing
