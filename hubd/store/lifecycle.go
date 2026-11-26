@@ -558,7 +558,13 @@ func (s *Store) ApplyLifecycleReconcile(
 			)
 		}
 
+		// Caller validation: the cleanup proof is checked against the manifest
+		// only while the report can complete the operation. Completion clears
+		// the manifest, and a restarted node keeps reporting the completed
+		// operation's proof as its last-applied evidence; checking that copy
+		// again would drop the whole report, environment evidence included.
 		if report.Outcome == lifecycle.StatusSucceeded && row.Op != nil && (row.Op.Kind == lifecycle.KindRecreate || row.Op.Kind == lifecycle.KindSuspend || row.Op.Kind == lifecycle.KindDeleteDockerData) &&
+			(row.Op.Status == lifecycle.StatusAccepted || row.Op.Status == lifecycle.StatusRunning) &&
 			report.OperationID == row.Op.ID && report.Generation == row.Op.Generation {
 			if err := validateRecreateCleanup(
 				row.RecreateCleanup, report.Cleanup, topicID, row.Op.ID, row.Op.Generation,

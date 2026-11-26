@@ -484,7 +484,11 @@ func (a *API) applyReconcile(ctx context.Context, report protocol.LifecycleRecon
 		// The topic was deleted while its node's snapshot was in flight.
 		return nil
 	case errors.Is(err, lifecycle.ErrStaleReport):
-		// History; the record has already moved past it.
+		// History; the record has already moved past it. Logged, because a
+		// topic whose state does not follow its node is diagnosed from here.
+		a.log().Warn("ignored a stale reconciliation report",
+			"topic", report.TopicID, "operation", report.OperationID, "daemon", report.Daemon,
+			"seq", report.Seq, "evidence", report.Evidence, "error", err)
 		return nil
 	case errors.Is(err, lifecycle.ErrInvalidReport), errors.Is(err, store.ErrReportConflict):
 		// A node-side bug: retrying cannot mend malformed evidence or a

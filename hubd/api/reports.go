@@ -697,6 +697,11 @@ func (a *API) recordLifecycleIdleStop(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 	case errors.Is(err, lifecycle.ErrStaleReport):
+		// Not an error to the node, which cannot mend it; logged so a topic
+		// that stays ready after its VM stopped can be diagnosed.
+		a.log().Warn("ignored a stale lifecycle idle-stop report",
+			"topic", report.TopicID, "operation", report.ObservedOperationID, "daemon", report.Daemon,
+			"seq", report.Seq, "error", err)
 	case errors.Is(err, store.ErrReportConflict), errors.Is(err, lifecycle.ErrInvalidReport):
 		a.log().Error("a lifecycle idle-stop report conflicts with what was already applied",
 			"topic", report.TopicID, "error", err)
