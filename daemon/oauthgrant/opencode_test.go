@@ -52,7 +52,7 @@ func nativeLogin(t *testing.T, path, access string, active bool) opencodecredent
 
 func boundNativeStore(t *testing.T, path string) (*Store, OpenCodeBinding, string) {
 	t.Helper()
-	store, err := NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{}}, t.TempDir())
+	store, err := NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{}}, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestOpenCodeFirstLoginCreatesOneReservedRowAndPersistsCustody(t *testing.T)
 	}
 	// Recovery uses custody, not the now-active host account.
 	nativeLogin(t, path, "other", true)
-	recovered, err := NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{}}, t.TempDir())
+	recovered, err := NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{}}, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func TestOpenCodeReplacementLoginUpdatesNativeAccountMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{}}, t.TempDir())
+	store, err := NewStore(&sandbox.Catalog{Services: map[string]sandbox.Service{}}, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -1185,7 +1186,7 @@ func TestASandboxCapableNodeMakesTheStateDirectoryItBindsIn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
-	grants, err := oauthgrant.NewStore(catalog, home)
+	grants, err := oauthgrant.NewStore(catalog, home, nil)
 	if err != nil {
 		t.Fatalf("grant store: %v", err)
 	}
@@ -1290,5 +1291,153 @@ func TestNodeEnvironNamesOnlyTheNodesRuntimeHome(t *testing.T) {
 	}
 	if !slices.Contains(without, "PATH=/usr/bin") || !slices.Contains(without, "HOME=/home/op") {
 		t.Fatalf("environment lost unrelated entries: %v", without)
+	}
+}
+
+// With --service system and no --credentials, reset deletes the system daemon's
+// credential under its home, as enroll writes it, and sweeps that daemon's data
+// root — not root's own ~/.distributed.
+func TestResetServiceSystemResolvesTheSystemDaemonsCredentialAndDataRoot(t *testing.T) {
+	// The invoking user's home, which a wrong default would delete from.
+	t.Setenv("HOME", t.TempDir())
+
+	m := newTestMachine(t)
+	daemonHome, err := daemonHome(m.host, setup.System)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials := filepath.Join(daemonHome, ".distributed", "credentials.json")
+	if err := os.MkdirAll(filepath.Dir(credentials), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(credentials, []byte(`{"version":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var swept setup.DataRoot
+	out := &output{stdout: io.Discard, json: true}
+	cmd := newResetCommand(out, func(_ context.Context, root setup.DataRoot) (sandboxReaper, error) {
+		swept = root
+		return nil, nil
+	}, m.host)
+	cmd.SetArgs([]string{"--service", "system"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+	if err := cmd.ExecuteContext(t.Context()); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+
+	if _, err := os.Stat(credentials); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the system daemon's credential is still there: %v", err)
+	}
+	if want := setup.DefaultDataRoot(daemonHome); swept != want {
+		t.Errorf("reset swept %q, want the system daemon's %s", swept, want)
+	}
+}
+
+// --data-dir alone names what reset sweeps outright: no daemon is chosen and
+// none of its configuration read, so a machine whose service cannot be
+// resolved still resets. The credential is this shell's DISTRIBUTED_CREDENTIALS.
+func TestResetWithADataDirAloneConsultsNoService(t *testing.T) {
+	credentials := filepath.Join(t.TempDir(), "credentials.json")
+	if err := os.WriteFile(credentials, []byte(`{"version":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DISTRIBUTED_CREDENTIALS", credentials)
+	dataDir := t.TempDir()
+
+	var asked [][]string
+	host := setup.Host{
+		Root: t.TempDir(), Home: t.TempDir(), GOOS: "linux",
+		Run: func(_ context.Context, name string, args ...string) (string, error) {
+			asked = append(asked, append([]string{name}, args...))
+			return "", errors.New("systemctl is not available")
+		},
+	}
+
+	var swept setup.DataRoot
+	out := &output{stdout: io.Discard, json: true}
+	cmd := newResetCommand(out, func(_ context.Context, root setup.DataRoot) (sandboxReaper, error) {
+		swept = root
+		return nil, nil
+	}, host)
+	cmd.SetArgs([]string{"--data-dir", dataDir})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+	if err := cmd.ExecuteContext(t.Context()); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+
+	if len(asked) != 0 {
+		t.Errorf("reset asked the service manager %v", asked)
+	}
+	if _, err := os.Stat(credentials); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the credential is still there: %v", err)
+	}
+	want, err := setup.ResolveDataRoot(dataDir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if swept != want {
+		t.Errorf("reset swept %q, want %q", swept, want)
+	}
+}
+
+// Reset run as root for the system daemon drops to the account that owns that
+// daemon's home. Root is injected as the caller, so the test's own account
+// stands in for the daemon's; with no home there is nobody to drop to.
+func TestResetTargetNamesTheOwnerOfTheSystemDaemonsHome(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("the test's account must differ from the injected root caller")
+	}
+	for _, tc := range []struct {
+		name   string
+		exists bool
+	}{
+		{"another account's home", true},
+		{"no home", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newTestMachine(t)
+			root := 0
+			m.host.Euid = &root
+			home, err := daemonHome(m.host, setup.System)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want *hublink.Ownership
+			if tc.exists {
+				if err := os.MkdirAll(home, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				var stat syscall.Stat_t
+				if err := syscall.Stat(home, &stat); err != nil {
+					t.Fatal(err)
+				}
+				want = &hublink.Ownership{UID: int(stat.Uid), GID: int(stat.Gid)}
+			}
+
+			target, err := resetTargetFor(t.Context(), m.host, setup.System, "", "", false)
+			if err != nil {
+				t.Fatalf("resetTargetFor: %v", err)
+			}
+			if (target.owner == nil) != (want == nil) || (want != nil && *target.owner != *want) {
+				t.Errorf("owner = %+v, want %+v", target.owner, want)
+			}
+		})
+	}
+}
+
+// A home root owns needs no drop when root runs reset: "/" is root's on every
+// machine this runs on, and a test cannot make another root-owned directory.
+func TestResetTargetDropsNothingForARootOwnedHome(t *testing.T) {
+	owner, err := ownerOf(string(filepath.Separator), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owner != nil {
+		t.Errorf("a root-owned home names owner %+v for root, want none", owner)
 	}
 }

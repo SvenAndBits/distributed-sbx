@@ -33,7 +33,7 @@ func testStore(t *testing.T, body string) (*Store, string) {
 			Carry: []string{"scopes", "subscriptionType", "rateLimitTier", "refreshTokenExpiresAt"},
 		}}},
 	}}
-	store, err := NewStore(catalog, home)
+	store, err := NewStore(catalog, home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func carryingStore(t *testing.T, carry []string, body string) (*Store, string) {
 			Access: "accessToken", Refresh: "refreshToken", Expires: "expiresAt", Carry: carry,
 		}}},
 	}}
-	store, err := NewStore(catalog, home)
+	store, err := NewStore(catalog, home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -636,7 +636,7 @@ func unmappedExpiryStore(t *testing.T, body string) *Store {
 			Path: "~/.acme/credentials.json", Object: "oauth", Access: "access", Refresh: "refresh",
 		}}},
 	}}
-	store, err := NewStore(catalog, home)
+	store, err := NewStore(catalog, home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

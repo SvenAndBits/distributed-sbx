@@ -459,7 +459,7 @@ func serve(ctx context.Context, opts options, out *output) error {
 		if err != nil {
 			return fmt.Errorf("service catalog: %w", err)
 		}
-		grantStore, err := newOpenCodeGrantStore(ctx, stateDir, home(), catalog, os.Environ())
+		grantStore, err := newOpenCodeGrantStore(ctx, stateDir, home(), catalog, os.Environ(), claudecredentials.Keychain{})
 		if err != nil {
 			return fmt.Errorf("oauth grant store: %w", err)
 		}
@@ -833,6 +833,7 @@ func serve(ctx context.Context, opts options, out *output) error {
 				report.Connection = link.Connection()
 			}
 			if runtime.GOOS == "darwin" {
+				//nolint:contextcheck // the security tool waits for definitive completion; see claudecredentials.runSecurity
 				access := claudeObservation.Observe(ctx, claudeProfile.Service, func() diag.ClaudeAccess {
 					if claudeProfileErr != nil {
 						return diag.ClaudeAccess{Outcome: claudeFailure(claudeProfileErr)}
@@ -1388,39 +1389,94 @@ type resetResult struct {
 	Error string `json:"error,omitempty"`
 }
 
-// resetDataRoot is the data root the daemon in the chosen scope serves with, so
-// reset sweeps the runtime home that daemon uses: --data-dir, then this shell's
-// DISTRIBUTED_DATA_DIR where the daemon is the person running this (as enroll
-// reads it), then the scope's node.env, then the default under that daemon
-// user's home.
-func resetDataRoot(ctx context.Context, host setup.Host, service setup.Scope, flagged string) (setup.DataRoot, error) {
-	if flagged != "" {
-		// Named outright: no daemon's configuration is consulted.
+// resetTarget is what a reset deletes and sweeps: the credential and the data
+// root of the daemon in the chosen scope, resolved the way enroll resolves
+// them, and the account that daemon runs as when it is not the caller.
+type resetTarget struct {
+	credentials string
+	root        setup.DataRoot
+	// owner is the account that owns the daemon's home when the caller is root
+	// and the daemon is another account's, and nil otherwise.
+	owner *hublink.Ownership
+}
+
+// resetTargetFor resolves the target. The credential is the flag's value when
+// credentialsGiven, else what enroll would have written for the scope. The data
+// root is, in order: --data-dir, then this shell's DISTRIBUTED_DATA_DIR where
+// the daemon is the person running this (as enroll reads it), then the scope's
+// node.env, then the default under that daemon user's home.
+//
+// Caller validation: --data-dir names the data root outright, so a reset given
+// it consults no daemon's configuration, needs no resolvable service and names
+// no owner unless --service asks for that daemon's credential. Its credential
+// is --credentials, else this shell's DISTRIBUTED_CREDENTIALS, else the
+// invoking user's ~/.distributed/credentials.json.
+func resetTargetFor(
+	ctx context.Context, host setup.Host, service setup.Scope, flagged, credentials string, credentialsGiven bool,
+) (resetTarget, error) {
+	if flagged != "" && (credentialsGiven || service == "") {
 		root, err := setup.ResolveDataRoot(flagged, "")
 		if err != nil {
-			return "", fmt.Errorf("node data directory: %w", err)
+			return resetTarget{}, fmt.Errorf("node data directory: %w", err)
 		}
-		return root, nil
+		if !credentialsGiven {
+			credentials = env("DISTRIBUTED_CREDENTIALS", defaultCredentialsPath())
+		}
+		return resetTarget{credentials: credentials, root: root}, nil
 	}
 	chosen, err := host.Choose(ctx, setup.Node, service)
 	if err != nil {
-		return "", fmt.Errorf("decide which daemon's sandboxes to reap: %w", err)
+		return resetTarget{}, fmt.Errorf("decide which daemon's sandboxes to reap: %w", err)
 	}
 	configured, err := configuredSettings(host, chosen.Scope)
 	if err != nil {
-		return "", err
+		return resetTarget{}, err
 	}
 	home, err := daemonHome(host, chosen.Scope)
 	if err != nil {
-		return "", err
+		return resetTarget{}, err
+	}
+	if !credentialsGiven {
+		credentials, err = credentialsFor("", configured, host, chosen.Scope)
+		if err != nil {
+			return resetTarget{}, err
+		}
 	}
 	root, err := setup.ResolveDataRoot(
 		firstOf(flagged, ambient(setup.DataDirEnv, chosen.Scope), configured[setup.DataDirEnv]), home,
 	)
 	if err != nil {
-		return "", fmt.Errorf("node data directory: %w", err)
+		return resetTarget{}, fmt.Errorf("node data directory: %w", err)
 	}
-	return root, nil
+	target := resetTarget{credentials: credentials, root: root}
+	if chosen.Scope == setup.System {
+		target.owner, err = ownerOf(home, host.Uid())
+		if err != nil {
+			return resetTarget{}, err
+		}
+	}
+
+	return target, nil
+}
+
+// becomeOwner drops root's privileges for the account that owns the system
+// daemon's home. The sandbox runtime refuses a storage root whose ancestors are
+// owned by another account, because that account could swap a directory for a
+// link while root works inside it; reset therefore runs as the owner, as the
+// daemon does, and deletes the credential as that account too. The group list
+// is cut to the owner's group first, since it cannot be changed after the uid.
+func becomeOwner(owner *hublink.Ownership) error {
+	if err := syscall.Setgroups([]int{owner.GID}); err != nil {
+		return fmt.Errorf("drop root's groups: %w", err)
+	}
+	if err := syscall.Setgid(owner.GID); err != nil {
+		return fmt.Errorf("switch to group %d: %w", owner.GID, err)
+	}
+	if err := syscall.Setuid(owner.UID); err != nil {
+		return fmt.Errorf("switch to user %d: %w", owner.UID, err)
+	}
+
+	return nil
 }
 
 // reaperFor builds this machine's reaper over the runtime home under the data

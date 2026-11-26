@@ -95,12 +95,16 @@ node and checks the installation. Running it again reconfigures installed compon
 - **The hub** supports local-only or remote access. In both cases it listens on `127.0.0.1`. Remote
   access requires your own reverse proxy, TLS certificate and `https://` address. On Linux it runs
   as a system service and requires a TPM2 to seal its database encryption key. Save the recovery
-  code displayed at the end of installation; it is shown only once.
+  code displayed at the end of installation; it is shown only once. The public URL and relay host
+  are recorded on the first start and cannot be changed for that database. Without a TPM2, see
+  [a hub without a TPM2](docs/manual-install.md#a-linux-hub-without-a-tpm2).
 - **The relay** serves topic apps on separate origins. Choose local `http`, public `https` with
   wildcard DNS and a wildcard certificate, or disable it.
 - **The node** can run as your user, with access to your SSH keys, `gh` login and checkouts, or as a
   separate service user on a dedicated machine. Enrol it with the local hub or use the command from
-  **Nodes → Add node** for a remote hub.
+  **Nodes → Add node** for a remote hub. It needs `gh` logged in as the node's user, and Docker for
+  projects that build an image; see
+  [what the node needs](docs/manual-install.md#what-the-node-needs).
 
 On Linux, the installer defaults to the doctor's release; use `--release <tag>` to select another. A
 doctor built from source with no release version defaults to the latest release. On macOS, Homebrew
@@ -121,6 +125,8 @@ distributed-doctor fix      # review and apply repairs
 distributed-doctor update   # review and install the latest release
 distributed-doctor update --check   # preview the update plan
 ```
+
+Without a terminal, `fix` does nothing unless `--yes` is given.
 
 The doctor runs as your user and requests `sudo` access for operations that require root. On Linux,
 starting it with `sudo` relaunches it as your user. Use `--verbose` to show every check, `--json`

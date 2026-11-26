@@ -4,36 +4,51 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
 )
 
 // PrepareOpenCode restores custody or persists a new active-account binding
 // before any sentinel or native row identity reaches the guest.
-func (s *Store) PrepareOpenCode(ctx context.Context, topicID, service string, oauth sandbox.OAuthService, sentinels *SentinelStore, socket string) (sandbox.OAuthGrant, error) {
+//
+// brokered is false, with no error, when the topic holds no custody and the
+// node host has no opencode on its PATH: OpenCode on the node host is optional
+// (IDL 0111), and nothing is bound, persisted or minted for the service.
+func (s *Store) PrepareOpenCode(ctx context.Context, topicID, service string, oauth sandbox.OAuthService, sentinels *SentinelStore, socket string) (grant sandbox.OAuthGrant, brokered bool, err error) {
 	if oauth.OpenCode == nil || s.ResolveOpenCodeDatabase == nil || s.ReadOpenCodeBinding == nil || s.PersistOpenCodeBinding == nil {
-		return sandbox.OAuthGrant{}, errors.New("OpenCode credential discovery and topic custody are not configured")
+		return sandbox.OAuthGrant{}, false, errors.New("OpenCode credential discovery and topic custody are not configured")
 	}
 	id := sandbox.GrantID(topicID, service)
 	binding, held, err := s.ReadOpenCodeBinding(ctx, id)
 	if err != nil {
-		return sandbox.OAuthGrant{}, err
+		return sandbox.OAuthGrant{}, false, err
 	}
+	// Held custody is prepared from its bound database and needs no opencode
+	// executable, so it is kept when OpenCode later leaves the node's PATH.
 	if !held {
 		path, err := s.ResolveOpenCodeDatabase(ctx)
+		// Caller validation: ResolveOpenCodeDatabase wraps exec.ErrNotFound only
+		// when no opencode is on the node's PATH (opencodeserver.Locate). That
+		// absence skips the grant; an installed OpenCode without a usable store,
+		// or one that fails to run, is still an error.
+		if errors.Is(err, exec.ErrNotFound) {
+			return sandbox.OAuthGrant{}, false, nil
+		}
 		if err != nil {
-			return sandbox.OAuthGrant{}, err
+			return sandbox.OAuthGrant{}, false, err
 		}
 		mapping := oauth.OpenCode
 		binding, err = SelectOpenCode(ctx, path, mapping.Integration, mapping.Method, mapping.Methods...)
 		if err != nil {
-			return sandbox.OAuthGrant{}, err
+			return sandbox.OAuthGrant{}, false, err
 		}
 		if err := s.PersistOpenCodeBinding(id, binding); err != nil {
-			return sandbox.OAuthGrant{}, err
+			return sandbox.OAuthGrant{}, false, err
 		}
 	}
-	return ComposeOpenCode(ctx, topicID, service, oauth, binding, s, sentinels, socket)
+	grant, err = ComposeOpenCode(ctx, topicID, service, oauth, binding, s, sentinels, socket)
+	return grant, err == nil, err
 }
 
 // ComposeOpenCode prepares a previously persisted binding, not a new selection.

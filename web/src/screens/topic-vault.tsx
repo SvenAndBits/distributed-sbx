@@ -21,6 +21,7 @@ import { Card } from '../ui/card.tsx'
 import { when } from '../ui/format.ts'
 import { Anchored, Details, HeldInDialog, IconButton, Modal, Switch } from '../ui/kit.tsx'
 import { item, Surface } from '../ui/menu.tsx'
+import { NetworkPending } from '../ui/network-pending.tsx'
 import { poll } from '../ui/poll.ts'
 import { VaultGuide } from '../ui/vault-guide.tsx'
 import { GoogleClientDialog } from './google-client-dialog.tsx'
@@ -1250,11 +1251,7 @@ function TopicVaultContent({
         {status?.archived ? (
           <p className="mt-2 font-mono text-2xs text-faint">Archived · issuance suspended</p>
         ) : null}
-        {status?.networkPending ? (
-          <p role="status" className="mt-2 font-mono text-2xs text-waiting-ink">
-            Network changes pending · restart to apply
-          </p>
-        ) : null}
+        {status?.networkPending ? <NetworkPending /> : null}
         {agentExpiry ? <Residual expiry={agentExpiry} /> : null}
         {failure !== '' || readFailure !== '' ? (
           <p role="alert" className="mt-2 text-xs text-bad-ink">

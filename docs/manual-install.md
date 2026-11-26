@@ -76,6 +76,23 @@ depends on the `libtss2` libraries `systemd-creds` reaches the TPM through; a hu
 tarball needs `libtss2-esys`, `libtss2-mu` and `libtss2-rc` installed, or `setup` reports no usable
 TPM2.
 
+### A Linux hub without a TPM2
+
+`setup` writes the configuration, then stops at the TPM2 check and starts nothing. A hub can run
+without it if `DISTRIBUTED_HUB_DEK` (`--dek-file`) names a file holding a 32-byte key that only the
+hub's user can read. For the system unit that user is `distributed-hub`, and the unit can write only
+below `/var/lib/distributed-hubd`:
+
+```sh
+sudo -u distributed-hub sh -c 'umask 077 && head -c 32 /dev/urandom > /var/lib/distributed-hubd/hub-dek'
+echo 'DISTRIBUTED_HUB_DEK=/var/lib/distributed-hubd/hub-dek' | sudo tee -a /etc/distributed/hubd.env
+sudo systemctl enable --now distributed-hubd
+```
+
+The key is stored on disk unencrypted, and no recovery code is produced; a lost key file cannot be
+recovered, and the hub's stored secrets have to be entered again. Hubd does not check the file's
+permissions. If the file does not exist, hubd starts without a key, and operations on secrets fail.
+
 Both hubd units carry CPUWeight=1000; the system unit uses OOMScoreAdjust=-500 and the user unit
 uses 100.
 
@@ -93,6 +110,12 @@ the hub the `https://` address it answers at:
 ```sh
 sudo distributed-hubd setup --service system --public-url https://hub.example
 ```
+
+The hub records its public URL, relay host and relay scheme, and origins on its first start. They
+cannot be changed for an existing database; later differences are reported as pending changes
+([hub startup configuration](hub-configuration.md#pending-changes)). Choose them before the first
+start, including the relay's ([the relay](#the-relay)). `setup` prints a line saying so when it
+configures a new database.
 
 The desktop app needs no origin setting. `--origins` (`DISTRIBUTED_ORIGINS`) is an allowlist of
 browser origins for a self-served build of the web bundle, used in development; no release ships the
@@ -144,6 +167,37 @@ generated CA is trusted, but installing a root CA grants machine-wide trust.
 
 [Relay architecture](../ARCHITECTURE.md#the-relay) describes the lease and trust boundaries.
 
+### A reverse proxy with Caddy
+
+The hub and the relay answer on the same listener, `127.0.0.1:29300`, and hubd tells them apart by
+the `Host` header: a request for `<id>.<relay host>` is a relay request, anything else is the hub.
+The proxy therefore sends both names to the same upstream and passes `Host` through unchanged.
+Caddy's `reverse_proxy` does both by default and upgrades WebSocket connections without extra
+configuration. For the hub `hub.example` and the relay `relay.example.com`:
+
+```sh
+sudo distributed-hubd setup --service system \
+  --public-url https://hub.example \
+  --relay-host relay.example.com --relay-scheme https
+```
+
+```caddyfile
+hub.example {
+	reverse_proxy 127.0.0.1:29300
+}
+
+*.relay.example.com {
+	tls /etc/caddy/relay.example.com.crt /etc/caddy/relay.example.com.key
+	reverse_proxy 127.0.0.1:29300
+}
+```
+
+The hub name gets a certificate from Caddy. The `tls` line gives the wildcard name a certificate you
+obtained for `*.relay.example.com`; without it, Caddy can issue a wildcard certificate only through
+a DNS challenge, which needs a Caddy build with your DNS provider's module. DNS needs `hub.example`
+and `*.relay.example.com` pointing at the proxy. The hub's public URL must not be inside the relay
+host's namespace.
+
 ## The node
 
 Two units, and the choice is yours:
@@ -163,6 +217,25 @@ Two units, and the choice is yours:
   ```sh
   sudo distributed-node setup --project-dir /var/lib/distributed/projects
   ```
+
+### What the node needs
+
+- **`gh`**, on the node service's `PATH`. A node checks out a GitHub project with `gh repo clone`,
+  run as the node's user, and the Nodes screen shows "checkout: gh missing" when `gh` is not found.
+  For a private repository that user must be logged in. For the system unit the user is
+  `distributed`, with the home directory `/var/lib/distributed`:
+
+  ```sh
+  sudo -u distributed -H gh auth login
+  sudo -u distributed -H gh auth setup-git
+  ```
+
+- **Docker**, for a project whose sandbox configuration builds an image from a Dockerfile. The node
+  runs the `docker` command and `docker buildx` as its user, so that user must be allowed to run
+  Docker. Without `docker` on the `PATH`, the node refuses the first project Dockerfile.
+- **OpenCode**, optional. Without `opencode` on the node's `PATH`, OpenCode logins are not brokered
+  into sandboxes, and OpenCode in the sandbox signs in by itself. `distributed-doctor check` reports
+  this as a pass.
 
 Both node units carry CPUWeight=1000 and delegate their cgroup so the node can give terminal
 processes and sandbox VMs a lower CPU weight and a higher OOM score than the daemon.
@@ -251,6 +324,10 @@ The app holds one or more hubs as profiles, shown as tabs in its header: each ha
 and its own login and settings. Adding a hub is logging in to it, from the Hubs dialog behind the
 gear beside the tabs. Removing a profile logs out of its hub and deletes that profile's login and
 settings from the app; one profile per hub.
+
+When the hub is at a private-network address, macOS asks for Local Network permission for the app,
+and the connection fails until it is allowed in System Settings → Privacy & Security → Local
+Network.
 
 The app keeps its logins in a cookie jar of its own, in the main process, which the page cannot
 read, so a login survives a restart. A hub reached over plain `http` has to be on loopback: the

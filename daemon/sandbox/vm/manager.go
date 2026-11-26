@@ -436,7 +436,8 @@ func (m *Manager) attachedTo(topic string, generation uint64) (attachedSandbox, 
 
 // Reconcile takes hold of the VMs already on the machine and answers with the
 // topics this node still holds: the running ones, now reattached, and the
-// archived ones, whose disk is a snapshot with no VM behind it.
+// archived ones, whose disk is a snapshot with no VM behind it. Stopped VMs
+// without a snapshot are listed as Stopped and left untouched.
 //
 // It preserves the newest disks, pruning superseded snapshot members only
 // after a completed boot or sandbox removal. The node keeps no terminal state
@@ -470,6 +471,13 @@ func (m *Manager) Reconcile(ctx context.Context) ([]Reconciled, error) {
 	var errs []error
 	found := []Reconciled{}
 	for _, entry := range Reconciliation(owned, running) {
+		if entry.Stopped {
+			// Reported only: a stopped VM without a snapshot is neither
+			// reattached nor restored, and its disk custody is settled by the
+			// topic's next lifecycle operation.
+			found = append(found, entry)
+			continue
+		}
 		if err := m.reconcileManagedStorage(ctx, entry.Topic, entry.Generation, entry.Archived); err != nil {
 			errs = append(errs, err)
 			continue

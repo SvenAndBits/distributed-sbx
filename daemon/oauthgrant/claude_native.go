@@ -9,13 +9,15 @@ import (
 	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
 )
 
-type claudeKeychain interface {
+// ClaudeKeychain reads and updates Claude Code's native credential item.
+// claudecredentials.Keychain implements it.
+type ClaudeKeychain interface {
 	ReadNative(claudecredentials.Profile) (claudecredentials.Item, error)
 	UpdateOAuth(claudecredentials.Item, map[string]json.RawMessage) error
 }
 
 type nativeClaudeSource struct {
-	keychain claudeKeychain
+	keychain ClaudeKeychain
 	profile  claudecredentials.Profile
 	// lease is protected by source.mu and spans broker acquire -> commit.
 	lease *claudeRefreshLock

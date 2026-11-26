@@ -50,8 +50,9 @@ type openCodeGrantCustody struct {
 
 // newOpenCodeGrantStore restores native bindings before any broker can listen.
 // The supplied environment identifies the node account's normal native service.
-func newOpenCodeGrantStore(ctx context.Context, stateDir, accountHome string, catalog *sandbox.Catalog, env []string) (*oauthgrant.Store, error) {
-	grants, err := oauthgrant.NewStore(catalog, accountHome)
+// keychain is the native Claude store; serve passes the real one, tests pass nil.
+func newOpenCodeGrantStore(ctx context.Context, stateDir, accountHome string, catalog *sandbox.Catalog, env []string, keychain oauthgrant.ClaudeKeychain) (*oauthgrant.Store, error) {
+	grants, err := oauthgrant.NewStore(catalog, accountHome, keychain)
 	if err != nil {
 		return nil, fmt.Errorf("create OAuth grant store: %w", err)
 	}

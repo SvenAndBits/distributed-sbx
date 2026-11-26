@@ -102,6 +102,10 @@ type Containers struct {
 
 	// Trouble is why Docker could not be asked, when it is installed.
 	Trouble string `json:"trouble,omitempty"`
+
+	// User is the account Docker was asked as: whoever runs the doctor, which
+	// under sudo is the operator who typed it, not root (see becomeOperator).
+	User string `json:"user,omitempty"`
 }
 
 // inspected is the part of `docker inspect` the doctor reads to build a
@@ -209,6 +213,10 @@ type imageConfig struct {
 // No Docker is an empty answer, not trouble: most machines have none. A
 // Docker that is installed and does not answer — no daemon, or an operator
 // outside the docker group — is trouble, reported rather than guessed past.
+//
+// Docker is asked as whoever runs the doctor, because update recreates the
+// containers as that account and keeps the hub's backup in its home. Under
+// sudo that is the operator, not root.
 func DiscoverContainers(ctx context.Context, m Machine) Containers {
 	if _, err := m.look("docker"); err != nil {
 		return Containers{}
@@ -216,7 +224,11 @@ func DiscoverContainers(ctx context.Context, m Machine) Containers {
 
 	listed, err := m.run(ctx, "docker", "ps", "--all", "--no-trunc", "--format", "{{.ID}}")
 	if err != nil {
-		return Containers{Trouble: said(listed, err)}
+		// The account is named only to say whose access failed; without it
+		// the finding is still made.
+		user, _ := m.operator()
+
+		return Containers{Trouble: said(listed, err), User: user}
 	}
 	ids := strings.Fields(listed)
 	if len(ids) == 0 {
@@ -329,11 +341,26 @@ func containerChecks(containers Containers) []Result {
 		// Skipped rather than warned about: a docker CLI with no daemon
 		// behind it is an ordinary machine, and nothing about this product
 		// is wrong because of it.
-		results = append(results, Result{
+		user := containers.User
+		if user == "" {
+			user = "this user"
+		}
+		reachable := Result{
 			Check: "install.docker.reachable", Component: Install, Status: Skip,
-			Observed: "Docker is installed and did not answer: " + containers.Trouble,
-			Expected: "Docker answers this user, so its containers can be checked and updated",
-		})
+			Observed: "Docker is installed and did not answer " + user + ": " + containers.Trouble,
+			Expected: "Docker answers " + user + ", the account the doctor checks and updates containers as, also under sudo",
+		}
+		// Docker's CLI says "permission denied" when the account cannot open
+		// the daemon's socket: the account is outside the docker group.
+		if containers.User != "" && strings.Contains(strings.ToLower(containers.Trouble), "permission denied") {
+			reachable.Repair = &Repair{
+				What: fmt.Sprintf("only if a hubd container runs on this machine: add %s to the docker group, then log in again as %s",
+					containers.User, containers.User),
+				Command:        "sudo usermod -aG docker " + containers.User,
+				NeedsPrivilege: true,
+			}
+		}
+		results = append(results, reachable)
 	}
 
 	names := map[string]bool{}

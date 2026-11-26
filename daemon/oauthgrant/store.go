@@ -99,7 +99,12 @@ type Store struct {
 
 // NewStore constructs a store from configured catalog grants. Entries without a source
 // are not grants the broker can address.
-func NewStore(catalog *sandbox.Catalog, home string) (*Store, error) {
+//
+// keychain is the native Claude credential store for catalog sources that name
+// one. Only the daemon's own wiring passes the real claudecredentials.Keychain.
+// Nil selects the catalog's file source on every platform, as on Linux, so a
+// caller can never reach the operator's login Keychain by default.
+func NewStore(catalog *sandbox.Catalog, home string, keychain ClaudeKeychain) (*Store, error) {
 	if catalog == nil {
 		return nil, errors.New("oauth grant store: no service catalog")
 	}
@@ -126,7 +131,7 @@ func NewStore(catalog *sandbox.Catalog, home string) (*Store, error) {
 		store.sources[id] = &source{
 			service: id, carry: mapping.Carry, path: path, object: mapping.Object, access: mapping.Access, refresh: mapping.Refresh, expires: mapping.Expires, scopes: mapping.Scopes, mu: lock,
 		}
-		if mapping.Native == "claude-code" && runtime.GOOS == "darwin" {
+		if mapping.Native == "claude-code" && runtime.GOOS == "darwin" && keychain != nil {
 			account, err := user.Current()
 			if err != nil {
 				return nil, errors.New("resolve Claude Keychain account")
@@ -135,7 +140,7 @@ func NewStore(catalog *sandbox.Catalog, home string) (*Store, error) {
 			if err != nil {
 				return nil, fmt.Errorf("resolve native Claude profile: %w", err)
 			}
-			store.sources[id].native = &nativeClaudeSource{keychain: claudecredentials.Keychain{}, profile: profile}
+			store.sources[id].native = &nativeClaudeSource{keychain: keychain, profile: profile}
 		}
 		store.shapes[id] = service.OAuth.SentinelShape()
 	}
