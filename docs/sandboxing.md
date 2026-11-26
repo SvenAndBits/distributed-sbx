@@ -371,9 +371,10 @@ lifecycle work. An expired read deadline does not close the connection.
 When the node's service stops — `systemctl stop` or `restart`, a package upgrade, a reboot — the
 node stops every running sandbox before it exits: open terminals and SSH connections end, the guest
 shuts down and writes its disk, the disk is kept as the topic's snapshot, and the topic shows
-**Stopped** in the hub. **Start** boots it again with its disk. The node allows 60 seconds for all
-VMs together; the system and user units give it 120 seconds before systemd kills what is left. On
-macOS launchd allows 20 seconds.
+**Stopped** in the hub. **Start** boots it again with its disk. On Linux the node allows 60
+seconds for all VMs together; the system and user units give it 120 seconds before systemd kills
+what is left. On macOS the node allows 12 seconds, and the Homebrew service gives it 30 seconds
+before launchd kills what is left.
 
 A VM the node could not stop in time, or every VM when the node crashes, is killed or the machine
 loses power, is found stopped at the next start. Such a topic also shows **Stopped** and boots its

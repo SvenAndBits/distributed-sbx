@@ -21,6 +21,13 @@ if ! grep -Eq '^[[:space:]]+LANG:[[:space:]]+"en_US.UTF-8",?$' "$node_formula"; 
   exit 1
 fi
 
+# The node stops its sandbox VMs before it exits; launchd must wait for that
+# longer than its 20-second default (docs/idl/0112).
+if ! grep -Eq '^[[:space:]]+stop_timeout 30$' "$node_formula"; then
+  echo "distributed-node's Homebrew service must set stop_timeout 30" >&2
+  exit 1
+fi
+
 # Each daemon's service reads the user-scope environment file `setup` writes —
 # setup.Host.EnvPath names the same path — so its configuration survives the
 # release that replaces the formula.

@@ -3,18 +3,41 @@ package node
 import (
 	"context"
 	"errors"
+	goruntime "runtime"
 	"sync"
 	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 )
 
-// ShutdownStopBudget bounds how long a node that is exiting spends stopping
-// its sandbox VMs, all of them together. A guest normally shuts down and is
-// captured in a few seconds; the budget leaves a guest systemd room to flush.
-// The service units give the node this budget plus margin before the service
-// manager kills what is left (packaging/systemd, docs/idl/0112).
-const ShutdownStopBudget = 60 * time.Second
+// linuxShutdownStopBudget bounds how long a Linux node that is exiting spends
+// stopping its sandbox VMs, all of them together. A guest normally shuts down
+// and is captured in a few seconds; the budget leaves a guest systemd room to
+// flush. The systemd units give the node this budget plus margin
+// (TimeoutStopSec=120) before they kill what is left (packaging/systemd,
+// docs/idl/0112).
+const linuxShutdownStopBudget = 60 * time.Second
+
+// darwinShutdownStopBudget is the same bound on macOS. launchd kills a job 20
+// seconds after SIGTERM unless the job's plist sets ExitTimeOut. The Homebrew
+// formula declares a longer one (stop_timeout in
+// packaging/homebrew/distributed-node.rb.in), which `brew services` stops
+// honor; the budget still fits the default, so the stops and the hub report
+// wait (5 seconds) also finish where launchd applies its default, such as at
+// logout or shutdown.
+const darwinShutdownStopBudget = 12 * time.Second
+
+// ShutdownStopBudget is the stop budget for the platform the node runs on.
+func ShutdownStopBudget() time.Duration {
+	return shutdownStopBudget(goruntime.GOOS)
+}
+
+func shutdownStopBudget(goos string) time.Duration {
+	if goos == "darwin" {
+		return darwinShutdownStopBudget
+	}
+	return linuxShutdownStopBudget
+}
 
 // StopSandboxes stops every ready sandbox VM before the node exits, the way
 // the idle sweep stops one: its terminals and SSH streams end, the guest shuts
@@ -42,7 +65,7 @@ func (n *Node) StopSandboxes(ctx context.Context) {
 	}
 
 	started := time.Now()
-	n.log().Info("stopping sandbox VMs before the node exits", "topics", len(ready), "budget", ShutdownStopBudget.String())
+	n.log().Info("stopping sandbox VMs before the node exits", "topics", len(ready), "budget", ShutdownStopBudget().String())
 	var stopped sync.WaitGroup
 	for _, topic := range ready {
 		stopped.Go(func() { n.stopForShutdown(ctx, manager, topic) })

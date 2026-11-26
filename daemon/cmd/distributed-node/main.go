@@ -926,7 +926,7 @@ const shutdownReportBudget = 5 * time.Second
 // The service units allow for both bounds before they kill what is left
 // (IDL 0112).
 func stopSandboxes(ctx context.Context, n *node.Node, reports *hublink.LifecycleIdleStopReporter) {
-	stopCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), node.ShutdownStopBudget)
+	stopCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), node.ShutdownStopBudget())
 	n.StopSandboxes(stopCtx)
 	stop()
 	if reports == nil {

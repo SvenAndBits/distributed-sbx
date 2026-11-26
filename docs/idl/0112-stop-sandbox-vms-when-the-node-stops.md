@@ -43,8 +43,8 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   topic, in parallel, it ends the topic's terminals and SSH, calls `Manager.Archive` (guest
   shutdown, capture into the snapshot group, removal of the sandbox, release of the Docker disk
   reservation; the Docker working disk is kept, as after an idle stop) and sends the idle-stop
-  report. `node.ShutdownStopBudget` bounds all VM stops together at 60 seconds; the node then waits
-  at most 5 seconds for the hub to acknowledge the reports. From the first call the node takes no
+  report. `node.ShutdownStopBudget` bounds all VM stops together, at 60 seconds on Linux and 12
+  seconds on macOS; the node then waits at most 5 seconds for the hub to acknowledge the reports. From the first call the node takes no
   lifecycle command; the API drops such a request without an answer, which hubd treats as an
   undelivered command and delivers again after the node reconnects.
 - The systemd units set `KillMode=mixed` (SIGTERM to the node alone, SIGKILL to what is left once it
@@ -66,8 +66,12 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   snapshot, a stopped VM or both. Hubd applies a reconnect report's evidence even when the report
   also carries the last operation's cleanup proof, already checked when that operation completed, or
   a storage observation older than the periodic samples; both used to reject the whole report.
-- macOS: launchd sends SIGTERM to the node and kills it 20 seconds later, the default exit timeout,
-  which Homebrew's service definition cannot set. A Mac node therefore has 20 seconds, not 60, to
-  stop its VMs; what launchd does with a VM still stopping at that point is not tested.
+- macOS: launchd sends SIGTERM to the node and kills it after the job's exit timeout, 20 seconds
+  by default. The Homebrew formula sets `stop_timeout 30` (launchd's `ExitTimeOut`), which `brew
+  services stop` and `restart` honor. The stop budget is 12 seconds there, so the stops and the
+  5-second report wait also fit the 20-second default where launchd applies it regardless of the
+  plist; whether it does at logout or shutdown is not tested. A Mac guest that needs more than 12
+  seconds is left running and killed, and comes back Stopped at the next start. What launchd does
+  with a VM still stopping when it kills the node is not tested.
 - The first upgrade to a node with this change is stopped by the old node, which detaches its VMs;
   systemd then kills them under the new unit. Operators stop their topics before that upgrade.

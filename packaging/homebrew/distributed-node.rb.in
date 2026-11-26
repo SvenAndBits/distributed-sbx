@@ -75,6 +75,10 @@ class DistributedNode < Formula
   service do
     run [opt_bin/"distributed-node", "serve", "--env-file", "#{Dir.home}/.config/distributed/node.env"]
     keep_alive true
+    # launchd's ExitTimeOut: the node stops its sandbox VMs (12 seconds) and
+    # waits for the hub's acknowledgement (5 seconds) before it exits, which
+    # the 20-second default leaves no margin for (docs/idl/0112).
+    stop_timeout 30
     working_dir var
     log_path var/"log/distributed-node.log"
     error_log_path var/"log/distributed-node.log"
