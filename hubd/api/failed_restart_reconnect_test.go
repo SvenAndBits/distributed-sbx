@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/SvenAndBits/distributed-sbx/hubd/store"
 	"github.com/SvenAndBits/distributed-sbx/projectidentity"
 	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/sshkeys"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -182,5 +184,49 @@ func TestReconnectFailsRunningTopicWithoutAnyKnownBoot(t *testing.T) {
 	state := f.reconnect(t, protocol.LifecycleEvidenceReady)
 	if state.State != lifecycle.StateFailed || state.Failure == nil || state.Failure.Code != "repository_source_unavailable" {
 		t.Fatalf("unexplained running VM: state = %s, failure = %+v", state.State, state.Failure)
+	}
+}
+
+// TestReconnectAcceptsOnlyTheRunningBootsAppliedSSHRecord exercises the
+// fallback's own guards. The failed Restart's guest acknowledged its SSH
+// application and the Prepare's did not, so only the applied SSH record can
+// name the running boot. It stands in only when it is of the topic's resource
+// generation, carries the guest's BootID and names another operation than the
+// applied configuration; otherwise the running VM stays unexplained and the
+// topic fails.
+func TestReconnectAcceptsOnlyTheRunningBootsAppliedSSHRecord(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(f failedRestartFixture, binding *sshkeys.Binding)
+		want   lifecycle.State
+	}{
+		{name: "the failed Restart's acknowledged boot", change: func(failedRestartFixture, *sshkeys.Binding) {}, want: lifecycle.StateReady},
+		{name: "from another resource generation", change: func(_ failedRestartFixture, binding *sshkeys.Binding) { binding.Generation++ }, want: lifecycle.StateFailed},
+		{name: "without a BootID", change: func(_ failedRestartFixture, binding *sshkeys.Binding) { binding.BootID = "" }, want: lifecycle.StateFailed},
+		{name: "naming the applied configuration's operation", change: func(f failedRestartFixture, binding *sshkeys.Binding) { binding.OperationID = f.prepare }, want: lifecycle.StateFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFailedRestartFixture(t, false, true)
+			ssh, err := f.h.store.TopicSSHState(t.Context(), f.topicID)
+			if err != nil || ssh.Applied == nil || ssh.Applied.Binding.OperationID != f.restart.ID || ssh.Applied.Binding.BootID == "" {
+				t.Fatalf("applied SSH record = %+v, %v; want the failed Restart's acknowledged boot", ssh, err)
+			}
+			applied := *ssh.Applied
+			tc.change(f, &applied.Binding)
+			data, err := json.Marshal(applied)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.h.database.Raw(t).ExecContext(t.Context(), "UPDATE topic_ssh SET applied_json = ? WHERE topic_id = ?", string(data), f.topicID); err != nil {
+				t.Fatal(err)
+			}
+			state := f.reconnect(t, protocol.LifecycleEvidenceReady)
+			if state.State != tc.want {
+				t.Fatalf("after reconnect state = %s, failure = %+v; want %s", state.State, state.Failure, tc.want)
+			}
+			if tc.want == lifecycle.StateFailed && (state.Failure == nil || state.Failure.Code != "repository_source_unavailable") {
+				t.Fatalf("unexplained running VM failure = %+v, want repository_source_unavailable", state.Failure)
+			}
+		})
 	}
 }
