@@ -1,0 +1,83 @@
+# Claude Desktop
+
+`distributed-claude-desktop` lists the hub's topics as SSH hosts in Claude Desktop, so Claude
+Desktop can open a remote session in a topic's sandbox. It runs on the operator's machine, next to
+Claude Desktop, and is installed with Homebrew.
+
+SSH connections go from the operator's machine to hubd, through the node's tunnel to an OpenSSH
+server in the topic's sandbox. The helper is the SSH `ProxyCommand` for each topic; SSH itself runs
+between the operator's machine and the sandbox.
+
+## Log in
+
+```sh
+distributed-claude-desktop login --hub https://hub.example.com
+```
+
+`login` asks for the hub password and opens a hub session for the helper. It reads the password from
+the terminal without echo, or one line from standard input when standard input is not a terminal. It
+does not take the password as an argument.
+
+A hub session lasts 30 days. Run `login` again before it ends; after it ends, connections fail with
+`the hub login has expired or was closed: run distributed-claude-desktop login`, and `sync` stops
+asking the hub until the next `login`.
+
+`sync` runs as a service. Every 10 seconds it reads the hub's topics and updates the SSH
+configuration and Claude Desktop's host list.
+
+`status` prints the hub, the login's expiry, the number of topics listed in Claude Desktop and
+whether `~/.ssh/config` includes the helper's configuration. `status --json` prints the same as
+JSON. It exits with status 1 when the helper is not logged in or the login has expired.
+
+`logout` closes the hub session and removes everything the helper wrote.
+
+## Topics in Claude Desktop
+
+Every topic of the hub is listed, including stopped and archived ones. A topic's entry carries the
+topic's name; renaming the topic renames the entry. A deleted topic's entry is removed.
+
+Connecting to a topic that is not running fails with `topic <id> is not running: start it in the
+hub`. Connecting does not start the topic.
+
+The topic's sandbox image needs an OpenSSH server (`sshd`). The default image 2.3.0 has one. A
+project that builds its own image installs `openssh-server`. Connecting to a topic whose image has
+no `sshd` fails with `the sandbox image of topic <id> has no OpenSSH server (sshd)`, and the topic
+shows a notice.
+
+The SSH user is the image's user. Until the helper has connected to a topic once, its configuration
+uses `agent`, the default image's user. A topic whose image has another user fails its first
+connection with `topic <id> logs in as <user>, not agent`; the next `sync`, within 10 seconds,
+writes the right user.
+
+## Files
+
+The helper writes these files and changes nothing else:
+
+| File                                    | Contents                                                                                                                                                                                                                                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `~/.config/distributed/claude-desktop/` | The helper's state directory (mode 0700): `credentials.json` (hub URL, session token, expiry), `id_ed25519` and `id_ed25519.pub` (the helper's SSH key), `ssh_config`, `known_hosts` (each topic's host keys), `users.json` (each topic's SSH user), `created.json`. Files have mode 0600. |
+| `~/.ssh/config`                         | One block at the top, between `# BEGIN distributed-claude-desktop` and `# END distributed-claude-desktop` comment lines, that includes the helper's `ssh_config`. `login` creates `~/.ssh` (0700) and `~/.ssh/config` (0600) when they do not exist.                                       |
+| `~/.claude/settings.json`               | Entries in the `sshConfigs` array whose `id` starts with `distributed-sbx/<hub id>/`. Other entries and settings keep their content and position.                                                                                                                                          |
+
+Each topic's SSH host alias is `dsbx-<hub id>-<topic id>`. `<hub id>` is 8 hexadecimal characters
+derived from the hub's URL.
+
+`sync` writes `settings.json` only when its entries change. It does not create `~/.claude`, and it
+does not change a `settings.json` that is not valid JSON; it logs the problem and retries on the
+next sync.
+
+`logout` removes the `Include` block and the helper's `sshConfigs` entries, and deletes the state
+directory. When `login` created `~/.ssh/config` and the file holds nothing else, `logout` deletes
+it, and `~/.ssh` when it is then empty.
+
+`connect` replaces a topic's host keys in the helper's `known_hosts` on every connection, before SSH
+checks them. A topic recreated with **Destroy & recreate** gets new host keys and connects without a
+host key prompt.
+
+## Limits
+
+The node tunnel has no flow control. An SSH connection is dropped when more than 8 MiB is queued for
+it in the tunnel, or more than 1 MiB with no progress for 5 seconds. A large transfer into a sandbox
+whose process stops reading for more than 5 seconds ends its connection.
+
+An open SSH connection counts as activity: the topic is not stopped for idleness while it is open.
