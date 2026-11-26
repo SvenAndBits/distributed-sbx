@@ -1,0 +1,47 @@
+# Start the image's sshd lazily on a reserved loopback port
+
+Status: accepted 2026-11-26
+
+## The Problem
+
+A topic reached over SSH
+([ADR 0060](../adr/0060-reach-a-topics-guest-sshd-through-hubd-and-the-node-tunnel.md)) needs an
+sshd with SFTP in its guest. The guest runs the topic's image, the default image or a project's own,
+and every boot runs the managed contract check (`daemon/sandbox/vm/managed_contract.sh`), which
+refuses any image whose `/etc/distributed-sandbox/contract` is not exactly `2`. SSH sessions must
+get the same environment as hub terminals.
+
+## Options Considered
+
+- **The node starts the image's own `sshd` binary on the first connect, with `systemd-run`, using a
+  node-written configuration on a reserved loopback port. sshd is optional for an image; the
+  contract number stays 2.**
+- Listen on port 22 or use the image's `ssh.service`. Rejected: a project image may run its own
+  `ssh.service` on port 22.
+- Make sshd part of the managed contract and raise the contract number to 3. Rejected: the check
+  runs at every boot and requires the exact number, so every existing topic would be refused on its
+  next boot.
+
+## Rationale
+
+Starting sshd on connect costs nothing for topics nobody connects to. A node-written configuration
+fixes the listen address, port, allowed user and authentication regardless of what the image's own
+`/etc/ssh` contains. Keeping the contract number keeps every existing topic booting.
+
+## Notes
+
+- The configuration listens on the guest loopback interface only, on the reserved port, allows only
+  the image user, refuses passwords and root, and serves SFTP with `internal-sftp`. Its directory is
+  root-owned. The listener is hidden from the topic's port list.
+- The host key is generated once per guest disk: it survives Restart and is new after Destroy &
+  recreate. The helper fetches the current host keys before each connect.
+- An image without `sshd`: the topic is created and usable. A connect fails with a named error and
+  raises a topic notice. Nothing probes at boot, so a topic nobody connects to shows no notice.
+- The default image installs `openssh-server` and masks `ssh.service` and `ssh.socket`.
+- Existing topics get sshd only with the new image, through Destroy & recreate or a new topic.
+- Session environment: the node writes the terminal environment of the topic to a root-owned file in
+  the guest that sshd reads: the MCP and Vault credentials, the declared environment, the hub's
+  relay environment and the checkout as start directory. It is built from the same source as a hub
+  terminal's and rewritten on every connect, because the Vault credential rotates.
+- Trade-off of the environment file: the MCP and Vault credentials are on the guest disk and in its
+  snapshots.

@@ -1,0 +1,37 @@
+# Authorize the helper's key on connect
+
+Status: accepted 2026-11-26
+
+## The Problem
+
+The guest sshd that `distributed-claude-desktop` reaches
+([ADR 0060](../adr/0060-reach-a-topics-guest-sshd-through-hubd-and-the-node-tunnel.md)) needs a way
+to authenticate the helper's SSH client, on topics that are already running and without a new column
+in hubd's database.
+
+## Options Considered
+
+- **The helper holds an Ed25519 key. Its public half is sent with each operator-authenticated
+  request to the sshd routes. Before dialling the guest, the node appends it to a root-owned
+  authorized-keys file in the guest that the node-written sshd configuration names. The append is
+  idempotent and the file holds a capped number of keys.**
+- Distribute the key through the topic's SSH snapshot, the public key collection captured at
+  creation and restart ([SSH access and signing](../ssh-access-signing.md)). Rejected: the snapshot
+  is pinned at boot, so adding the key would force a restart of every topic.
+- sshd `none` authentication. Rejected: it requires accounts without a password, which means
+  changing the image's account database, and any process in the guest that reaches the loopback port
+  could log in.
+
+## Rationale
+
+The operator bearer already authorizes the request; the public key in the same request needs no
+separate trust decision and no stored state in hubd. Writing it on connect works for running topics
+without a restart. A root-owned file keeps guest processes running as the image user from adding
+keys of their own.
+
+## Notes
+
+- A second connect with the same key leaves one line in the file.
+- Keys stay in the file after the helper's key changes, for example after `logout` and `login`; the
+  cap limits the file's size.
+- The key and the hub credentials live under `~/.config/distributed/claude-desktop/` at mode 0600.
