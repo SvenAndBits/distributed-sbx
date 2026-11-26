@@ -1334,3 +1334,52 @@ func TestResetServiceSystemResolvesTheSystemDaemonsCredentialAndDataRoot(t *test
 		t.Errorf("reset swept %q, want the system daemon's %s", swept, want)
 	}
 }
+
+// --data-dir alone names what reset sweeps outright: no daemon is chosen and
+// none of its configuration read, so a machine whose service cannot be
+// resolved still resets. The credential is this shell's DISTRIBUTED_CREDENTIALS.
+func TestResetWithADataDirAloneConsultsNoService(t *testing.T) {
+	credentials := filepath.Join(t.TempDir(), "credentials.json")
+	if err := os.WriteFile(credentials, []byte(`{"version":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DISTRIBUTED_CREDENTIALS", credentials)
+	dataDir := t.TempDir()
+
+	var asked [][]string
+	host := setup.Host{
+		Root: t.TempDir(), Home: t.TempDir(), GOOS: "linux",
+		Run: func(_ context.Context, name string, args ...string) (string, error) {
+			asked = append(asked, append([]string{name}, args...))
+			return "", errors.New("systemctl is not available")
+		},
+	}
+
+	var swept setup.DataRoot
+	out := &output{stdout: io.Discard, json: true}
+	cmd := newResetCommand(out, func(_ context.Context, root setup.DataRoot) (sandboxReaper, error) {
+		swept = root
+		return nil, nil
+	}, host)
+	cmd.SetArgs([]string{"--data-dir", dataDir})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+	if err := cmd.ExecuteContext(t.Context()); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+
+	if len(asked) != 0 {
+		t.Errorf("reset asked the service manager %v", asked)
+	}
+	if _, err := os.Stat(credentials); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the credential is still there: %v", err)
+	}
+	want, err := setup.ResolveDataRoot(dataDir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if swept != want {
+		t.Errorf("reset swept %q, want %q", swept, want)
+	}
+}

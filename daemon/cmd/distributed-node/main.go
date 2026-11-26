@@ -1405,15 +1405,21 @@ type resetTarget struct {
 // the daemon is the person running this (as enroll reads it), then the scope's
 // node.env, then the default under that daemon user's home.
 //
-// With both --data-dir and --credentials given, no daemon's configuration is
-// consulted and no owner is named.
+// Caller validation: --data-dir names the data root outright, so a reset given
+// it consults no daemon's configuration, needs no resolvable service and names
+// no owner unless --service asks for that daemon's credential. Its credential
+// is --credentials, else this shell's DISTRIBUTED_CREDENTIALS, else the
+// invoking user's ~/.distributed/credentials.json.
 func resetTargetFor(
 	ctx context.Context, host setup.Host, service setup.Scope, flagged, credentials string, credentialsGiven bool,
 ) (resetTarget, error) {
-	if flagged != "" && credentialsGiven {
+	if flagged != "" && (credentialsGiven || service == "") {
 		root, err := setup.ResolveDataRoot(flagged, "")
 		if err != nil {
 			return resetTarget{}, fmt.Errorf("node data directory: %w", err)
+		}
+		if !credentialsGiven {
+			credentials = env("DISTRIBUTED_CREDENTIALS", defaultCredentialsPath())
 		}
 		return resetTarget{credentials: credentials, root: root}, nil
 	}

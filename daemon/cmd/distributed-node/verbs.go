@@ -469,7 +469,8 @@ func newResetCommand(out *output, newReaper reaperFor, host setup.Host) *cobra.C
 	}
 
 	cmd.Flags().StringVar(&credentials, "credentials", "",
-		"the credential file to delete; the configured daemon's own if not given")
+		"the credential file to delete; if not given, the configured daemon's own, or with --data-dir "+
+			"and no --service, $DISTRIBUTED_CREDENTIALS or ~/.distributed/credentials.json")
 	cmd.Flags().StringVar(&dataDir, "data-dir", "",
 		"the node's data root, whose runtime home is swept; the configured daemon's own if empty")
 	cmd.Flags().StringVar(&service, "service", "",
