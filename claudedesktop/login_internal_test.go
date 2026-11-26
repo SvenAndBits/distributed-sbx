@@ -51,7 +51,7 @@ func TestLoginAddsTheIncludeOnceAtTheTopAndLogoutRestoresTheConfig(t *testing.T)
 		t.Fatalf("~/.ssh/config after two logins:\n%s\nwant:\n%s", got, want)
 	}
 	if !strings.HasPrefix(got, includeBegin+"\nInclude \""+paths.SSHConfig()+"\"\n") {
-		t.Fatalf("Include line is not at the top:\n%s", got)
+		t.Fatalf("Include block is not at the top:\n%s", got)
 	}
 	if info, err := os.Stat(paths.UserSSHConfig()); err != nil || info.Mode().Perm() != 0o644 {
 		t.Fatalf("~/.ssh/config mode %v, %v; want the operator's 0644", info.Mode().Perm(), err)

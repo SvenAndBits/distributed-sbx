@@ -52,7 +52,7 @@ func newCommand(stdin io.Reader, stdout, stderr io.Writer) *cobra.Command {
 
 	var hub string
 	login := &cobra.Command{
-		Use: "login", Short: "Log in to the hub with its password and add the Include line to ~/.ssh/config", Args: cobra.NoArgs,
+		Use: "login", Short: "Log in to the hub with its password and add the Include block to ~/.ssh/config", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			paths, err := defaultPaths()
 			if err != nil {
@@ -176,7 +176,7 @@ func printStatus(out io.Writer, state claudedesktop.Status) error {
 	if state.Include {
 		include = "yes"
 	}
-	if _, err := fmt.Fprintf(out, "Hub:            %s\nLogin expires:  %s\nSynced topics:  %d\nInclude line:   %s\n", state.Hub, expiry, state.Topics, include); err != nil {
+	if _, err := fmt.Fprintf(out, "Hub:            %s\nLogin expires:  %s\nSynced topics:  %d\nInclude block:  %s\n", state.Hub, expiry, state.Topics, include); err != nil {
 		return fmt.Errorf("write the status: %w", err)
 	}
 	return nil
