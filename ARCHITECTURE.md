@@ -175,11 +175,13 @@ rather than booting a replacement
 ([ADR 0024](docs/adr/0024-keep-sandbox-runtime-state-under-one-node-owned-data-root.md)).
 
 When the node stops (service stop or restart, package upgrade, reboot), it stops every running VM
-the way the idle stop does, in parallel within 60 seconds: terminals and SSH end, the guest shuts
-down, its disk is captured into the topic's snapshot, and the topic is reported stopped to hubd,
-which shows it with Start. Lifecycle commands arriving meanwhile are left undelivered. The systemd
-units send SIGTERM to the node alone (`KillMode=mixed`) and kill what remains after it exits or
-after 120 seconds. At startup the node reattaches running VMs. A stopped VM without a snapshot,
+the way the idle stop does, in parallel within a budget of 60 seconds on Linux and 8 seconds on
+macOS: terminals and SSH end, the guest shuts down, its disk is captured into the topic's snapshot,
+and the topic is reported stopped to hubd, which shows it with Start. Lifecycle commands arriving
+meanwhile are left undelivered; a command accepted before the stop runs to its end within the
+budget, and its topic is stopped after it. A second SIGTERM or Ctrl-C ends the stop at once. The
+systemd units send SIGTERM to the node alone (`KillMode=mixed`) and kill what remains after it exits
+or after 120 seconds. At startup the node reattaches running VMs. A stopped VM without a snapshot,
 which a crash, a kill or a VM that did not stop in time leaves, is restored as stopped when the
 topic's prepared mark is present, its generation is the one lifecycle custody last accepted, and no
 deletion is fenced; any other such VM, the remnant of an interrupted delete or rebuild, is not

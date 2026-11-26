@@ -1104,9 +1104,12 @@ type deleteStep struct {
 // these steps, because managed data is not deleted after an unacknowledged
 // shutdown. A delete interrupted between that stop and the snapshot's removal
 // leaves a stopped VM and its snapshot, which Reconciliation reports as
-// archived, with no mark or fence check. Only the hub's generation and
-// pending-operation checks keep that topic from being offered back
-// (docs/idl/0112).
+// archived, with no mark or fence check. For a deleted topic, the removal of
+// the hub's row, the forget errand and the node's startup reap of unclaimed
+// sandboxes keep it from being offered back. For an interrupted Destroy &
+// recreate, the pending Recreate at the new generation, the node's refusal of
+// the generation mismatch and the cleanup proof a Recreate needs keep it from
+// being offered back (docs/idl/0112).
 func (m *Manager) deleteSteps() []deleteStep {
 	return []deleteStep{
 		{"removing the snapshot", m.discardSnapshots},

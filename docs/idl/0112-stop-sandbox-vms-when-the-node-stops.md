@@ -69,8 +69,11 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   `Stopped`, and `TestEachHalfOfAnInterruptedDeleteRecoversOnTheNextStart` is unchanged.
 - Known limit, older than this change: `vm.Manager.delete` of a topic with managed storage stops the
   VM before it removes the snapshot. Interrupted between the two, it leaves a stopped VM and its
-  snapshot, which `vm.Reconciliation` reports as archived without a mark or fence check. The hub's
-  generation and pending-operation checks keep such a topic from being offered back.
+  snapshot, which `vm.Reconciliation` reports as archived without a mark or fence check. For a
+  deleted topic, the removal of the hub's row, the forget errand and the node's startup reap of
+  unclaimed sandboxes keep it from being offered back. For an interrupted Destroy & recreate, the
+  pending Recreate at the new generation, the node's refusal of the generation mismatch and the
+  cleanup proof a Recreate needs keep it from being offered back.
 - The hub's `stopped` evidence means a prepared record and no running VM, whether the disk is a
   snapshot, a stopped VM or both. Hubd applies a reconnect report's evidence even when the report
   also carries the last operation's cleanup proof, already checked when that operation completed, or
