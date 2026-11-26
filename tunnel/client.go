@@ -357,7 +357,8 @@ func (s *stream) wake() {
 
 // next takes the oldest payload, waiting for one if the queue is empty. It
 // reports false when the queue is empty and the peer is done, and not before:
-// bytes already queued are delivered whatever has happened to the stream.
+// bytes queued before the peer finished are still delivered. A dropped stream
+// is the exception: drop discards the queue, so next reports false at once.
 func (s *stream) next() ([]byte, bool) {
 	for {
 		s.mu.Lock()
