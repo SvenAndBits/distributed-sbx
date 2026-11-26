@@ -8,6 +8,22 @@ SSH connections go from the operator's machine to hubd, through the node's tunne
 server in the topic's sandbox. The helper is the SSH `ProxyCommand` for each topic; SSH itself runs
 between the operator's machine and the sandbox.
 
+## Install
+
+The helper is a formula in the Homebrew tap, for macOS 26 or later. `distributed-doctor install`
+does not install it.
+
+```sh
+brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
+brew install distributed-claude-desktop
+distributed-claude-desktop login --hub https://hub.example.com
+brew services start distributed-claude-desktop
+```
+
+The service runs `distributed-claude-desktop sync` as the logged-in user and logs to `$(brew
+--prefix)/var/log/distributed-claude-desktop.log`. `distributed-doctor update` upgrades the formula
+with the other components and restarts the service when it is running.
+
 ## Log in
 
 ```sh
@@ -29,7 +45,23 @@ configuration and Claude Desktop's host list.
 whether `~/.ssh/config` includes the helper's configuration. `status --json` prints the same as
 JSON. It exits with status 1 when the helper is not logged in or the login has expired.
 
-`logout` closes the hub session and removes everything the helper wrote.
+`logout` closes the hub session and removes everything the helper wrote. The service may keep
+running: from the moment `logout` starts, `sync` writes nothing and waits for the next `login`.
+`logout` first renames `credentials.json` to `logging-out.json`; a `logout` that stops part way can
+be run again, and `login` refuses until it has finished.
+
+## Doctor checks
+
+On a Mac with the helper installed, `distributed-doctor check` reports:
+
+| Check                        | Warns when                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `install.version-skew`       | The helper's version differs from the other installed components' (a failure, as for any of them). |
+| `claude-desktop.login`       | The helper is not logged in, its login has ended, or it ends within 5 days.                        |
+| `claude-desktop.ssh-include` | `~/.ssh/config` lacks the helper's `Include` block.                                                |
+| `claude-desktop.service`     | The Homebrew service `distributed-claude-desktop` is not running.                                  |
+
+Without the helper, the doctor reports it as not installed and makes no finding.
 
 ## Topics in Claude Desktop
 
