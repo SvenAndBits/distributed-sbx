@@ -51,13 +51,11 @@ func (r TopicResources) Identities() []string {
 //
 // A topic with neither holds nothing to reattach to and nothing this node will
 // restore from. A stopped sandbox with no snapshot still holds its disk: a
-// running topic whose VM the node's service stop or a host reboot ended, or a
-// hard reset or deletion interrupted between its halves (Manager.deleteSteps).
-// It is reported as Stopped so the node can say so, and is otherwise treated
-// as absent: what happens to it is that the topic's next create reaps the
-// remnant and boots fresh, or its next soft reset captures it. Whether it
-// should be restored instead is SBX-16 and SBX-19's question rather than this
-// function's; inventory_test.go says why it is worth asking.
+// running topic whose VM a crash, a kill or a host reboot ended, or a hard
+// reset or deletion interrupted between its halves (Manager.deleteSteps). The
+// names cannot tell the two apart, so it is reported as Stopped and never as
+// Archived; the node decides from its prepared marks and lifecycle custody
+// (node.Node.stoppedAsArchived), and its next soft reset captures the disk.
 type Reconciled struct {
 	// Topic is the topic id, read back out of the name the resource carries.
 	Topic      string
@@ -71,9 +69,9 @@ type Reconciled struct {
 	// the caller that finds no other evidence the boot finished has somewhere
 	// to send it that is not a hard reset.
 	Snapshot bool
-	// Stopped is true for a stopped sandbox with no snapshot: nothing to
-	// reattach to or restore from. It is reported, never attached, archived or
-	// restored, so the node can log the topic rather than drop it silently.
+	// Stopped is true for a stopped sandbox with no snapshot. It is never
+	// attached or archived here: whether its disk is a sandbox the operator
+	// still has or one a deletion was removing is the node's to decide.
 	Stopped bool
 }
 

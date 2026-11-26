@@ -154,7 +154,20 @@ type Node struct {
 	vaultNetwork       VaultNetworkReporter
 	// vaultStopped is guarded by prepMu, like the ephemeral preparation bindings.
 	vaultStopped bool
-	mcpForward   MCPForwarder
+	// stoppingSandboxes is set by StopSandboxes, under prepMu: the node is
+	// exiting and accepts no lifecycle command that could boot a VM.
+	stoppingSandboxes bool
+	// lifecycleInFlight counts, per topic and under prepMu, the lifecycle
+	// commands taken past the stoppingSandboxes check whose work has not
+	// ended. StopSandboxes stops these topics too, once their work ends.
+	lifecycleInFlight map[string]*lifecycleCommands
+	// beforeLifecycleOperationLock and awaitingLifecycleCommands are test
+	// seams, nil outside tests: the first runs in a lifecycle command's
+	// goroutine before it takes the topic's operation lock, the second when
+	// a shutdown stop starts waiting for a topic's lifecycle commands.
+	beforeLifecycleOperationLock func(topic string)
+	awaitingLifecycleCommands    func(topic string)
+	mcpForward                   MCPForwarder
 	// browserReport hands guest browser requests to hubd. Set by UseBrowser.
 	browserReport BrowserReporter
 

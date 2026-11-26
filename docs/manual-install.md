@@ -36,7 +36,9 @@ Override systemd resource settings with a drop-in for the selected unit.
 
 `distributed-doctor update` moves an installed package to a release: a daemon is restarted in the
 scope that runs it, and one nothing runs stays stopped. An env file you edited under
-`/etc/distributed` is kept as it is.
+`/etc/distributed` is kept as it is. Restarting the node, by the update, a package upgrade or by
+hand, stops its running topics first; they show **Stopped** until **Start**
+([Node restarts and reboots](sandboxing.md#node-restarts-and-reboots)).
 
 On macOS there are no units and no `.deb`. Both daemons install from the Homebrew tap, whose
 formulae download through `gh`:

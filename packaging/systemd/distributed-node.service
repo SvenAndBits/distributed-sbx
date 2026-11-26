@@ -10,6 +10,9 @@ Description=distributed-sbx node
 Documentation=https://github.com/SvenAndBits/distributed-sbx
 After=network-online.target
 Wants=network-online.target
+# Ordering only: on a machine that runs both, the node stops before the hub, so
+# the hub hears which topics the node stopped.
+After=distributed-hubd.service
 
 [Service]
 Type=simple
@@ -46,6 +49,16 @@ EnvironmentFile=-/etc/distributed/node.env
 ExecStart=/usr/bin/distributed-node serve
 Restart=always
 RestartSec=1
+
+# On stop, SIGTERM goes to the node alone. It stops every sandbox VM it runs,
+# in parallel and bounded at 60 seconds, so each guest shuts down and flushes
+# its disk, captures the disk into the topic's snapshot and reports the topic
+# stopped to the hub, then exits. Whatever is left in the unit's cgroup after
+# that, a VM that did not stop in time included, is killed. The timeout covers
+# the VM stops, the hub's acknowledgement and the node's own teardown; a VM
+# killed here comes back stopped on the next start (IDL 0112).
+KillMode=mixed
+TimeoutStopSec=120
 
 # Give the node more CPU time than ordinary services under load.
 CPUWeight=1000

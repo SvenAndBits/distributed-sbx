@@ -285,3 +285,36 @@ func TestTheInventoryRouteAnswersTheHubsQuery(t *testing.T) {
 		t.Fatalf("inventory = %+v", inventory.Reports)
 	}
 }
+
+// A command that arrives while the node stops its sandboxes to exit gets no
+// answer at all: any status is a refusal the hub fails the operation over,
+// while a dropped request is a delivery it repeats once the node is back.
+func TestALifecycleCommandIsDroppedWhileTheNodeStopsItsSandboxes(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	dir := checkoutOf(t, root, "payments-api", commandConfig)
+	store := &node.AcceptanceStore{Dir: filepath.Join(t.TempDir(), "lifecycle")}
+	api := nodeAPI(t, &projects.Checkout{Dir: root})
+	useReadySandbox(t, api.Node)
+	api.Node.UseLifecycleCustody(store, nil)
+	server := httptest.NewServer(api.Handler())
+	t.Cleanup(server.Close)
+	raw, err := json.Marshal(command(dir, "opn_late", protocol.OperationPrepare))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.Node.StopSandboxes(t.Context())
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/topic-lifecycle", strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	if resp, err := server.Client().Do(req); err == nil {
+		_ = resp.Body.Close()
+		t.Fatalf("the command was answered with %d, want no answer", resp.StatusCode)
+	}
+	if record, found, err := store.Read("tpc_1"); err != nil || found {
+		t.Fatalf("the command was taken into custody: %+v, %v", record, err)
+	}
+}

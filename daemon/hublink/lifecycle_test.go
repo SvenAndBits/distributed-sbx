@@ -3,6 +3,7 @@ package hublink
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"sync/atomic"
@@ -174,5 +175,43 @@ func assertLifecycleDrained(t *testing.T, reporter *LifecycleReporter, topicID s
 			t.Fatalf("the acknowledged report for %s is still pending", topicID)
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// Drain is what an exiting node waits on: it returns once the hub has
+// acknowledged every pending report, and gives up with the count when its
+// context ends first.
+func TestLifecycleIdleStopReporterDrains(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	uplink := &tunnel.Uplink{}
+	reporter := NewLifecycleIdleStopReporter(ctx, NewControl(uplink), uplink, nil)
+	t.Cleanup(reporter.Close)
+	if err := reporter.Drain(ctx); err != nil {
+		t.Fatalf("Drain with nothing pending: %v", err)
+	}
+	reporter.Report(protocol.LifecycleIdleStopReport{
+		TopicID: "tpc_vm", Generation: 2, Daemon: "ins_1", Seq: 1, ObservedOperationID: "opn_1",
+	})
+
+	// Disconnected: nothing can be acknowledged.
+	short, stop := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer stop()
+	if err := reporter.Drain(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Drain while disconnected = %v, want the deadline", err)
+	}
+
+	_, _ = connectReportTunnel(t, ctx, uplink, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	waitCtx, waitCancel := context.WithTimeout(ctx, lifecycleTestTimeout)
+	defer waitCancel()
+	if err := reporter.Drain(waitCtx); err != nil {
+		t.Fatalf("Drain after the tunnel came up: %v", err)
+	}
+	reporter.mu.Lock()
+	defer reporter.mu.Unlock()
+	if len(reporter.pending) != 0 {
+		t.Fatalf("pending after Drain = %+v", reporter.pending)
 	}
 }

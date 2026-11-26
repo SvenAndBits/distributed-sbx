@@ -558,7 +558,13 @@ func (s *Store) ApplyLifecycleReconcile(
 			)
 		}
 
+		// Caller validation: the cleanup proof is checked against the manifest
+		// only while the report can complete the operation. Completion clears
+		// the manifest, and a restarted node keeps reporting the completed
+		// operation's proof as its last-applied evidence; checking that copy
+		// again would drop the whole report, environment evidence included.
 		if report.Outcome == lifecycle.StatusSucceeded && row.Op != nil && (row.Op.Kind == lifecycle.KindRecreate || row.Op.Kind == lifecycle.KindSuspend || row.Op.Kind == lifecycle.KindDeleteDockerData) &&
+			(row.Op.Status == lifecycle.StatusAccepted || row.Op.Status == lifecycle.StatusRunning) &&
 			report.OperationID == row.Op.ID && report.Generation == row.Op.Generation {
 			if err := validateRecreateCleanup(
 				row.RecreateCleanup, report.Cleanup, topicID, row.Op.ID, row.Op.Generation,
@@ -575,10 +581,16 @@ func (s *Store) ApplyLifecycleReconcile(
 			if row.Op == nil || report.OperationID != row.Op.ID || report.Generation != row.Generation {
 				return LifecycleSnapshot{}, lifecycle.ErrStaleReport
 			}
-			if err := persistStorageObservation(ctx, tx, topicID, report.Generation, report.SandboxStorage); err != nil {
+			// A restarted node reports the observation its last operation
+			// recorded, which periodic samples have usually superseded. Only the
+			// observation is history then; the report's evidence still applies.
+			switch err := persistStorageObservation(ctx, tx, topicID, report.Generation, report.SandboxStorage); {
+			case err == nil:
+				changed = true
+			case errors.Is(err, lifecycle.ErrStaleReport):
+			default:
 				return LifecycleSnapshot{}, err
 			}
-			changed = true
 		}
 		if row.Op != nil && next.Op != nil && row.Op.Status != next.Op.Status && next.Op.Status == lifecycle.StatusSucceeded && next.Op.Kind == lifecycle.KindDeleteDockerData {
 			if err := completeDockerPurge(ctx, tx, topicID, report.Cleanup.CompletedAt); err != nil {

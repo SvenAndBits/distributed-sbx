@@ -60,8 +60,11 @@ const shutdownGrace = 5 * time.Second
 const reportTimeout = 5 * time.Second
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	ctx, stop := shutdownSignals(signals, func() { signal.Stop(signals) })
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	signal.Stop(signals)
 	stop()
 
 	if err != nil {
@@ -312,15 +315,19 @@ func serve(ctx context.Context, opts options, out *output) error {
 	var noticeReporter *hublink.NoticeReporter
 	var noticeReporting func(protocol.Notice)
 	var control *hublink.Control
+	// The hub link and its reporters outlive the signal: the node stops its
+	// sandbox VMs after it and reports them stopped before the tunnel closes.
+	hubCtx, stopHub := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopHub()
 	if hub != "" {
 		control = hublink.NewControl(uplink)
 		denialReporter = hublink.NewDenialReporter(ctx, control, uplink, slog.Default())
 		denialReporting = denialReporter.Report
 		networkAppliedReporter = hublink.NewNetworkAppliedReporter(ctx, control, uplink, slog.Default())
 		networkAppliedReporting = networkAppliedReporter.Report
-		lifecycleReporter = hublink.NewLifecycleReporter(ctx, control, uplink, slog.Default())
+		lifecycleReporter = hublink.NewLifecycleReporter(hubCtx, control, uplink, slog.Default())
 		lifecycleReporting = lifecycleReporter.Report
-		lifecycleIdleStopReporter = hublink.NewLifecycleIdleStopReporter(ctx, control, uplink, slog.Default())
+		lifecycleIdleStopReporter = hublink.NewLifecycleIdleStopReporter(hubCtx, control, uplink, slog.Default())
 		lifecycleIdleStopReporting = lifecycleIdleStopReporter.Report
 		storageReporter = hublink.NewSandboxStorageReporter(ctx, control, uplink, slog.Default())
 		storageReporting = storageReporter.Report
@@ -775,7 +782,7 @@ func serve(ctx context.Context, opts options, out *output) error {
 		}
 
 		go func() {
-			if err := link.Run(ctx); err != nil {
+			if err := link.Run(hubCtx); err != nil {
 				slog.Error("the hub link stopped", "error", err)
 			}
 		}()
@@ -872,18 +879,27 @@ func serve(ctx context.Context, opts options, out *output) error {
 		}()
 	}
 
+	var serveErr error
 	select {
 	case err := <-errc:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("serve: %w", err)
+			serveErr = fmt.Errorf("serve: %w", err)
 		}
 	case <-ctx.Done():
 	}
 
-	// WithoutCancel, because by this point ctx is usually already cancelled —
+	// Every way out stops the VMs: the service manager kills what is left in
+	// the unit once the node has exited.
+	stopSandboxes(ctx, n, lifecycleIdleStopReporter)
+	stopHub()
+	if serveErr != nil {
+		return serveErr
+	}
+
+	// untilAborted, because by this point ctx is usually already cancelled —
 	// that is why we are shutting down — and the grace period still needs to
-	// run.
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownGrace)
+	// run, unless a second signal ends it.
+	shutdownCtx, cancel := untilAborted(ctx, shutdownGrace)
 	defer cancel()
 
 	// Both are shut down and the two errors joined. Returning on the guest
@@ -901,6 +917,31 @@ func serve(ctx context.Context, opts options, out *output) error {
 	}
 
 	return guestErr
+}
+
+// shutdownReportBudget bounds how long an exiting node waits for the hub to
+// acknowledge the topics it stopped. A hub that does not answer learns their
+// state from the reconnect inventory instead.
+const shutdownReportBudget = 5 * time.Second
+
+// stopSandboxes stops every ready sandbox VM before the node exits, bounded by
+// node.ShutdownStopBudget, and waits for the hub to take the stopped reports.
+// A second signal ends both waits at once (shutdownSignals).
+// The service units allow for both bounds before they kill what is left
+// (IDL 0112).
+func stopSandboxes(ctx context.Context, n *node.Node, reports *hublink.LifecycleIdleStopReporter) {
+	stopCtx, stop := untilAborted(ctx, node.ShutdownStopBudget())
+	n.StopSandboxes(stopCtx)
+	stop()
+	if reports == nil {
+		return
+	}
+	drainCtx, drained := untilAborted(ctx, shutdownReportBudget)
+	defer drained()
+	if err := reports.Drain(drainCtx); err != nil {
+		slog.Warn("the hub did not acknowledge every stopped topic before the node exits; it reads their state when the node reconnects",
+			"error", err)
+	}
 }
 
 // reapOnceConnected runs SBX-19's startup reap as soon as this node has

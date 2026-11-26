@@ -9,6 +9,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/fleetagent"
 	"github.com/SvenAndBits/distributed-sbx/fleet"
@@ -18,8 +19,9 @@ import (
 
 type fleetBridge struct {
 	SSHAgentBridge
-	peer   *fleetagent.Peer
-	broker *fleetagent.Broker
+	peer      *fleetagent.Peer
+	broker    *fleetagent.Broker
+	peerClose sync.Once
 }
 
 func (b *fleetBridge) Configure(ctx context.Context, targets []fleet.Target) (string, error) {
@@ -33,7 +35,15 @@ func (b *fleetBridge) Configure(ctx context.Context, targets []fleet.Target) (st
 func (b *fleetBridge) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), fleetagent.MetadataTimeout)
 	defer cancel()
-	return errors.Join(b.broker.Close(ctx), b.peer.Close(), b.SSHAgentBridge.Close())
+	// Broker retirements are host-side SSH sessions: one that failed to close
+	// may still be open, so every Close reports it again.
+	brokerErr := b.broker.Close(ctx)
+	// The peer keeps its stream's failure, which a later Close would repeat
+	// although the stream is closed. Its outcome is reported by the first
+	// Close; the shared SSH bridge reports what remains unconfirmed.
+	var peerErr error
+	b.peerClose.Do(func() { peerErr = b.peer.Close() })
+	return errors.Join(brokerErr, peerErr, b.SSHAgentBridge.Close())
 }
 
 // StartFleetAgent reuses SSH's runtime lease and verified helper-exit cleanup,

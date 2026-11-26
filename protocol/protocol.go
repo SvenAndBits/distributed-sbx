@@ -1126,8 +1126,8 @@ type LifecycleEvidence string
 const (
 	// LifecycleEvidenceReady is a running VM plus matching prepared record.
 	LifecycleEvidenceReady LifecycleEvidence = "ready"
-	// LifecycleEvidenceStopped is a matching prepared record plus snapshot
-	// and no VM.
+	// LifecycleEvidenceStopped is a matching prepared record and no running
+	// VM: the disk is a snapshot, a stopped VM, or both.
 	LifecycleEvidenceStopped LifecycleEvidence = "stopped"
 	// LifecycleEvidenceContradictory is named evidence proving neither usable
 	// form.

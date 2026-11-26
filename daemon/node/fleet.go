@@ -229,7 +229,16 @@ func (n *Node) retireFleetBinding(ctx context.Context, identity string, held *to
 	var result error
 	if held.bridge != nil {
 		if err := held.bridge.Close(); err != nil {
-			result = fmt.Errorf("close Fleet guest bridge: %w", err)
+			// A guest side that was already gone left nothing of the bridge to
+			// release, and the VM stop that follows ends the guest. Keeping the
+			// binding would fail every later Restart, Stop or Delete with this
+			// error; the binding is retired and the error logged.
+			if vm.OnlyGuestGone(err) {
+				topic, _, _ := protocol.ParseTopicResourceIdentity(identity)
+				n.log().Warn("Fleet guest bridge was already closed on the guest side", "topic", topic, "error", err)
+			} else {
+				result = fmt.Errorf("close Fleet guest bridge: %w", err)
+			}
 		}
 	}
 	if result == nil {

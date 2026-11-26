@@ -3,14 +3,18 @@ package node
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
 	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
 	"github.com/SvenAndBits/distributed-sbx/fleet"
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 	"github.com/SvenAndBits/distributed-sbx/sshkeys"
@@ -258,5 +262,74 @@ func TestTopicFleetListServesTheVaultBearersTopicGeneration(t *testing.T) {
 	n.prep["mine"] = &sandboxPrep{status: prepReady, generation: 4}
 	if _, err := n.TopicFleetList(t.Context(), bearer); !errors.Is(err, ErrVaultUnauthorized) {
 		t.Fatalf("retired bearer: %v", err)
+	}
+}
+
+// stickyFleetClose stands in for the guest Fleet helper, which needs a booted
+// VM: every Close returns the same error, as a bridge that keeps its first
+// close's outcome does.
+type stickyFleetClose struct {
+	closingFleetBridge
+	err    error
+	closes atomic.Int32
+}
+
+func (b *stickyFleetClose) Close() error { b.closes.Add(1); return b.err }
+
+// fleetCloseNode holds one topic's Git and Fleet bindings, as a ready topic
+// with Fleet access does, and records the node's log.
+func fleetCloseNode(bridge vm.FleetAgentBridge) (*Node, *strings.Builder, string) {
+	identity := protocol.TopicResourceIdentity("topic", 7)
+	started := make(chan struct{})
+	close(started)
+	sshHeld := &topicSSH{started: started, bridge: &closingFleetBridge{unknownSSHCleanup: unknownSSHCleanup{done: started}}}
+	fleetHeld := &topicFleet{started: started, sshOwner: sshHeld, bridge: bridge}
+	logged := &strings.Builder{}
+	n := &Node{
+		cfg:           Config{Logger: slog.New(slog.NewTextHandler(logged, nil))},
+		sshBindings:   map[string]*topicSSH{identity: sshHeld},
+		fleetBindings: map[string]*topicFleet{identity: fleetHeld},
+	}
+	return n, logged, identity
+}
+
+// guestGoneRead is the error the observed Restart failure carried: the Fleet
+// peer's read hit end of stream after its connection's SDK handle was released.
+func guestGoneRead() error {
+	return fmt.Errorf("fleet agent: %w", &vm.GuestGone{Cause: errors.New("microsandbox: guest TCP read status: unknown sandbox handle: 12")})
+}
+
+func TestFleetRestartRetiresABridgeWhoseGuestSideIsGone(t *testing.T) {
+	bridge := &stickyFleetClose{err: guestGoneRead()}
+	n, logged, identity := fleetCloseNode(bridge)
+	if err := n.retireSSH(t.Context(), identity); err != nil {
+		t.Fatalf("first Restart failed on a bridge whose guest side is gone: %v", err)
+	}
+	if n.sshHeld(identity) {
+		t.Fatal("the Restart kept the bindings of a bridge whose guest side is gone")
+	}
+	// The next Restart finds nothing left to close and is not failed again.
+	if err := n.retireSSH(t.Context(), identity); err != nil {
+		t.Fatalf("second Restart: %v", err)
+	}
+	if bridge.closes.Load() != 1 {
+		t.Fatalf("bridge closed %d times, want 1", bridge.closes.Load())
+	}
+	if warnings := strings.Count(logged.String(), "level=WARN"); warnings != 1 || !strings.Contains(logged.String(), "topic=topic") || !strings.Contains(logged.String(), "unknown sandbox handle") {
+		t.Fatalf("want one WARN naming the topic and the residual error, logged:\n%s", logged)
+	}
+}
+
+func TestFleetRestartKeepsABridgeWhoseHostSideFailedToClose(t *testing.T) {
+	hostSide := errors.New("close Fleet SSH session: connection still open")
+	bridge := &stickyFleetClose{err: errors.Join(guestGoneRead(), hostSide)}
+	n, _, identity := fleetCloseNode(bridge)
+	for range 2 {
+		if err := n.retireSSH(t.Context(), identity); !errors.Is(err, hostSide) {
+			t.Fatalf("host-side close failure was not reported: %v", err)
+		}
+		if !n.sshHeld(identity) {
+			t.Fatal("host-side close failure lost the binding's custody")
+		}
 	}
 }

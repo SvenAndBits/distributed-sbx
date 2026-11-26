@@ -3,6 +3,7 @@ package hublink
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -42,6 +43,8 @@ type outbox[T any] struct {
 	mu      sync.Mutex
 	next    uint64
 	pending map[string]pendingOutbox[T]
+	// emptied is closed, and replaced, whenever pending becomes empty.
+	emptied chan struct{}
 }
 
 type pendingOutbox[T any] struct {
@@ -70,6 +73,7 @@ func newPreparedOutbox[T any](
 		wake: make(chan struct{}, 1), done: make(chan struct{}),
 		send: send, key: key, what: what, prepare: prepare,
 		pending: make(map[string]pendingOutbox[T]),
+		emptied: make(chan struct{}),
 	}
 	go o.run(ctx)
 
@@ -83,6 +87,26 @@ func (o *outbox[T]) Report(report T) {
 	o.pending[o.key(report)] = pendingOutbox[T]{version: o.next, report: report}
 	o.mu.Unlock()
 	o.signal()
+}
+
+// Drain waits until the Hub has acknowledged or rejected every pending
+// report, or ctx ends. An exiting node calls it so its last reports leave
+// before the tunnel closes.
+func (o *outbox[T]) Drain(ctx context.Context) error {
+	for {
+		o.mu.Lock()
+		pending := len(o.pending)
+		emptied := o.emptied
+		o.mu.Unlock()
+		if pending == 0 {
+			return nil
+		}
+		select {
+		case <-emptied:
+		case <-ctx.Done():
+			return fmt.Errorf("%d %s pending: %w", pending, o.what, ctx.Err())
+		}
+	}
 }
 
 // Close stops the outbox after the node has stopped producing reports.
@@ -204,5 +228,9 @@ func (o *outbox[T]) discard(delivered pendingOutbox[T]) {
 	current, exists := o.pending[o.key(delivered.report)]
 	if exists && current.version == delivered.version {
 		delete(o.pending, o.key(delivered.report))
+		if len(o.pending) == 0 {
+			close(o.emptied)
+			o.emptied = make(chan struct{})
+		}
 	}
 }
