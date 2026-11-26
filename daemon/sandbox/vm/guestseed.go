@@ -233,9 +233,18 @@ aside=$3
 if [ -L "$target" ]; then
   target=$(readlink -f -- "$target") || { echo "cannot resolve the symbolic link $1" >&2; exit 1; }
 fi
+# Disk integrity: mv would move the temporary file into a directory and report
+# success; the target must be a file.
+if [ -d "$target" ]; then
+  echo "$1 is a directory" >&2
+  exit 1
+fi
 dir=$(dirname -- "$target")
 umask 077
 mkdir -p -- "$dir"
+# Disk integrity: a VM killed mid-write leaves its temporary file behind. The
+# seeds of one VM run one after another, so none is in use now.
+rm -f -- "$dir"/.distributed-seed.*
 tmp=$(mktemp "$dir/.distributed-seed.XXXXXX")
 trap '[ -z "$tmp" ] || rm -f -- "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM

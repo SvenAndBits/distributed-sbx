@@ -339,3 +339,173 @@ func TestGuestFileWriteKeepsAnEarlierMovedAsideFile(t *testing.T) {
 		}
 	}
 }
+
+// A temporary file an earlier write left behind, as a VM killed mid-write
+// does, is removed by the next write beside it.
+func TestGuestFileWriteRemovesStaleTemporaryFiles(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "doc.json")
+	stale := filepath.Join(dir, ".distributed-seed.AbC123")
+	if err := os.WriteFile(stale, []byte("half a docu"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if out, err := runGuestFileWrite(t, target, 2, "", []byte(`{}`)); err != nil {
+		t.Fatalf("write: %v: %s", err, out)
+	}
+	if _, err := os.Lstat(stale); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the stale temporary file survived: %v", err)
+	}
+	if leftovers, _ := filepath.Glob(filepath.Join(dir, ".distributed-seed.*")); len(leftovers) != 0 {
+		t.Errorf("temporary files left behind: %v", leftovers)
+	}
+}
+
+// A target that is a directory, directly or through a symbolic link, is
+// refused with the script's own message; mv would otherwise move the file into
+// it and succeed. Nothing is left behind.
+func TestGuestFileWriteRefusesADirectoryTarget(t *testing.T) {
+	for _, viaLink := range []bool{false, true} {
+		name := "direct"
+		if viaLink {
+			name = "symlink"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			target := filepath.Join(dir, "doc.json")
+			if viaLink {
+				real := filepath.Join(dir, "real")
+				if err := os.Mkdir(real, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(real, target); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Mkdir(target, 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			out, err := runGuestFileWrite(t, target, 2, "", []byte(`{}`))
+			if err == nil {
+				t.Fatalf("a directory target succeeded: %s", out)
+			}
+			if !strings.Contains(out, target+" is a directory") {
+				t.Errorf("output %q does not say the target is a directory", out)
+			}
+			inside, _ := filepath.Glob(filepath.Join(dir, "*", "*"))
+			hidden, _ := filepath.Glob(filepath.Join(dir, "*", ".distributed-seed.*"))
+			stray, _ := filepath.Glob(filepath.Join(dir, ".distributed-seed.*"))
+			if len(inside)+len(hidden)+len(stray) != 0 {
+				t.Errorf("files left behind: %v %v %v", inside, hidden, stray)
+			}
+		})
+	}
+}
+
+// A dangling symbolic link whose directory exists gets its file created
+// through the link; one into a missing directory is an error and nothing
+// changes.
+func TestGuestFileWriteThroughADanglingSymlink(t *testing.T) {
+	dir := t.TempDir()
+	dotfiles := filepath.Join(dir, "dotfiles")
+	if err := os.Mkdir(dotfiles, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(dotfiles, "claude.json")
+	link := filepath.Join(dir, ".claude.json")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	content := []byte(`{"seeded":true}` + "\n")
+	if out, err := runGuestFileWrite(t, link, len(content), "", content); err != nil {
+		t.Fatalf("write: %v: %s", err, out)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link was replaced: %v %v", info, err)
+	}
+	if body, _ := os.ReadFile(real); string(body) != string(content) {
+		t.Errorf("the linked file holds %q", body)
+	}
+
+	missing := filepath.Join(dir, "missing", "claude.json")
+	hole := filepath.Join(dir, ".other.json")
+	if err := os.Symlink(missing, hole); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runGuestFileWrite(t, hole, len(content), "", content)
+	if err == nil {
+		t.Fatalf("a link into a missing directory succeeded: %s", out)
+	}
+	if !strings.Contains(out, "cannot resolve the symbolic link") {
+		t.Errorf("output %q does not name the unresolvable link", out)
+	}
+	if _, err := os.Lstat(filepath.Dir(missing)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the missing directory was created: %v", err)
+	}
+}
+
+// A document that is JSON null or an array is not an object: both are
+// malformed, are moved aside byte for byte, and are replaced by a new document.
+func TestSeedJSONTreatsNullAndArrayDocumentsAsMalformed(t *testing.T) {
+	for _, original := range []string{"null", "[1, 2]"} {
+		t.Run(original, func(t *testing.T) {
+			guest := &hostSeedGuest{dir: t.TempDir()}
+			path := filepath.Join(guest.dir, "doc.json")
+			if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			notices := &recordedNotices{}
+
+			err := seedJSON(t.Context(), guest, path, "doc.json", notices.report, func(document map[string]any) {
+				document["seeded"] = true
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			moved, _ := filepath.Glob(path + ".malformed-*")
+			if len(moved) != 1 {
+				t.Fatalf("moved-aside files: %v, want one", moved)
+			}
+			if kept, _ := os.ReadFile(moved[0]); string(kept) != original {
+				t.Errorf("moved-aside file holds %q, want %q", kept, original)
+			}
+			if readJSON(t, path)["seeded"] != true {
+				t.Error("the new document was not seeded")
+			}
+			if len(notices.progress) != 1 || notices.progress[0].Notice == nil {
+				t.Errorf("reports are %+v, want one notice", notices.progress)
+			}
+		})
+	}
+}
+
+// The Docker configuration and an OAuth seed go through the same seedJSON as
+// the Claude documents, so a malformed one moved aside reaches the progress
+// report as a notice naming the seed and the moved file.
+func TestMovedAsideDockerAndOAuthSeedsReachTheProgressReport(t *testing.T) {
+	for _, name := range []string{dockerConfigPath, "OAuth seed ~/.codex/auth.json"} {
+		t.Run(name, func(t *testing.T) {
+			guest := &hostSeedGuest{dir: t.TempDir()}
+			path := filepath.Join(guest.dir, "doc.json")
+			if err := os.WriteFile(path, []byte(`{"broken":`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			notices := &recordedNotices{}
+
+			if err := seedJSON(t.Context(), guest, path, name, notices.report, func(map[string]any) {}); err != nil {
+				t.Fatal(err)
+			}
+			moved, _ := filepath.Glob(path + ".malformed-*")
+			if len(moved) != 1 {
+				t.Fatalf("moved-aside files: %v, want one", moved)
+			}
+			if len(notices.progress) != 1 || notices.progress[0].Notice == nil {
+				t.Fatalf("reports are %+v, want one notice", notices.progress)
+			}
+			notice := notices.progress[0].Notice
+			if notice.Key != "malformed:"+name || !strings.Contains(notice.Title, name) || !strings.Contains(notice.Detail, moved[0]) {
+				t.Errorf("notice is %+v", notice)
+			}
+		})
+	}
+}
