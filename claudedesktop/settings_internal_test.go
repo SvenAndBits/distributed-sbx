@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -277,6 +278,44 @@ func TestSettingsWriteKeepsAConcurrentEdit(t *testing.T) {
 	}
 	if edits != 2 {
 		t.Fatalf("recomputed %d times, want once after the edit", edits)
+	}
+}
+
+// The file is read again after the new content is staged on disk, right
+// before the rename: an edit saved while the temporary file was written is
+// kept, and the abandoned temporary file is removed.
+func TestSettingsWriteKeepsAnEditSavedAfterTheTemporaryFile(t *testing.T) {
+	t.Parallel()
+	paths := testPaths(t)
+	writeSettingsFile(t, paths, "{\n  \"theme\": \"dark\"\n}\n")
+	entries := []Entry{{ID: EntryID("abcd0123", "tpc_one"), Name: "One", SSHHost: Alias("abcd0123", "tpc_one")}}
+	staged := 0
+	wrote, err := writeSettings(paths, EntryPrefix("abcd0123"), entries, func() {
+		staged++
+		temporary, err := filepath.Glob(filepath.Join(paths.ClaudeDir(), ".settings.json.*"))
+		if err != nil || len(temporary) != 1 {
+			t.Errorf("temporary files when the rename is due: %v, %v; want one, written", temporary, err)
+		} else if got := readFile(t, temporary[0]); !strings.Contains(got, "tpc_one") {
+			t.Errorf("the temporary file holds %q, want the new content", got)
+		}
+		if staged == 1 {
+			if err := os.WriteFile(paths.Settings(), []byte("{\n  \"theme\": \"light\"\n}\n"), 0o640); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	if err != nil || !wrote {
+		t.Fatalf("write: %v, %v", wrote, err)
+	}
+	want := "{\n  \"theme\": \"light\",\n  \"sshConfigs\": [\n    {\n      \"id\": \"distributed-sbx/abcd0123/tpc_one\",\n      \"name\": \"One\",\n      \"sshHost\": \"dsbx-abcd0123-tpc_one\"\n    }\n  ]\n}\n"
+	if got := readFile(t, paths.Settings()); got != want {
+		t.Fatalf("settings = %q, want the edit and the entry %q", got, want)
+	}
+	if staged != 2 {
+		t.Fatalf("staged %d times, want twice: once before the edit, once after", staged)
+	}
+	if left, err := filepath.Glob(filepath.Join(paths.ClaudeDir(), ".settings.json.*")); err != nil || len(left) != 0 {
+		t.Fatalf("temporary files left: %v, %v", left, err)
 	}
 }
 

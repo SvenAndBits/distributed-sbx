@@ -14,28 +14,47 @@ import (
 // directory and a rename, so a reader sees the old or the new file, never a
 // part of one.
 func writeAtomic(path string, data []byte, mode fs.FileMode) error {
+	temp, err := stageFile(path, data, mode)
+	if err != nil {
+		return err
+	}
+	return commitFile(temp, path)
+}
+
+// stageFile writes data with mode into a synced temporary file next to path
+// and answers its name. commitFile renames it over path; os.Remove discards
+// it.
+func stageFile(path string, data []byte, mode fs.FileMode) (string, error) {
 	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return "", fmt.Errorf("write %s: %w", path, err)
 	}
 	name := temp.Name()
-	defer func() { _ = os.Remove(name) }() // gone after the rename; removes a failed write's file
-	if _, err := temp.Write(data); err != nil {
+	fail := func(err error) (string, error) {
 		_ = temp.Close()
-		return fmt.Errorf("write %s: %w", path, err)
+		_ = os.Remove(name) // the write failed; the partial file is of no use
+		return "", fmt.Errorf("write %s: %w", path, err)
+	}
+	if _, err := temp.Write(data); err != nil {
+		return fail(err)
 	}
 	if err := temp.Chmod(mode); err != nil {
-		_ = temp.Close()
-		return fmt.Errorf("write %s: %w", path, err)
+		return fail(err)
 	}
 	if err := temp.Sync(); err != nil {
-		_ = temp.Close()
-		return fmt.Errorf("write %s: %w", path, err)
+		return fail(err)
 	}
 	if err := temp.Close(); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		_ = os.Remove(name) // as above
+		return "", fmt.Errorf("write %s: %w", path, err)
 	}
-	if err := os.Rename(name, path); err != nil {
+	return name, nil
+}
+
+// commitFile renames the staged file temp over path.
+func commitFile(temp, path string) error {
+	if err := os.Rename(temp, path); err != nil {
+		_ = os.Remove(temp) // the rename failed; the staged file stays unused
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil

@@ -41,11 +41,14 @@ const settingsAttempts = 3
 
 // writeSettings makes the helper's entries in settings.json exactly entries
 // (none removes them all), and reports whether it wrote. It writes only when
-// the entries differ, atomically, with the file's mode. The file is read
-// again just before the rename; a change since the first read starts over
-// from the new content, so a concurrent edit is kept. beforeWrite, when set,
-// runs between the two reads.
-func writeSettings(paths Paths, prefix string, entries []Entry, beforeWrite func()) (bool, error) {
+// the entries differ, atomically, with the file's mode. The new content is
+// written and synced to a temporary file first; then the file is read again,
+// and only when it still holds what the content was computed from is the
+// temporary file renamed over it. A change in between starts over from the
+// new content, so a concurrent edit is kept; the window left is the re-read
+// and the rename. staged, when set, runs after the temporary file is written
+// and before the re-read.
+func writeSettings(paths Paths, prefix string, entries []Entry, staged func()) (bool, error) {
 	if _, err := os.Stat(paths.ClaudeDir()); errors.Is(err, fs.ErrNotExist) {
 		return false, ErrNoClaudeDir
 	} else if err != nil {
@@ -74,17 +77,23 @@ func writeSettings(paths Paths, prefix string, entries []Entry, beforeWrite func
 		if !changed {
 			return false, nil
 		}
-		if beforeWrite != nil {
-			beforeWrite()
-		}
-		again, _, err := readSettings(target)
+		temp, err := stageFile(target, updated, mode)
 		if err != nil {
 			return false, err
 		}
+		if staged != nil {
+			staged()
+		}
+		again, _, err := readSettings(target)
+		if err != nil {
+			_ = os.Remove(temp) // the update stops; the staged content is discarded
+			return false, err
+		}
 		if !bytes.Equal(again, data) || (again == nil) != (data == nil) {
+			_ = os.Remove(temp) // computed from content the file no longer holds
 			continue
 		}
-		if err := writeAtomic(target, updated, mode); err != nil {
+		if err := commitFile(temp, target); err != nil {
 			return false, err
 		}
 		return true, nil
