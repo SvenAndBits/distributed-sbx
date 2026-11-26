@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -37,13 +38,15 @@ import (
 // The guest sshd stream across the reverse tunnel. hubd's operator routes and
 // the node's API are the real handlers, each on a loopback socket; the tunnel
 // client is the tunnel-probe process, carrying the hub's requests to the node
-// API; a loopback echo server stands in for the guest's sshd behind the
-// node's relay seam, which is where a VM would be.
+// API; a loopback server stands in for the guest's sshd behind the node's
+// relay seam, which is where a VM would be.
 //
 // The tunnel has no flow control: a stream is dropped when more than 8 MiB is
 // queued for it, or more than 1 MiB with nothing taken for 5 seconds
-// (tunnel/client.go). An SFTP transfer is a long one-directional burst, so this
-// test sends far more than that, in both directions at once.
+// (tunnel/client.go). One test proves that a transfer far larger than those
+// bounds, in both directions at once, arrives intact when the guest reads as
+// fast as it is sent to. The other proves that a guest that stops reading gets
+// its stream dropped and the operator sees the stream close.
 
 // sshdTransfer is how much goes each way.
 const sshdTransfer = 32 << 20
@@ -83,32 +86,43 @@ func (loopbackRelay) DialContext(ctx context.Context, network, address string) (
 
 func (loopbackRelay) Close() error { return nil }
 
-func TestGuestSSHDStreamCarriesALargeTransferThroughTheTunnel(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-
-	// The guest's sshd: an echo server, so every byte sent comes back.
-	echo, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+// guestListener serves each connection to the stand-in guest sshd with serve.
+func guestListener(t *testing.T, serve func(net.Conn)) string {
+	t.Helper()
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = echo.Close() })
+	t.Cleanup(func() { _ = listener.Close() })
 	go func() {
 		for {
-			conn, err := echo.Accept()
+			conn, err := listener.Accept()
 			if err != nil {
 				return
 			}
 			go func() {
 				defer func() { _ = conn.Close() }()
-				_, _ = io.Copy(conn, conn)
+				serve(conn)
 			}()
 		}
 	}()
+	return listener.Addr().String()
+}
 
+func TestGuestSSHDStreamCarriesALargeTransferThroughTheTunnel(t *testing.T) {
+	t.Parallel()
+	// The guest's sshd: an echo server, so every byte sent comes back.
+	bothWays(t, openGuestSSHDStream(t, guestListener(t, func(conn net.Conn) { _, _ = io.Copy(conn, conn) })))
+}
+
+// openGuestSSHDStream runs a node whose guest sshd is at guest, hubd and the
+// tunnel-probe between them, and opens the operator's stream to the topic.
+func openGuestSSHDStream(t *testing.T, guest string) net.Conn {
+	t.Helper()
+	root := t.TempDir()
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// The node, its topic prepared through a lifecycle command.
-	n := sshdNode(t, root, sshdGuest{sshd: echo.Addr().String()}, quiet)
+	n := sshdNode(t, root, sshdGuest{sshd: guest}, quiet)
 	const nodeToken = "e2e-sshd-node-api"
 	nodeAPI := httptest.NewServer((&httpapi.Server{Node: n, Token: nodeToken, Logger: quiet}).Handler())
 	t.Cleanup(nodeAPI.Close)
@@ -184,10 +198,13 @@ func TestGuestSSHDStreamCarriesALargeTransferThroughTheTunnel(t *testing.T) {
 		}
 		t.Fatalf("open the stream: status %d: %v", status, err)
 	}
-	defer func() { _ = conn.CloseNow() }()
+	t.Cleanup(func() { _ = conn.CloseNow() })
 	conn.SetReadLimit(protocol.GuestSSHDFrameMost)
-	stream := websocket.NetConn(t.Context(), conn, websocket.MessageBinary)
+	return websocket.NetConn(t.Context(), conn, websocket.MessageBinary)
+}
 
+func bothWays(t *testing.T, stream net.Conn) {
+	t.Helper()
 	// Both directions at once, as an SFTP put and its acknowledgements run.
 	sent := sha256.New()
 	writeErr := make(chan error, 1)
@@ -225,6 +242,43 @@ func TestGuestSSHDStreamCarriesALargeTransferThroughTheTunnel(t *testing.T) {
 	}
 	if string(sent.Sum(nil)) != string(received.Sum(nil)) {
 		t.Fatal("the bytes that came back are not the bytes that went in")
+	}
+}
+
+// A guest that accepts the connection and never reads from it: the operator
+// keeps sending, the node's tunnel client queues what the node API cannot
+// take, and past the tunnel's ceiling the stream is dropped. The operator's
+// side sees the stream close instead of a write or read that never returns.
+// The ceiling, not the 5-second stall, ends it here: the operator never
+// pauses, so the queue passes 8 MiB within the stall; the stall branch itself
+// is covered by tunnel/stream_internal_test.go.
+func TestGuestSSHDStreamIsDroppedWhenTheGuestStopsReading(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	stream := openGuestSSHDStream(t, guestListener(t, func(net.Conn) { <-release }))
+
+	ended := make(chan error, 2)
+	go func() {
+		chunk := make([]byte, sshdChunk)
+		for {
+			if _, err := stream.Write(chunk); err != nil {
+				ended <- fmt.Errorf("write: %w", err)
+				return
+			}
+		}
+	}()
+	go func() {
+		_, err := stream.Read(make([]byte, 1))
+		ended <- fmt.Errorf("read: %w", err)
+	}()
+	select {
+	case err := <-ended:
+		// The guest never wrote, so the read ends only at the stream's end,
+		// and a write fails only on a closed stream.
+		t.Logf("operator side ended: %v", err)
+	case <-time.After(time.Minute):
+		t.Fatal("the stream to a guest that stopped reading was not dropped within a minute")
 	}
 }
 
