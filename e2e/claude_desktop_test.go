@@ -264,8 +264,10 @@ func TestClaudeDesktopHelperReachesATopicThroughTheHub(t *testing.T) {
 		t.Fatalf("settings.json: %v\n%s", err, settings)
 	}
 
+	// ssh and sftp read the operator's ~/.ssh/config, so they reach the
+	// topics through the Include block login added.
 	sshArgs := func(target string, extra ...string) []string {
-		return append([]string{"-F", paths.SSHConfig(), "-o", "BatchMode=yes", target}, extra...)
+		return append([]string{"-F", paths.UserSSHConfig(), "-o", "BatchMode=yes", target}, extra...)
 	}
 	sshRun := func(args ...string) (string, error) {
 		cmd := exec.CommandContext(t.Context(), "ssh", args...)
@@ -301,7 +303,7 @@ func TestClaudeDesktopHelperReachesATopicThroughTheHub(t *testing.T) {
 	if err := os.WriteFile(batch, fmt.Appendf(nil, "put %q %q\nget %q %q\n", local, remote, remote, back), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sftp := exec.CommandContext(t.Context(), "sftp", "-F", paths.SSHConfig(), "-o", "BatchMode=yes", "-b", batch, alias)
+	sftp := exec.CommandContext(t.Context(), "sftp", "-F", paths.UserSSHConfig(), "-o", "BatchMode=yes", "-b", batch, alias)
 	sftp.Env = env
 	if out, err := sftp.CombinedOutput(); err != nil {
 		t.Fatalf("sftp: %v\n%s", err, out)

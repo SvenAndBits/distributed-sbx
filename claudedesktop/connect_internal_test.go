@@ -133,3 +133,46 @@ func TestRecordAccessRefusesWhatIsNotOneKeyOrUser(t *testing.T) {
 		t.Fatalf("known_hosts = %q, want %q", got, want)
 	}
 }
+
+// A hub that answers 3xx is not followed: the bearer reaches only the hub
+// the operator named, on hub requests and on the stream's dial.
+func TestHubRedirectIsNotFollowed(t *testing.T) {
+	t.Parallel()
+	const topic = "tpc_redirected"
+	hostKey := testHostKey(t)
+	reached := make(chan string, 8)
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reached <- r.URL.Path + " " + r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(target.Close)
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == sshdPath(topic) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(protocol.GuestSSHDAccess{User: DefaultUser, HostKeys: []string{hostKey}}) // a failed write fails the test's connect
+			return
+		}
+		http.Redirect(w, r, target.URL+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(hub.Close)
+	paths := testPaths(t)
+	creds := loggedIn(t, paths, hub.URL)
+	if err := ensureKey(paths); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := newHubClient(creds.Hub, creds.Token).topics(t.Context())
+	var refused *HubError
+	if !errors.As(err, &refused) || refused.Status != http.StatusTemporaryRedirect {
+		t.Fatalf("overview through a redirect: %v, want the hub's 307", err)
+	}
+	var out bytes.Buffer
+	if err := Connect(t.Context(), paths, topic, DefaultUser, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "307") {
+		t.Fatalf("connect through a redirected stream: %v, want the hub's 307", err)
+	}
+	select {
+	case request := <-reached:
+		t.Fatalf("the redirect target received %q", request)
+	default:
+	}
+}
