@@ -354,9 +354,10 @@ func containerChecks(containers Containers) []Result {
 		// the daemon's socket: the account is outside the docker group.
 		if containers.User != "" && strings.Contains(strings.ToLower(containers.Trouble), "permission denied") {
 			reachable.Repair = &Repair{
-				What: "give " + containers.User + " access to Docker",
-				Command: fmt.Sprintf("only if a hubd container runs here: sudo usermod -aG docker %s, then log in again as %s",
+				What: fmt.Sprintf("only if a hubd container runs on this machine: add %s to the docker group, then log in again as %s",
 					containers.User, containers.User),
+				Command:        "sudo usermod -aG docker " + containers.User,
+				NeedsPrivilege: true,
 			}
 		}
 		results = append(results, reachable)

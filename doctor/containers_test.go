@@ -253,8 +253,11 @@ func TestADockerThatRefusesTheOperatorNamesTheAccountAndTheRemedy(t *testing.T) 
 	if !strings.Contains(finding.Expected, "also under sudo") {
 		t.Errorf("the finding does not say sudo does not change the account: %s", finding.Expected)
 	}
-	if finding.Repair == nil || !strings.Contains(finding.Repair.Command, "sudo usermod -aG docker evaluator") {
+	if finding.Repair == nil || finding.Repair.Command != "sudo usermod -aG docker evaluator" || !finding.Repair.NeedsPrivilege {
 		t.Fatalf("a refused account is not told how to get access: %+v", finding.Repair)
+	}
+	if !strings.Contains(finding.Repair.What, "only if a hubd container runs on this machine") {
+		t.Errorf("the repair does not say when it applies: %s", finding.Repair.What)
 	}
 	if finding.Repair.Apply != nil {
 		t.Error("fix would put the operator in the docker group without asking")
