@@ -32,6 +32,11 @@ ENV PATH="/opt/distributed/bin:${PATH}"
 # curl and certificates fetch them; unzip supports project archives. gh comes
 # from GitHub's own apt repository — the distribution's is years behind.
 #
+# openssh-server and bubblewrap serve remote sessions: the node starts sshd itself on a
+# loopback port, per guest. Nothing here starts it. The package's postinst generates host keys
+# and enables ssh.service and ssh.socket, so the keys are deleted in this same layer (each
+# guest generates its own, never one baked into a shared image) and both units are masked below.
+#
 # direnv is not on the strict contract and is deliberately not treated as if it
 # were: a guest without it is a guest where no checkout declares an environment,
 # which is an answer rather than a failure. It is here because this is the image
@@ -56,6 +61,10 @@ RUN apt-get update \
     less \
     nano \
     openssh-client \
+    openssh-server \
+    bubblewrap \
+    openssh-server \
+    bubblewrap \
     systemd-sysv \
     dbus \
     iptables \
@@ -74,7 +83,13 @@ RUN apt-get update \
     > /etc/apt/sources.list.d/github-cli.list \
   && apt-get update \
   && apt-get install -y --no-install-recommends gh \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*
+
+# openssh-server and bubblewrap serve remote sessions: the node starts sshd itself on a
+# loopback port, per guest. Nothing here starts it. The package's postinst generates host keys
+# and enables ssh.service and ssh.socket, so the keys are deleted (each guest generates its own,
+# never one baked into a shared image) and both units are masked below.
+RUN rm -f /etc/ssh/ssh_host_*
 
 # The tested GitLab CLI baseline is shared with devbox. Verify native upstream
 # archives rather than relying on a distribution's older glab package.
@@ -163,7 +178,7 @@ RUN printf '\n# The distributed-sbx prompt and checkout environment.\nexport STA
     > /usr/local/share/nushell/vendor/autoload/starship.nu \
   && chmod 0755 /usr/local/libexec/distributed-* \
   && ln -sfn /run /var/run \
-  && systemctl mask docker.service docker.socket containerd.service systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service \
+  && systemctl mask ssh.service ssh.socket docker.service docker.socket containerd.service systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service \
   && systemctl set-default multi-user.target
 
 # What this build resolved, recorded where a shell inside the guest can read
@@ -198,6 +213,8 @@ RUN mkdir -p /etc/distributed-sandbox \
   && nu_answer="$(nu --version)" \
   && starship_answer="$(starship --version)" \
   && ssh_answer="$(ssh -V 2>&1)" \
+  && bwrap_answer="$(bwrap --version)" \
+  && bwrap_answer="$(bwrap --version)" \
   && read -r claude_version <<<"$claude_answer" \
   && read -r opencode_version <<<"$opencode_answer" \
   && read -r gh_version <<<"$gh_answer" \
@@ -214,18 +231,24 @@ RUN mkdir -p /etc/distributed-sandbox \
     echo "docker-buildx-plugin=$buildx_answer"; \
     echo "git=$(git --version)"; \
     echo "openssh=$ssh_answer"; \
+    echo "bubblewrap=$bwrap_answer"; \
+    echo "bubblewrap=$bwrap_answer"; \
     echo "direnv=$(direnv version)"; \
     echo "fish=$fish_answer"; \
     echo "zsh=$zsh_answer"; \
     echo "nushell=$nu_answer"; \
     echo "starship=$starship_version"; \
-    dpkg-query -W -f='${Package}=${Version}\n' systemd docker-ce docker-ce-cli containerd.io docker-compose-plugin; \
+    dpkg-query -W -f='${Package}=${Version}\n' openssh-server openssh-server systemd docker-ce docker-ce-cli containerd.io docker-compose-plugin; \
   } > /etc/distributed-sandbox/versions \
   && cat /etc/distributed-sandbox/versions
 
 # The non-root user the contract's home-rooted preparation depends on. 1000,
 # because it is the uid the runtime's own images use and nothing about this
 # image should be the first to differ.
-RUN useradd --create-home --uid 1000 --shell /bin/bash --groups docker agent
+#
+# useradd leaves the shadow password field as `!`, which sshd treats as a locked account and
+# refuses even for public-key login when it runs without PAM. `*` means no usable password
+# and not locked: key login works, password login stays impossible.
+RUN useradd --create-home --uid 1000 --shell /bin/bash --groups docker --password '*' agent
 USER agent
 WORKDIR /home/agent

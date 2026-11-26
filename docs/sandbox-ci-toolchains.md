@@ -42,7 +42,7 @@ reference. It deliberately has no project-specific default below. `BASE_IMAGE` s
 distributed-sbx base; explicit saved build arguments override Dockerfile defaults, so pin those too.
 
 ```dockerfile
-ARG BASE_IMAGE=ghcr.io/svenandbits/distributed-sandbox:2.2.0
+ARG BASE_IMAGE=ghcr.io/svenandbits/distributed-sandbox:2.3.0
 ARG DEVBOX_IMAGE
 FROM ${DEVBOX_IMAGE} AS toolchain
 FROM ${BASE_IMAGE}

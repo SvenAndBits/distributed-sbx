@@ -3,7 +3,7 @@
 set -euo pipefail
 candidate="${1:?usage: check.sh <candidate-image>}"
 docker run --rm -i "$candidate" bash -seuo pipefail <<'CHECK'
-for tool in sh bash fish zsh nu starship direnv git gh glab ssh ssh-keygen ssh-agent ssh-add claude opencode less file nano rg jq ip ss ping dig nslookup zip unzip; do
+for tool in sh bash fish zsh nu starship direnv git gh glab ssh sshd bwrap ssh-keygen ssh-agent ssh-add claude opencode less file nano rg jq ip ss ping dig nslookup zip unzip; do
   command -v "$tool" >/dev/null
 done
 test "$(id -u)" != 0
@@ -17,6 +17,14 @@ grep -qx 'version = 3' /etc/containerd/config.toml
 for unit in docker.service docker.socket containerd.service; do
   test "$(readlink "/etc/systemd/system/$unit")" = /dev/null
 done
+for unit in ssh.service ssh.socket; do
+  test "$(readlink "/etc/systemd/system/$unit")" = /dev/null
+done
+# Host keys are generated per guest; one baked into the image would be shared by all of them.
+if compgen -G '/etc/ssh/ssh_host_*' >/dev/null; then
+  echo 'image carries an SSH host key' >&2
+  exit 1
+fi
 for harness in claude opencode; do
   answer="$("$harness" --version)"
   test -n "$answer"
@@ -41,6 +49,11 @@ ssh_version="${ssh_version%%p*}"
 # Defend the image userland: older OpenSSH cannot satisfy the managed-agent proof.
 dpkg --compare-versions "$git_version" ge 2.34
 dpkg --compare-versions "$ssh_version" ge 9.9
+sshd_version="$(sshd -V 2>&1 || true)"
+sshd_version="${sshd_version#OpenSSH_}"
+sshd_version="${sshd_version%% *}"
+sshd_version="${sshd_version%%p*}"
+dpkg --compare-versions "$sshd_version" ge 9.9
 cat /etc/distributed-sandbox/versions
 # The image's prompt: the file is there, starship 1.22 renders it without a
 # warning (a missing file is silently the stock prompt, so the file is asked
@@ -151,6 +164,13 @@ if /usr/local/libexec/distributed-docker-storage; then
   echo 'storage guard accepted an image with no attached disks' >&2
   exit 1
 fi
+# A locked shadow entry (`!` or `!!`) makes sshd refuse key login when it runs without PAM; the
+# image user's field is `*` (no password, not locked).
+agent_hash="$(getent shadow agent | cut -d: -f2)"
+test -n "$agent_hash"
+case "$agent_hash" in
+  '!'*) echo "agent's shadow entry is locked" >&2; exit 1 ;;
+esac
 systemctl --root=/ unmask docker.service docker.socket containerd.service
 systemd-analyze verify docker.service docker.socket containerd.service distributed-docker-storage.service
 ROOT_CHECK
