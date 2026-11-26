@@ -35,6 +35,10 @@ var ErrNoClaudeDir = errors.New("~/.claude does not exist")
 // object, or with an sshConfigs that is not an array.
 var ErrSettingsInvalid = errors.New("settings file is not a JSON object with an sshConfigs array")
 
+// ErrSettingsReadOnly is a settings file without its owner's write
+// permission, which the helper will not replace.
+var ErrSettingsReadOnly = errors.New("settings file must be writable by its owner for the helper to update it")
+
 // settingsAttempts is how often a write is recomputed when the file changes
 // between the read and the write.
 const settingsAttempts = 3
@@ -76,6 +80,11 @@ func writeSettings(paths Paths, prefix string, entries []Entry, staged func()) (
 		}
 		if !changed {
 			return false, nil
+		}
+		// Caller validation: an operator who removed the owner's write
+		// permission froze the file; the rename would replace it anyway.
+		if data != nil && mode&0o200 == 0 {
+			return false, fmt.Errorf("%s: %w", target, ErrSettingsReadOnly)
 		}
 		temp, err := stageFile(target, updated, mode)
 		if err != nil {

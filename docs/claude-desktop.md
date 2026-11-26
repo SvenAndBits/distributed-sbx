@@ -102,8 +102,8 @@ Each topic's SSH host alias is `dsbx-<hub id>-<topic id>`. `<hub id>` is 8 hexad
 derived from the hub's URL.
 
 `sync` writes `settings.json` only when its entries change. It does not create `~/.claude`, and it
-does not change a `settings.json` that is not valid JSON; it logs the problem and retries on the
-next sync.
+does not change a `settings.json` that is not valid JSON or that its owner has no write permission
+on; it logs the problem once and retries on the next sync.
 
 `logout` removes the `Include` block and the helper's `sshConfigs` entries, and deletes the state
 directory. When `login` created `~/.ssh/config` and the file holds nothing else, `logout` deletes

@@ -234,6 +234,43 @@ func TestSyncLeavesInvalidSettingsAlone(t *testing.T) {
 	}
 }
 
+// A settings file without the owner's write permission is one the operator
+// froze: sync does not replace it through the rename and logs that once.
+func TestSyncLeavesAReadOnlySettingsFileAlone(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	hub.topic("tpc_one", "One")
+	paths := testPaths(t)
+	creds := loggedIn(t, paths, hub.url)
+	creds.Token = hubSession(t, hub)
+	if err := writeJSON(paths.Credentials(), creds); err != nil {
+		t.Fatal(err)
+	}
+	writeSettingsFile(t, paths, foreignSettings)
+	if err := os.Chmod(paths.Settings(), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(paths.Settings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := &logBuffer{}
+	syncer := newSyncer(t, paths)
+	syncer.Logger = slog.New(slog.NewTextHandler(log, nil))
+	syncer.Once(t.Context())
+	syncer.Once(t.Context())
+	after, err := os.Stat(paths.Settings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, paths.Settings()); got != foreignSettings || !os.SameFile(before, after) || after.Mode().Perm() != 0o444 {
+		t.Fatalf("a read-only settings file was replaced: mode %v\n%s", after.Mode().Perm(), got)
+	}
+	if strings.Count(log.String(), "must be writable by its owner") != 1 {
+		t.Fatalf("want the refusal logged once:\n%s", log.String())
+	}
+}
+
 func TestSyncDoesNotCreateTheClaudeDirectory(t *testing.T) {
 	t.Parallel()
 	hub := newTestHub(t)
