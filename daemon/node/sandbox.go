@@ -628,7 +628,10 @@ func (n *Node) topicResourceIdentity(topicID string) string {
 // snapshot the restart exists to save.
 //
 // A topic that came back archived is not asked for its mark at all: "archived"
-// claims no readiness for a missing one to contradict.
+// claims no readiness for a missing one to contradict. A stopped VM without a
+// snapshot is the exception: it comes back archived only when its mark and
+// lifecycle custody prove it a sandbox the operator still has
+// (stoppedAsArchived), because an interrupted delete leaves the same remnant.
 //
 // Every boot is fenced before it begins (beginSandboxBoot),
 // and a fenced topic is read before anything else: never ready; restored
@@ -640,7 +643,7 @@ func (n *Node) ReconcileSandboxes(ctx context.Context) error {
 
 	restored := make(map[string]*sandboxPrep, len(topics))
 	reattached := 0
-	for _, found := range current(withoutStopped(topics, n.log()), n.log()) {
+	for _, found := range current(n.stoppedAsArchived(topics, prepared), n.log()) {
 		topic := found.Topic
 		generation := found.Generation
 		_, cancel := context.WithCancel(context.Background())
@@ -757,24 +760,86 @@ func (n *Node) ReconcileSandboxes(ctx context.Context) error {
 	return nil
 }
 
-// withoutStopped logs and drops the stopped VMs without a snapshot. The node
-// restores no state for them: the same remnant is a running topic whose VM
-// ended with the node's service or the host, and a hard reset or deletion
-// interrupted between its halves (vm.Manager.deleteSteps), which must not be
-// offered back. The topic's terminals are refused until a lifecycle restart
-// captures the disk or Destroy & recreate replaces it.
-func withoutStopped(found []vm.Reconciled, log *slog.Logger) []vm.Reconciled {
+// stoppedAsArchived settles the stopped VMs without a snapshot. A VM the
+// node's service stop, a crash or a host reboot ended leaves its sandbox and
+// disk behind with no snapshot; so does a hard reset or deletion interrupted
+// between its halves (vm.Manager.deleteSteps), whose disk must never be offered
+// back.
+//
+// The prepared mark and the lifecycle custody tell the two apart. Every path
+// that deletes a VM clears the mark first (clearPrepared) or fences the
+// generation durably first (CleanupTopic's deletion fence), and a recreate's
+// accepted command names a newer generation. So a stopped VM whose generation
+// is marked prepared, is the generation custody last accepted, and is not
+// fenced for deletion is a whole sandbox the operator still has: it comes back
+// as Archived, the stopped state an idle stop leaves, and the next Start
+// captures its disk and boots it (vm.Manager.SoftReset). Every other stopped
+// VM is logged and dropped as before, and its terminals stay refused until a
+// lifecycle restart or Destroy & recreate.
+func (n *Node) stoppedAsArchived(found []vm.Reconciled, prepared *sandbox.PreparedStore) []vm.Reconciled {
 	kept := make([]vm.Reconciled, 0, len(found))
 	for _, one := range found {
 		if !one.Stopped {
 			kept = append(kept, one)
 			continue
 		}
-		log.Warn("sandbox VM is stopped and has no snapshot; it was not reattached, and terminals are refused until the topic is restarted or recreated",
+		if reason := n.stoppedUnrestorable(prepared, one.Topic, one.Generation); reason != "" {
+			n.log().Warn("sandbox VM is stopped and has no snapshot; it was not reattached, and terminals are refused until the topic is restarted or recreated",
+				"topic", one.Topic, "generation", one.Generation, "reason", reason)
+			continue
+		}
+		n.log().Info("sandbox VM is stopped; the topic is reported stopped and Start boots its disk",
 			"topic", one.Topic, "generation", one.Generation)
+		one.Stopped = false
+		one.Archived = true
+		kept = append(kept, one)
 	}
 
 	return kept
+}
+
+// stoppedUnrestorable is why a stopped VM without a snapshot cannot be shown
+// as a stopped topic, or empty when its prepared mark and lifecycle custody
+// prove it is one (stoppedAsArchived).
+func (n *Node) stoppedUnrestorable(prepared *sandbox.PreparedStore, topic string, generation uint64) string {
+	// Disk integrity: without the mark nothing separates an interrupted delete
+	// from a finished sandbox.
+	if prepared == nil {
+		return "this node keeps no record of finished preparations"
+	}
+	_, done, err := prepared.Read(protocol.TopicResourceIdentity(topic, generation))
+	if err != nil {
+		return fmt.Sprintf("the prepared mark could not be read: %v", err)
+	}
+	if !done {
+		return "the VM has no prepared mark: a deletion or rebuild cleared it"
+	}
+	custody := n.lifecycle
+	if custody == nil {
+		return "this node keeps no lifecycle custody"
+	}
+	custody.mu.Lock()
+	record, found, err := custody.store.Read(topic)
+	custody.mu.Unlock()
+	switch {
+	case err != nil:
+		return fmt.Sprintf("the lifecycle custody could not be read: %v", err)
+	case !found:
+		return "the topic has no lifecycle custody on this node"
+	case record.Deletion != nil && generation <= record.Deletion.Generation:
+		return "the topic's deletion was accepted"
+	}
+	var accepted uint64
+	switch {
+	case record.Current != nil:
+		accepted = record.Current.Generation
+	case record.LastApplied != nil:
+		accepted = record.LastApplied.Generation
+	}
+	if accepted != generation {
+		return fmt.Sprintf("the topic's last accepted command is for generation %d", accepted)
+	}
+	return ""
 }
 
 // current picks each topic's newest generation out of the runtime's inventory,

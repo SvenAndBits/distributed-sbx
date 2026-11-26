@@ -80,21 +80,12 @@ func TestReconciliationSeesArchivedTopicsAndNotAbsentOnes(t *testing.T) {
 		// Archived: a snapshot and nothing running.
 		{Topic: "tpc_archived", Generation: 1, Archived: true, Snapshot: true},
 		{Topic: "tpc_live", Generation: 1},
-		// A stopped VM and no snapshot is reported as Stopped only, so the
-		// node can name it; it is neither archived nor reattached, and its
-		// next create boots fresh over the remnant exactly as it did before.
-		//
-		// That the work on it is lost is a decision, not a fact about the
-		// machine: `stop` leaves the sandbox and its disk behind, so at this
-		// moment the guest's work is still there — what destroys it is the
-		// next create reaping the remnant. The decision is inherited from the
-		// host reboot, where a dead conversation over a disposable clone makes
-		// it easy. It is weaker for a crash between the idle sweep's stop and
-		// its snapshot, because the sweep is the one place the node picked the
-		// moment and knew there was work on the disk. Changing it means
-		// reconciliation being able to start a stopped VM in place rather than
-		// treat it as a remnant, which is SBX-16 and SBX-19, not this
-		// classification.
+		// A stopped VM and no snapshot is reported as Stopped only, never as
+		// Archived: an interrupted delete leaves the same names, and an
+		// archived topic is offered back. The node tells a sandbox the
+		// operator still has from that remnant by its prepared mark and
+		// lifecycle custody (node.Node.stoppedAsArchived) and reports the
+		// former stopped, for Start to capture and boot.
 		{Topic: "tpc_rebooted", Generation: 1, Stopped: true},
 		//
 		// A stopped VM over a snapshot is archived: the VM can open no

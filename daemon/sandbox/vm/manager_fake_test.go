@@ -316,6 +316,28 @@ func TestARebootStoppedVM(t *testing.T) {
 		requireFakeState(t, m, topic, StateArchived)
 	})
 
+	// Start on a topic the node reports stopped: the soft reset captures the
+	// remnant's disk and boots that disk, so the guest's work comes back.
+	t.Run("boots its own disk on a soft reset", func(t *testing.T) {
+		first, f := fakeManager(t)
+		createFake(t, first, topic)
+		disk := f.diskOf(sb)
+		f.reboot()
+		m := managerOn(t, f)
+		if _, err := m.Reconcile(t.Context()); err != nil {
+			t.Fatalf("reconciling after the reboot: %v", err)
+		}
+		requireFakeState(t, m, topic, StateStopped)
+		if err := softResetFake(m, t.Context(), topic, unmanaged()); err != nil {
+			t.Fatalf("soft-resetting the reboot remnant: %v", err)
+		}
+		requireBefore(t, f.ledger(), "Snapshot.Create "+snapshot, "RemoveSandbox "+sb)
+		requireFakeState(t, m, topic, StateRunning)
+		if f.snapshotDisk(snapshot) != disk || f.diskOf(sb) != disk {
+			t.Fatalf("the VM runs on %q from a snapshot of %q, want the remnant's disk %q", f.diskOf(sb), f.snapshotDisk(snapshot), disk)
+		}
+	})
+
 	t.Run("with a managed root is snapshotted before its removal", func(t *testing.T) {
 		m, f := fakeManager(t)
 		disk := f.seed(sb, microsandbox.SandboxStatusStopped)
