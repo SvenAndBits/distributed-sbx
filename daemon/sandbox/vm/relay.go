@@ -36,12 +36,13 @@ func OnlyGuestGone(err error) bool {
 	case *GuestGone:
 		return true
 	case interface{ Unwrap() []error }:
-		for _, inner := range e.Unwrap() {
-			if !OnlyGuestGone(inner) {
+		inner := e.Unwrap()
+		for _, each := range inner {
+			if !OnlyGuestGone(each) {
 				return false
 			}
 		}
-		return true
+		return len(inner) > 0 // an empty list carries no GuestGone
 	case interface{ Unwrap() error }:
 		return OnlyGuestGone(e.Unwrap())
 	default:

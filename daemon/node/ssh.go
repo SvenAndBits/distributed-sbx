@@ -336,15 +336,9 @@ func (n *Node) retireSSHBinding(ctx context.Context, identity string, held *topi
 				return errors.Join(fleetErr, fmt.Errorf("SSH helper cleanup: %w", err))
 			}
 			topic, _, _ := protocol.ParseTopicResourceIdentity(identity)
-			// A guest side that was already gone left nothing of the bridge to
-			// release; the binding is retired like the Fleet bridge's.
-			if vm.OnlyGuestGone(err) {
-				n.log().Warn("SSH agent bridge was already closed on the guest side", "topic", topic, "error", err)
-			} else {
-				// A reported process exit with nonzero status is a service failure,
-				// not evidence that the helper still occupies this VM.
-				n.log().Warn("SSH helper exited with failure during cleanup", "topic", topic, "identity", identity, "error", err)
-			}
+			// A reported process exit with nonzero status is a service failure,
+			// not evidence that the helper still occupies this VM.
+			n.log().Warn("SSH helper exited with failure during cleanup", "topic", topic, "identity", identity, "error", err)
 		}
 	}
 	var unknown *vm.RemoteCleanupUnknown

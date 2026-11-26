@@ -152,6 +152,12 @@ func (releasedTCPRead) Read([]byte) (int, error) {
 	return 0, fmt.Errorf("microsandbox: guest TCP read status: %w", &microsandbox.Error{Kind: microsandbox.ErrInvalidHandle, Message: "unknown sandbox handle: 12"})
 }
 
+// emptyErrorList is an error whose Unwrap() []error carries no failure.
+type emptyErrorList struct{}
+
+func (emptyErrorList) Error() string   { return "empty" }
+func (emptyErrorList) Unwrap() []error { return nil }
+
 func TestTCPReadOnAReleasedHandleIsGuestGone(t *testing.T) {
 	_, err := (&tcpConn{conn: releasedTCPRead{}}).Read(make([]byte, 1))
 	var gone *GuestGone
@@ -160,5 +166,8 @@ func TestTCPReadOnAReleasedHandleIsGuestGone(t *testing.T) {
 	}
 	if OnlyGuestGone(errors.Join(err, errors.New("host listener close failed"))) || OnlyGuestGone(&RemoteCleanupUnknown{Cause: err}) {
 		t.Fatal("another failure beside a gone guest side was classified as guest gone")
+	}
+	if OnlyGuestGone(emptyErrorList{}) {
+		t.Fatal("an error carrying an empty list was classified as guest gone")
 	}
 }
