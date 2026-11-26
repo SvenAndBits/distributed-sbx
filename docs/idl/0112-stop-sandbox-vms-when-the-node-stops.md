@@ -44,12 +44,12 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   shutdown, capture into the snapshot group, removal of the sandbox, release of the Docker disk
   reservation; the Docker working disk is kept, as after an idle stop) and sends the idle-stop
   report. `node.ShutdownStopBudget` bounds all VM stops together, at 60 seconds on Linux and 12
-  seconds on macOS; the node then waits at most 5 seconds for the hub to acknowledge the reports. From the first call the node takes no
-  lifecycle command; the API drops such a request without an answer, which hubd treats as an
-  undelivered command and delivers again after the node reconnects. A command accepted before the
-  first call runs to its end within the budget, and its topic is stopped after it. A second SIGTERM
-  or Ctrl-C ends the stop and the report wait at once; the VMs still running are killed with the
-  node and handled at the next start as below.
+  seconds on macOS; the node then waits at most 5 seconds for the hub to acknowledge the reports.
+  From the first call the node takes no lifecycle command; the API drops such a request without an
+  answer, which hubd treats as an undelivered command and delivers again after the node reconnects.
+  A command accepted before the first call runs to its end within the budget, and its topic is
+  stopped after it. A second SIGTERM or Ctrl-C ends the stop and the report wait at once; the VMs
+  still running are killed with the node and handled at the next start as below.
 - The systemd units set `KillMode=mixed` (SIGTERM to the node alone, SIGKILL to what is left once it
   exits) and `TimeoutStopSec=120`, which covers the stop budget, the report wait and the node's own
   teardown. They are ordered `After=distributed-hubd.service`, so a node and hubd on one machine
@@ -60,23 +60,23 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   `node.Node.stoppedAsArchived` decides: a stopped VM without a snapshot whose generation has a
   prepared mark, is the generation lifecycle custody last accepted and has no deletion fence comes
   back archived, and the hub shows it Stopped; Start runs the soft reset, which captures the stopped
-  VM's disk and boots it. Any other stopped VM without a snapshot is dropped and logged as before.
-  A topic deletion fences the generation and a hard reset clears the mark before either removes
+  VM's disk and boots it. Any other stopped VM without a snapshot is dropped and logged as before. A
+  topic deletion fences the generation and a hard reset clears the mark before either removes
   anything. A recreate's old-generation cleanup deletes the old VM before it clears that
   generation's mark and sets no fence; it is safe because lifecycle custody already accepted the
   newer generation, so the old one is not the generation custody last accepted. An interrupted
-  delete or rebuild therefore never comes back: `vm.Reconciliation` still reports such a VM only
-  as `Stopped`, and `TestEachHalfOfAnInterruptedDeleteRecoversOnTheNextStart` is unchanged.
-- Known limit, older than this change: `vm.Manager.delete` of a topic with managed storage stops
-  the VM before it removes the snapshot. Interrupted between the two, it leaves a stopped VM and its
+  delete or rebuild therefore never comes back: `vm.Reconciliation` still reports such a VM only as
+  `Stopped`, and `TestEachHalfOfAnInterruptedDeleteRecoversOnTheNextStart` is unchanged.
+- Known limit, older than this change: `vm.Manager.delete` of a topic with managed storage stops the
+  VM before it removes the snapshot. Interrupted between the two, it leaves a stopped VM and its
   snapshot, which `vm.Reconciliation` reports as archived without a mark or fence check. The hub's
   generation and pending-operation checks keep such a topic from being offered back.
 - The hub's `stopped` evidence means a prepared record and no running VM, whether the disk is a
   snapshot, a stopped VM or both. Hubd applies a reconnect report's evidence even when the report
   also carries the last operation's cleanup proof, already checked when that operation completed, or
   a storage observation older than the periodic samples; both used to reject the whole report.
-- macOS: launchd sends SIGTERM to the node and kills it after the job's exit timeout, 20 seconds
-  by default. The Homebrew formula sets `stop_timeout 30` (launchd's `ExitTimeOut`), which `brew
+- macOS: launchd sends SIGTERM to the node and kills it after the job's exit timeout, 20 seconds by
+  default. The Homebrew formula sets `stop_timeout 30` (launchd's `ExitTimeOut`), which `brew
   services stop` and `restart` honor. The stop budget is 12 seconds there, so the stops and the
   5-second report wait also fit the 20-second default where launchd applies it regardless of the
   plist; whether it does at logout or shutdown is not tested. A Mac guest that needs more than 12
