@@ -363,6 +363,8 @@ func TestSettingsSpliceFormats(t *testing.T) {
 		"empty object": {"{}\n", "{\n  \"sshConfigs\": [\n    {\n      \"id\": \"distributed-sbx/h/t\",\n      \"name\": \"A <b>\",\n      \"sshHost\": \"dsbx-h-t\"\n    }\n  ]\n}\n"},
 		"compact":      {`{"a":1}`, `{"a":1,"sshConfigs":[{"id":"distributed-sbx/h/t","name":"A <b>","sshHost":"dsbx-h-t"}]}`},
 		"null":         {"{\n  \"sshConfigs\": null\n}\n", "{\n  \"sshConfigs\": [\n    {\n      \"id\": \"distributed-sbx/h/t\",\n      \"name\": \"A <b>\",\n      \"sshHost\": \"dsbx-h-t\"\n    }\n  ]\n}\n"},
+		"crlf":         {"{\r\n  \"a\": 1\r\n}\r\n", "{\r\n  \"a\": 1,\r\n  \"sshConfigs\": [\r\n    {\r\n      \"id\": \"distributed-sbx/h/t\",\r\n      \"name\": \"A <b>\",\r\n      \"sshHost\": \"dsbx-h-t\"\r\n    }\r\n  ]\r\n}\r\n"},
+		"crlf array":   {"{\r\n  \"sshConfigs\": [\r\n    {\"id\": \"mine\"}\r\n  ]\r\n}", "{\r\n  \"sshConfigs\": [\r\n    {\"id\": \"mine\"},\r\n    {\r\n      \"id\": \"distributed-sbx/h/t\",\r\n      \"name\": \"A <b>\",\r\n      \"sshHost\": \"dsbx-h-t\"\r\n    }\r\n  ]\r\n}"},
 		"empty array":  {"{\n  \"sshConfigs\": []\n}", "{\n  \"sshConfigs\": [\n    {\n      \"id\": \"distributed-sbx/h/t\",\n      \"name\": \"A <b>\",\n      \"sshHost\": \"dsbx-h-t\"\n    }\n  ]\n}"},
 	} {
 		got, changed, err := spliceEntries([]byte(tc.in), "distributed-sbx/h/", entry)

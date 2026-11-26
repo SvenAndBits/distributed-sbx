@@ -297,13 +297,14 @@ func spliceEntries(data []byte, prefix string, entries []Entry) ([]byte, bool, e
 		unit = "\t"
 	}
 	elementIndent := object.indent + unit
+	nl := lineEnding(data)
 	rendered := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		text, err := encodeEntry(entry, object.multiline, elementIndent, unit)
 		if err != nil {
 			return nil, false, err
 		}
-		rendered = append(rendered, text)
+		rendered = append(rendered, strings.ReplaceAll(text, "\n", nl))
 	}
 	var updated []string
 	placed := false
@@ -332,7 +333,7 @@ func spliceEntries(data []byte, prefix string, entries []Entry) ([]byte, bool, e
 	switch {
 	case len(updated) == 0:
 	case object.multiline:
-		array = "[\n" + elementIndent + strings.Join(updated, ",\n"+elementIndent) + "\n" + object.indent + "]"
+		array = "[" + nl + elementIndent + strings.Join(updated, ","+nl+elementIndent) + nl + object.indent + "]"
 	default:
 		array = "[" + strings.Join(updated, ",") + "]"
 	}
@@ -351,11 +352,11 @@ func spliceEntries(data []byte, prefix string, entries []Entry) ([]byte, bool, e
 	case object.lastEnd < 0:
 		// An empty object gets the member on a line of its own.
 		out.Write(data[:object.open])
-		out.WriteString("\n" + object.indent + `"` + settingsKey + `": ` + array + "\n")
+		out.WriteString(nl + object.indent + `"` + settingsKey + `": ` + array + nl)
 		out.Write(data[object.close:])
 	case object.multiline:
 		out.Write(data[:object.lastEnd])
-		out.WriteString(",\n" + object.indent + `"` + settingsKey + `": ` + array)
+		out.WriteString("," + nl + object.indent + `"` + settingsKey + `": ` + array)
 		out.Write(data[object.lastEnd:])
 	default:
 		out.Write(data[:object.lastEnd])
@@ -363,6 +364,17 @@ func spliceEntries(data []byte, prefix string, entries []Entry) ([]byte, bool, e
 		out.Write(data[object.lastEnd:])
 	}
 	return out.Bytes(), true, nil
+}
+
+// lineEnding is the file's dominant line ending, so that the lines the
+// helper adds match the operator's: CRLF when more lines end in it than in a
+// bare LF.
+func lineEnding(data []byte) string {
+	crlf := bytes.Count(data, []byte("\r\n"))
+	if crlf > bytes.Count(data, []byte("\n"))-crlf {
+		return "\r\n"
+	}
+	return "\n"
 }
 
 // encodeEntry writes an entry as JSON, indented for its place in a
