@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -1381,5 +1382,62 @@ func TestResetWithADataDirAloneConsultsNoService(t *testing.T) {
 	}
 	if swept != want {
 		t.Errorf("reset swept %q, want %q", swept, want)
+	}
+}
+
+// Reset run as root for the system daemon drops to the account that owns that
+// daemon's home. Root is injected as the caller, so the test's own account
+// stands in for the daemon's; with no home there is nobody to drop to.
+func TestResetTargetNamesTheOwnerOfTheSystemDaemonsHome(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("the test's account must differ from the injected root caller")
+	}
+	for _, tc := range []struct {
+		name   string
+		exists bool
+	}{
+		{"another account's home", true},
+		{"no home", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newTestMachine(t)
+			root := 0
+			m.host.Euid = &root
+			home, err := daemonHome(m.host, setup.System)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want *hublink.Ownership
+			if tc.exists {
+				if err := os.MkdirAll(home, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				var stat syscall.Stat_t
+				if err := syscall.Stat(home, &stat); err != nil {
+					t.Fatal(err)
+				}
+				want = &hublink.Ownership{UID: int(stat.Uid), GID: int(stat.Gid)}
+			}
+
+			target, err := resetTargetFor(t.Context(), m.host, setup.System, "", "", false)
+			if err != nil {
+				t.Fatalf("resetTargetFor: %v", err)
+			}
+			if (target.owner == nil) != (want == nil) || (want != nil && *target.owner != *want) {
+				t.Errorf("owner = %+v, want %+v", target.owner, want)
+			}
+		})
+	}
+}
+
+// A home root owns needs no drop when root runs reset: "/" is root's on every
+// machine this runs on, and a test cannot make another root-owned directory.
+func TestResetTargetDropsNothingForARootOwnedHome(t *testing.T) {
+	owner, err := ownerOf(string(filepath.Separator), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owner != nil {
+		t.Errorf("a root-owned home names owner %+v for root, want none", owner)
 	}
 }
