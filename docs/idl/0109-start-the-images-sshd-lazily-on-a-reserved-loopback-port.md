@@ -72,6 +72,9 @@ fixes the listen address, port, allowed user and authentication regardless of wh
   also takes the client's command and the login shell, which sshd sets from the passwd entry, into
   its positional parameters before it sources session.env, so a variable in the file cannot replace
   the command a client runs. `SHELL` from the topic environment stays in the session's environment.
+  The variables bash makes readonly (`UID`, `EUID`, `PPID`, `SHELLOPTS`, `BASHOPTS`,
+  `BASH_VERSINFO`) are dropped as well: on an image whose `/bin/sh` is bash, exporting one ends the
+  session script, and every SSH session would fail.
 - Forwarding: `ForceCommand` covers sessions and subsystems, not forwarding channels, so the
   configuration sets each one. Allowed: TCP forwarding from the client to the guest
   (`AllowTcpForwarding local`, which `ssh -L` and `-W` use), because a remote-session client may

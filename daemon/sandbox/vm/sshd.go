@@ -155,6 +155,11 @@ var guestSSHDSessionOwned = []string{"SSH_ORIGINAL_COMMAND", "SSH_CONNECTION", "
 
 const guestSSHDSessionInternalPrefix = "distributed_sshd_"
 
+// guestSSHDShellReadonly are the variables bash makes readonly. On an image
+// whose /bin/sh is bash, `export UID=…` in session.env is an error that ends
+// the session entry, so every SSH session would fail while terminals work.
+var guestSSHDShellReadonly = []string{"BASHOPTS", "BASH_VERSINFO", "EUID", "PPID", "SHELLOPTS", "UID"}
+
 // guestSSHDSessionEnv is session.env: one shell-quoted export per variable,
 // sorted, then the start directory. Single quotes carry any byte except NUL,
 // including newlines.
@@ -166,9 +171,11 @@ func guestSSHDSessionEnv(env map[string]string, startDir string) (string, error)
 	for name := range env {
 		// Caller validation: a declared or image variable of these names would
 		// replace the client's command, its connection details or the session
-		// entry's own state. They are dropped, not refused: the session sets
-		// them, so the topic's value has no meaning here.
-		if slices.Contains(guestSSHDSessionOwned, name) || strings.HasPrefix(name, guestSSHDSessionInternalPrefix) {
+		// entry's own state, or, readonly in bash, end the session entry. They
+		// are dropped, not refused: the session or the shell sets them, so the
+		// topic's value has no meaning here.
+		if slices.Contains(guestSSHDSessionOwned, name) || slices.Contains(guestSSHDShellReadonly, name) ||
+			strings.HasPrefix(name, guestSSHDSessionInternalPrefix) {
 			continue
 		}
 		names = append(names, name)

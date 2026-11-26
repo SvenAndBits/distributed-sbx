@@ -77,13 +77,15 @@ func TestGuestSSHDSessionEnvRefusesWhatShellCannotCarry(t *testing.T) {
 	}
 }
 
-// The variables the SSH session owns, and the session entry's own, never
-// reach session.env; SHELL and the rest of a topic environment do.
+// The variables the SSH session owns, the session entry's own and those bash
+// makes readonly never reach session.env; SHELL and the rest of a topic
+// environment do.
 func TestGuestSSHDSessionEnvDropsWhatTheSessionOwns(t *testing.T) {
 	t.Parallel()
 	got, err := guestSSHDSessionEnv(map[string]string{
 		"SSH_ORIGINAL_COMMAND": "echo hijacked", "SSH_CONNECTION": "x", "SSH_CLIENT": "x", "SSH_TTY": "x",
 		"distributed_sshd_start_dir": "/tmp", "distributed_sshd_anything": "x",
+		"BASHOPTS": "x", "BASH_VERSINFO": "x", "EUID": "0", "PPID": "1", "SHELLOPTS": "x", "UID": "0",
 		"SHELL": "/bin/zsh", "KEPT": "yes",
 	}, "/home/agent")
 	if err != nil {
