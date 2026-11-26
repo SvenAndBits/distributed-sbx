@@ -107,10 +107,22 @@ if ! printf '%s' "$DISTRIBUTED_SSHD_CONFIG" | cmp -s - "$config"; then
 fi
 
 # sshd's log since this ensure began: its own file in tests, the unit's
-# journal otherwise.
-since=$(date '+%Y-%m-%d %H:%M:%S')
+# journal otherwise. The journal is read after the cursor of its last entry
+# taken here, not by time: --since has one-second resolution and would include
+# an earlier ensure's lines from the same second. A unit without entries has no
+# cursor, and then all of its journal is new.
+cursor=
+if [ "${DISTRIBUTED_SSHD_DIRECT-}" != 1 ]; then
+  cursor=$(journalctl -n0 --show-cursor -u distributed-sshd.service --no-pager | sed -n 's/^-- cursor: //p')
+fi
 sshd_log() {
-  if [ "${DISTRIBUTED_SSHD_DIRECT-}" = 1 ]; then cat "$run/sshd.log"; else journalctl -u distributed-sshd.service --since "$since" --no-pager; fi
+  if [ "${DISTRIBUTED_SSHD_DIRECT-}" = 1 ]; then
+    cat "$run/sshd.log"
+  elif [ -n "$cursor" ]; then
+    journalctl -u distributed-sshd.service --after-cursor "$cursor" --no-pager
+  else
+    journalctl -u distributed-sshd.service --no-pager
+  fi
 }
 # A process in the guest, such as one running as the login user, can bind the
 # reserved port before sshd does. sshd then cannot listen; the error says so.
@@ -126,7 +138,9 @@ refused() {
 }
 # sshd writes its pid file after it binds its listener, on the first start and
 # again after a SIGHUP re-exec: the file's presence means the port accepts.
-# sshd forks before it binds, so a failed bind shows only in its log.
+# A failed bind shows only in sshd's log: in direct mode sshd has already forked
+# and the script cannot see it exit; under systemd-run (-D, no fork) it ends the
+# transient unit, whose status systemd-run does not wait for.
 pidfile=$run/sshd.pid
 listening() {
   i=0
