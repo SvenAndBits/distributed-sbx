@@ -81,3 +81,25 @@ func TestSSHUnknownExitCancelsObserverAndReleasesLocalHandle(t *testing.T) {
 		t.Fatal("local release erased unknown remote cleanup")
 	}
 }
+
+// exitedSSHExec is a helper whose exit was already observed.
+type exitedSSHExec struct{ stalledSSHExec }
+
+func (*exitedSSHExec) Close() error { return nil }
+
+func TestSSHBridgeReportsASettledCloseOnce(t *testing.T) {
+	exited, observed := make(chan struct{}), make(chan struct{})
+	close(exited)
+	close(observed)
+	failed := errors.New("SSH helper exited 1")
+	lease := &guestRelay{manager: NewManager(), identity: "settled-close", done: make(chan struct{}), connections: make(map[*tcpConn]struct{})}
+	b := &sshAgentBridge{lease: lease, exec: &exitedSSHExec{}, exited: exited, observerDone: observed, exitErr: failed, stopObserver: func() {}, done: make(chan struct{}), cancel: func() {}}
+	if err := b.Close(); !errors.Is(err, failed) {
+		t.Fatalf("first close lost the helper's outcome: %v", err)
+	}
+	// Every resource was released and the helper's exit observed: a later
+	// close, such as the next Restart's, has nothing left to fail on.
+	if err := b.Close(); err != nil {
+		t.Fatalf("second close repeated the first close's outcome: %v", err)
+	}
+}

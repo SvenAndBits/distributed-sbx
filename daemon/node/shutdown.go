@@ -7,6 +7,7 @@ import (
 	goruntime "runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/protocol"
@@ -78,33 +79,54 @@ func (n *Node) StopSandboxes(ctx context.Context) {
 
 	started := time.Now()
 	n.log().Info("stopping sandbox VMs before the node exits", "topics", len(ready), "budget", ShutdownStopBudget().String())
-	var stopped sync.WaitGroup
+	var stopping sync.WaitGroup
+	var stopped, left atomic.Int32
 	for _, topic := range ready {
-		stopped.Go(func() { n.stopForShutdown(ctx, manager, topic) })
+		stopping.Go(func() {
+			switch n.stopForShutdown(ctx, manager, topic) {
+			case shutdownStopped:
+				stopped.Add(1)
+			case shutdownLeft:
+				left.Add(1)
+			case shutdownNothing:
+			}
+		})
 	}
-	stopped.Wait()
-	n.log().Info("sandbox VMs stopped before the node exits", "topics", len(ready), "took", time.Since(started).Round(time.Millisecond).String())
+	stopping.Wait()
+	n.log().Info("sandbox VM stop before the node exits finished", "stopped", stopped.Load(), "left", left.Load(), "took", time.Since(started).Round(time.Millisecond).String())
 }
 
+// shutdownOutcome is what stopForShutdown did with one topic's VM.
+type shutdownOutcome int
+
+const (
+	// shutdownNothing: the topic had no ready VM by the time its stop ran.
+	shutdownNothing shutdownOutcome = iota
+	// shutdownStopped: the VM was stopped and snapshotted.
+	shutdownStopped
+	// shutdownLeft: the VM was not stopped; the service manager kills it.
+	shutdownLeft
+)
+
 // stopForShutdown is one topic's part of StopSandboxes.
-func (n *Node) stopForShutdown(ctx context.Context, manager SandboxManager, topic string) {
+func (n *Node) stopForShutdown(ctx context.Context, manager SandboxManager, topic string) shutdownOutcome {
 	// A command registered before the stop began may not yet hold the
 	// topic's operation lock. Taking the lock first would let the command
 	// boot a VM after this stop returned, so the stop waits for every such
 	// command to end, then takes the lock and claims what it left.
 	if err := n.awaitLifecycleCommands(ctx, topic); err != nil {
 		n.log().Error("a sandbox VM was not stopped before the node exits: its lifecycle command did not finish", "topic", topic, "error", err)
-		return
+		return shutdownLeft
 	}
 	operation := n.topicOperation(topic)
 	if err := operation.LockContext(ctx); err != nil {
 		n.log().Error("a sandbox VM was not stopped before the node exits: its lifecycle operation did not finish", "topic", topic, "error", err)
-		return
+		return shutdownLeft
 	}
 	defer operation.Unlock()
 	claimed := n.claimIdleStop(topic, false)
 	if claimed == nil {
-		return
+		return shutdownNothing
 	}
 	started := time.Now()
 	// The VM stops either way; a terminal or SSH helper that will not end is
@@ -119,14 +141,17 @@ func (n *Node) stopForShutdown(ctx context.Context, manager SandboxManager, topi
 		n.finishIdleStop(topic, claimed.preparation, false)
 		n.log().Error("a sandbox VM was not stopped before the node exits; the service manager kills it, and the next start reports the topic stopped",
 			"topic", topic, "error", err)
-		return
+		return shutdownLeft
 	}
+	// The archive stopped the VM even when another preparation replaced the
+	// claimed one meanwhile; that preparation keeps its own status.
 	if !n.finishIdleStop(topic, claimed.preparation, true) {
-		return
+		return shutdownStopped
 	}
 	n.lifecycleIdleStopped(topic, claimed.observedOperationID, claimed.generation)
 	n.log().Info("sandbox VM stopped and snapshotted before the node exits", "topic", topic,
 		"took", time.Since(started).Round(time.Millisecond).String())
+	return shutdownStopped
 }
 
 // awaitLifecycleCommands waits until the topic has no lifecycle command in

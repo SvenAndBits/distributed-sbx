@@ -16,6 +16,39 @@ func (e *RemoteCleanupUnknown) Error() string {
 
 func (e *RemoteCleanupUnknown) Unwrap() error { return e.Cause }
 
+// GuestGone means the guest side of a connection was already released when
+// the operation ran: the SDK no longer knew the connection's handle. Closing
+// such a connection has nothing left to release.
+type GuestGone struct{ Cause error }
+
+func (e *GuestGone) Error() string { return "guest side already gone: " + e.Cause.Error() }
+
+func (e *GuestGone) Unwrap() error { return e.Cause }
+
+// OnlyGuestGone reports whether err is a failure and every failure it carries,
+// through wrapping and errors.Join, is GuestGone. One other failure among them
+// makes it false, and so does RemoteCleanupUnknown around a GuestGone: an
+// unconfirmed release stays unconfirmed.
+func OnlyGuestGone(err error) bool {
+	switch e := err.(type) { //nolint:errorlint // each wrapping level is classified itself; errors.As would skip one
+	case nil, *RemoteCleanupUnknown:
+		return false
+	case *GuestGone:
+		return true
+	case interface{ Unwrap() []error }:
+		for _, inner := range e.Unwrap() {
+			if !OnlyGuestGone(inner) {
+				return false
+			}
+		}
+		return true
+	case interface{ Unwrap() error }:
+		return OnlyGuestGone(e.Unwrap())
+	default:
+		return false
+	}
+}
+
 // RelayTarget belongs to one attached VM run, not just a reusable sandbox name.
 // Confirm reads guest init's network namespace. Dial repeats that check on both
 // sides of connect before making any application bytes available to the caller.

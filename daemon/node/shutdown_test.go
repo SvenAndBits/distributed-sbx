@@ -3,8 +3,10 @@ package node_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -43,9 +45,9 @@ func (s *shutdownSandbox) Archive(ctx context.Context, topic string, generation 
 
 // shutdownNode is a restarted node holding topics ready, with lifecycle
 // custody for each and its idle-stop reports captured.
-func shutdownNode(t *testing.T, fake *shutdownSandbox, topics []string) (*node.Node, chan protocol.LifecycleIdleStopReport) {
+func shutdownNode(t *testing.T, cfg node.Config, fake *shutdownSandbox, topics []string) (*node.Node, chan protocol.LifecycleIdleStopReport) {
 	t.Helper()
-	n := nodeWith(t, node.Config{})
+	n := nodeWith(t, cfg)
 	fake.reconcileTopics = topics
 	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
 	preparedMarks(t, n, topics...)
@@ -88,7 +90,7 @@ func TestStopSandboxesStopsAndReportsEveryReadyTopicInParallel(t *testing.T) {
 	topics := []string{"tpc_shutdown_a", "tpc_shutdown_b", "tpc_shutdown_c"}
 	fake := &shutdownSandbox{recordingSandbox: newRecordingSandbox()}
 	fake.begun.Add(len(topics))
-	n, reports := shutdownNode(t, fake, topics)
+	n, reports := shutdownNode(t, node.Config{}, fake, topics)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -132,7 +134,8 @@ func TestStopSandboxesLeavesAVMThatDoesNotStopInTime(t *testing.T) {
 	topics := []string{"tpc_stops", "tpc_hangs"}
 	fake := &shutdownSandbox{recordingSandbox: newRecordingSandbox(), hangs: map[string]bool{"tpc_hangs": true}}
 	fake.begun.Add(len(topics))
-	n, reports := shutdownNode(t, fake, topics)
+	said := &logSink{}
+	n, reports := shutdownNode(t, node.Config{Logger: slog.New(slog.NewTextHandler(said, nil))}, fake, topics)
 
 	const budget = 200 * time.Millisecond
 	ctx, cancel := context.WithTimeout(t.Context(), budget)
@@ -158,6 +161,10 @@ func TestStopSandboxesLeavesAVMThatDoesNotStopInTime(t *testing.T) {
 	if preparation, ok := n.TopicPreparation("tpc_hangs"); !ok || preparation.Status != "ready" {
 		t.Fatalf("tpc_hangs is %+v, want ready: nothing proved it stopped", preparation)
 	}
+	// The summary counts what the stop did, not what it attempted.
+	if logged := said.String(); !strings.Contains(logged, "stopped=1 left=1") || strings.Contains(logged, "sandbox VMs stopped before the node exits") {
+		t.Fatalf("stop summary does not say one VM stopped and one was left:\n%s", logged)
+	}
 }
 
 // TestLifecycleCommandsAreNotTakenWhileSandboxesStop pins the refusal that
@@ -168,7 +175,7 @@ func TestLifecycleCommandsAreNotTakenWhileSandboxesStop(t *testing.T) {
 	t.Parallel()
 
 	fake := &shutdownSandbox{recordingSandbox: newRecordingSandbox()}
-	n, _ := shutdownNode(t, fake, nil)
+	n, _ := shutdownNode(t, node.Config{}, fake, nil)
 	n.StopSandboxes(t.Context())
 
 	err := n.AcceptLifecycleCommand(protocol.LifecycleCommand{

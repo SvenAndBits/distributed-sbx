@@ -91,6 +91,12 @@ func (c *tcpConn) release(close func() error) error {
 
 func (c *tcpConn) Read(p []byte) (int, error) {
 	n, err := c.conn.Read(p)
+	// The pinned SDK reports end of stream on a connection whose native handle
+	// was already released as an unknown handle (ErrInvalidHandle): the
+	// connection is gone, which its owner's close must not count as a failure.
+	if microsandbox.IsKind(err, microsandbox.ErrInvalidHandle) {
+		err = &GuestGone{Cause: err}
+	}
 	return n, c.relayError(err)
 }
 
