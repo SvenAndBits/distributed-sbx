@@ -40,8 +40,7 @@ the host's OpenCode login; without a host OpenCode there is no host login to sha
   unmarked. In a topic that also holds the `anthropic` grant, the runtime can route it to that
   grant: the node then records it as the node's Claude Code login, replacing the one it held, and
   the guest receives sentinels. That routing is the runtime fork's; this repository shows it only in
-  the runtime-tagged proxy proof. Without the `anthropic` grant the real tokens stay in the VM. The
-  product owner accepted this behaviour.
+  the runtime-tagged proxy proof. Without the `anthropic` grant the real tokens stay in the VM.
 - A topic that already holds custody keeps it: its grant is prepared from the bound database, which
   needs no `opencode` executable. Custody is per environment generation, so Destroy & recreate
   prepares the new generation without custody, and its OpenCode services are skipped.
