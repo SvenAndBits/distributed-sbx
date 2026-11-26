@@ -1836,6 +1836,9 @@ func (n *Node) prepareSandbox(ctx context.Context, topicID, checkout string, pre
 	// setup command can echo a secret, and a log is the wrong place for it. The
 	// dialog is the right one — it renders the tail beneath the running step.
 	report := func(p vm.Progress) {
+		if n.topicNotice(topicID, p) {
+			return
+		}
 		n.setPrepPhase(topicID, preparation, coarsePhase(p.Phase), p.Phase, p.Output)
 		if p.Output != "" && preparation.diagnostics != nil {
 			preparation.diagnostics.Write([]byte(p.Output))
@@ -3322,6 +3325,9 @@ func (n *Node) softResetSandbox(ctx context.Context, topicID, checkout string, p
 	// fine phase is what the dialog puts beneath the step and what the durable
 	// record keeps, exactly as a preparation's setup command is.
 	report := func(p vm.Progress) {
+		if n.topicNotice(topicID, p) {
+			return
+		}
 		n.setPrepPhase(topicID, preparation, protocol.PhaseRestartingVM, p.Phase, p.Output)
 		n.writeDiagnostic(preparation, p.Phase)
 		n.writeDiagnostic(preparation, p.Output)
@@ -3434,4 +3440,16 @@ func gitIn(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
+}
+
+// topicNotice delivers a preparation's notice for topicID and reports whether
+// p was one; a notice carries no phase to record.
+func (n *Node) topicNotice(topicID string, p vm.Progress) bool {
+	if p.Notice == nil {
+		return false
+	}
+	notice := *p.Notice
+	notice.TopicID = topicID
+	n.Notify(notice)
+	return true
 }

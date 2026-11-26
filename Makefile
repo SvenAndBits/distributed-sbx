@@ -350,7 +350,8 @@ SANDBOX_BOOT_TESTS = \
 	TestGuestDockerPullsWithAMintedRegistryToken \
 	TestAProjectImageOutlivesTheTopicThatBuiltIt \
 	TestProjectImagePreparationBootsExportedDigest \
-	TestProjectImageImportAndInspectionUseTheSameRuntimeHome
+	TestProjectImageImportAndInspectionUseTheSameRuntimeHome \
+	TestGuestStdinExecReportsAScriptThatStopsReadingItsInput
 
 SANDBOX_NODE_UNIT_TESTS = \
 	TestTheReaperRefusesAMachineItCannotList \

@@ -199,7 +199,7 @@ func (f *Files) List(ctx context.Context, root, p string) (protocol.FileList, er
 
 // modTimes answers the modification time of each of a guest directory's
 // entries, by one shell run inside the VM beside the git status run —
-// modTimesCommand builds it and parseModTimes reads it back, both pure and
+// modTimesArgs builds it and parseModTimes reads it back, both pure and
 // unit-tested.
 //
 // Two bounds are worth naming. The run spawns one stat per entry, so a
@@ -217,7 +217,7 @@ func (f *Files) modTimes(ctx context.Context, dir string, names []string) map[st
 		return nil
 	}
 
-	out, err := f.sb.Shell(ctx, modTimesCommand(dir, names),
+	out, err := f.sb.Exec(ctx, "/bin/sh", modTimesArgs(dir, names),
 		microsandbox.WithExecTimeout(guestStatBudget))
 	if err != nil {
 		slog.Debug("the guest stat failed, listing without modification times",
