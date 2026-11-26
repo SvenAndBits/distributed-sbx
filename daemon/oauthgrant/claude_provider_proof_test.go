@@ -493,7 +493,7 @@ func runProviderRotations(t *testing.T, ctx context.Context, p *providerProof, i
 	if err != nil || catalog.Services["anthropic"].OAuth.TokenEndpoint != providerTokenURL {
 		t.Fatal("shipped catalog must select source-reviewed production OAuth endpoint")
 	}
-	store, err := NewStore(catalog, p.home)
+	store, err := NewStore(catalog, p.home, claudecredentials.Keychain{})
 	if err != nil || store.sources["anthropic"].native == nil || store.sources["anthropic"].native.profile != p.profile {
 		t.Fatal("production broker must select the same existing native profile")
 	}

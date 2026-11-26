@@ -36,7 +36,7 @@ func TestALoginCreatedInsideASandboxSeedsItsScopes(t *testing.T) {
 		},
 	}
 	catalog := &sandbox.Catalog{Services: map[string]sandbox.Service{"claude": {OAuth: &service}}}
-	store, err := oauthgrant.NewStore(catalog, home)
+	store, err := oauthgrant.NewStore(catalog, home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

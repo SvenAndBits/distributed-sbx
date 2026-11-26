@@ -53,7 +53,7 @@ func openCodeReporting(t *testing.T, home, database string) string {
 
 func (f grantStartupFixture) start(t *testing.T) *oauthgrant.Store {
 	t.Helper()
-	store, err := newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env)
+	store, err := newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestOpenCodeGrantStartupRefusesInvalidBoundDatabase(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env); err == nil {
+			if _, err := newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env, nil); err == nil {
 				t.Fatal("startup forgot lost bound data")
 			}
 			if kind == "missing-database" {
@@ -504,7 +504,7 @@ func TestOpenCodeGrantStartupRefusesForgottenCustody(t *testing.T) {
 	if err := os.Remove(filepath.Join(f.state, openCodeCustodyFile)); err != nil {
 		t.Fatal(err)
 	}
-	_, err := newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env)
+	_, err := newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env, nil)
 	if err == nil || !strings.Contains(err.Error(), "no credential custody") {
 		t.Fatal("startup forgot a prepared environment's native reservation", err)
 	}
@@ -546,7 +546,7 @@ func TestOpenCodeGrantCustodyRejectsCatalogChangesAndMalformedDocuments(t *testi
 					t.Fatal(err)
 				}
 			}
-			_, err = newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env)
+			_, err = newOpenCodeGrantStore(t.Context(), f.state, f.home, f.catalog, f.env, nil)
 			if err == nil || strings.Contains(err.Error(), "host-private-access") {
 				t.Fatal("invalid custody was accepted or exposed credential input")
 			}

@@ -85,7 +85,7 @@ func TestOpenCodeSandboxCustodyRetiresAfterShutdownAndSentinels(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				store, err := oauthgrant.NewStore(catalog, home)
+				store, err := oauthgrant.NewStore(catalog, home, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

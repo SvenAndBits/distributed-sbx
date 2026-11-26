@@ -1286,7 +1286,7 @@ func grantStoreWith(t *testing.T, document string) *oauthgrant.Store {
 	if err := os.WriteFile(file, []byte(document), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := oauthgrant.NewStore(catalog(t), home)
+	store, err := oauthgrant.NewStore(catalog(t), home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1414,7 +1414,7 @@ func TestPreparationSeedsZeroWhenTheNodeHasNoHostDocumentYet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := oauthgrant.NewStore(catalog(t), t.TempDir())
+	store, err := oauthgrant.NewStore(catalog(t), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1475,7 +1475,7 @@ func opencodeGrantStore(t *testing.T, document string) *oauthgrant.Store {
 	if err := credentials.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store, err := oauthgrant.NewStore(catalog(t), home)
+	store, err := oauthgrant.NewStore(catalog(t), home, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

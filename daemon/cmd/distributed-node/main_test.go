@@ -1186,7 +1186,7 @@ func TestASandboxCapableNodeMakesTheStateDirectoryItBindsIn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
-	grants, err := oauthgrant.NewStore(catalog, home)
+	grants, err := oauthgrant.NewStore(catalog, home, nil)
 	if err != nil {
 		t.Fatalf("grant store: %v", err)
 	}

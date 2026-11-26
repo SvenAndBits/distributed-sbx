@@ -459,7 +459,7 @@ func serve(ctx context.Context, opts options, out *output) error {
 		if err != nil {
 			return fmt.Errorf("service catalog: %w", err)
 		}
-		grantStore, err := newOpenCodeGrantStore(ctx, stateDir, home(), catalog, os.Environ())
+		grantStore, err := newOpenCodeGrantStore(ctx, stateDir, home(), catalog, os.Environ(), claudecredentials.Keychain{})
 		if err != nil {
 			return fmt.Errorf("oauth grant store: %w", err)
 		}
@@ -833,6 +833,7 @@ func serve(ctx context.Context, opts options, out *output) error {
 				report.Connection = link.Connection()
 			}
 			if runtime.GOOS == "darwin" {
+				//nolint:contextcheck // the security tool waits for definitive completion; see claudecredentials.runSecurity
 				access := claudeObservation.Observe(ctx, claudeProfile.Service, func() diag.ClaudeAccess {
 					if claudeProfileErr != nil {
 						return diag.ClaudeAccess{Outcome: claudeFailure(claudeProfileErr)}

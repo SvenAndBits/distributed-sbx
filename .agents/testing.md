@@ -83,6 +83,10 @@ and the topic dashboard, the relay, Vault Terraform generation, project moves an
   overrides such as `OPENCODE_CONFIG_DIR` and `OPENCODE_DB`. Isolate subprocess launchers
   themselves; changing `HOME` alone does not override XDG paths or native service environment
   settings. Verify isolation before starting a branch-built node or running a suite that starts one.
+- Tests never read the operator's Claude login. `oauthgrant.NewStore` takes the Keychain as an
+  argument: tests pass `nil` (the host file source) or a temporary Keychain. Inside a test binary
+  `claudecredentials` refuses the default Keychain search list with `ErrDefaultKeychainInTest`; only
+  the `claude_native_refresh_proof` build is exempt.
 - Set `SANDBOX_VM_TEST_TMPDIR` to a disk-backed temporary directory when `/tmp` lacks space for
   sandbox VM storage-admission fixtures. It applies only to that tagged package in `make test` and
   `make ci`; ordinary tests retain their normal socket paths. Use a canonical directory, not a
