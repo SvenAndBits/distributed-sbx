@@ -139,6 +139,9 @@ type Node struct {
 	// A terminal is its process and nothing else, so there is no description to
 	// keep once the process is gone.
 	terminals map[string]*terminal
+	// guestSSHDStreams counts the open guest sshd streams per topic, which
+	// count as activity for idle stop as terminals do.
+	guestSSHDStreams map[string]int
 
 	vaultProfiles       VaultProfilesSource
 	vaultToken          VaultTokenSource

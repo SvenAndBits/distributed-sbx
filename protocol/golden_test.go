@@ -437,6 +437,15 @@ func goldens() map[string]any {
 			PublicHost: "k7f3q9.proxy.distributed.example",
 		},
 		"relay-probe-result": protocol.RelayProbeResult{Scheme: "http"},
+		"guest-sshd-ensure-command": protocol.GuestSSHDEnsureCommand{
+			TopicID:       "tpc_01HZ",
+			AuthorizedKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb2mWZq2P0b0sN1o0wq9mNnqXz9H2q8b1c1v4o1JXqK",
+			GuestEnv:      map[string]string{"PUBLIC_URL": "https://app.topic.relay.example:31000"},
+		},
+		"guest-sshd-access": protocol.GuestSSHDAccess{
+			User:     "operator",
+			HostKeys: []string{"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBk3n8w2f8YtK2c5mZQ1o9Xk1xVb6tqZ8wQ3pQ7rJ2mD"},
+		},
 		// Not a message anybody sends: the vocabulary both sides draw from. The
 		// node reports one of these phases, the app draws a step list of them,
 		// and this file is what makes a rename on either side fail on the other.
@@ -604,6 +613,10 @@ func newOfSameType(v any) any {
 		return &protocol.RelayTarget{}
 	case protocol.RelayProbeResult:
 		return &protocol.RelayProbeResult{}
+	case protocol.GuestSSHDEnsureCommand:
+		return &protocol.GuestSSHDEnsureCommand{}
+	case protocol.GuestSSHDAccess:
+		return &protocol.GuestSSHDAccess{}
 	default:
 		panic("newOfSameType: unhandled protocol type")
 	}

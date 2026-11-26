@@ -82,6 +82,10 @@ func (s *Server) Handler() http.Handler {
 	hub.HandleFunc("GET /terminals", s.terminals)
 	hub.HandleFunc("GET /terminals/{terminalId}/attach", s.attachTerminal)
 	hub.HandleFunc("DELETE /terminals/{terminalId}", s.closeTerminal)
+	// The topic's guest sshd, for the same reason: shell access is the
+	// operator's, reached through hubd's bearer-only routes (ADR 0060).
+	hub.HandleFunc("POST /topics/{topicId}/sshd", s.ensureGuestSSHD)
+	hub.HandleFunc("GET /topics/{topicId}/sshd/stream", s.guestSSHDStream)
 	// The file browser, and like the terminals it is the operator's and not a
 	// guest's: a guest already has its own filesystem, and these routes exist
 	// for the one client that does not.

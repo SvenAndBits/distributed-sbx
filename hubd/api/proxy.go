@@ -57,6 +57,13 @@ func (a *API) proxy(w http.ResponseWriter, r *http.Request) {
 				auth.Problem{Error: "terminals are opened and closed through the hub's topic routes"})
 			return
 		}
+		// The guest sshd starts and streams through the hub's topic routes,
+		// which require the operator bearer, refuse browsers and check the key.
+		if prefix == "topics" && len(parts) > 2 && parts[2] == "sshd" {
+			auth.WriteJSON(w, http.StatusNotFound,
+				auth.Problem{Error: "the guest sshd is reached through the hub's topic routes"})
+			return
+		}
 	}
 
 	node, connected := a.Nodes.Get(r.PathValue("id"))

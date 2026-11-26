@@ -12,9 +12,11 @@ in hubd's database.
 ## Options Considered
 
 - **The helper holds an Ed25519 key. Its public half is sent with each operator-authenticated
-  request to the sshd routes. Before dialling the guest, the node appends it to a root-owned
-  authorized-keys file in the guest that the node-written sshd configuration names. The append is
-  idempotent and the file holds a capped number of keys.**
+  request to the sshd routes, in the `Distributed-SSH-Key` header; hubd checks that it is one
+  `ssh-ed25519` key without options and passes it to the node in the body of the node's ensure
+  request. Before the guest is dialled, the node appends it to a root-owned authorized-keys file in
+  the guest that the node-written sshd configuration names. The append is idempotent and the file
+  holds a capped number of keys.**
 - Distribute the key through the topic's SSH snapshot, the public key collection captured at
   creation and restart ([SSH access and signing](../ssh-access-signing.md)). Rejected: the snapshot
   is pinned at boot, so adding the key would force a restart of every topic.
@@ -32,6 +34,8 @@ keys of their own.
 ## Notes
 
 - A second connect with the same key leaves one line in the file.
+- The file is `/etc/distributed-sshd/authorized_keys` and holds at most 8 keys; appending a ninth
+  drops the oldest.
 - Keys stay in the file after the helper's key changes, for example after `logout` and `login`; the
   cap limits the file's size.
 - The key and the hub credentials live under `~/.config/distributed/claude-desktop/` at mode 0600.

@@ -30,9 +30,14 @@ fixes the listen address, port, allowed user and authentication regardless of wh
 
 ## Notes
 
+- The reserved port is 29022: below Linux's ephemeral range, so no outgoing connection holds it, and
+  away from the ports an image's own sshd or a development server commonly takes.
 - The configuration listens on the guest loopback interface only, on the reserved port, allows only
-  the image user, refuses passwords and root, and serves SFTP with `internal-sftp`. Its directory is
-  root-owned. The listener is hidden from the topic's port list.
+  the image user, refuses passwords and root, and forces every session through a node-written
+  session script. Its files live in `/etc/distributed-sshd`, which is root-owned. The listener is
+  hidden from the topic's port list.
+- SFTP runs the image's `sftp-server` binary, not `internal-sftp`: the forced session script applies
+  to subsystems too, and `internal-sftp` runs only inside sshd.
 - The host key is generated once per guest disk: it survives Restart and is new after Destroy &
   recreate. The helper fetches the current host keys before each connect.
 - An image without `sshd`: the topic is created and usable. A connect fails with a named error and
@@ -40,8 +45,13 @@ fixes the listen address, port, allowed user and authentication regardless of wh
 - The default image installs `openssh-server` and masks `ssh.service` and `ssh.socket`.
 - Existing topics get sshd only with the new image, through Destroy & recreate or a new topic.
 - Session environment: the node writes the terminal environment of the topic to a root-owned file in
-  the guest that sshd reads: the MCP and Vault credentials, the declared environment, the hub's
-  relay environment and the checkout as start directory. It is built from the same source as a hub
-  terminal's and rewritten on every connect, because the Vault credential rotates.
+  the guest, `session.env`, mode 0640 and readable by the login user's group: the MCP and Vault
+  credentials, the declared environment, the hub's relay environment, the image's environment with
+  its `PATH`, and the checkout as start directory. The forced session script sources it, enters the
+  start directory and runs the client's command or a login shell. sshd's `SetEnv` and the
+  authorized-keys `environment=` option are single configuration lines, so they cannot carry a
+  multi-line value or a start directory. The file is built by the same steps as a hub terminal's
+  environment, without `TERM`, which the SSH client sets, and rewritten on every connect, because
+  the Vault credential rotates.
 - Trade-off of the environment file: the MCP and Vault credentials are on the guest disk and in its
   snapshots.

@@ -344,3 +344,41 @@ func TestGuestSSHDEnsureRunsARealSSHD(t *testing.T) {
 		t.Fatalf("after reload: %q, %v", out, err)
 	}
 }
+
+// An SSH session starts from sshd's minimal environment, so its session file
+// carries what a terminal's guest exec inherits from the image — PATH with the
+// image's own directories first — beside the launch environment and the same
+// locale a terminal gets. TERM stays the SSH client's.
+func TestGuestSSHDLaunchEnvCarriesTheImageEnvironmentOfATerminal(t *testing.T) {
+	t.Parallel()
+	config := `{"env":[{"key":"PATH","value":"/opt/distributed/bin:/usr/local/bin:/usr/bin:/bin"},{"key":"JAVA_HOME","value":"/opt/jdk"},{"key":"TERM","value":"dumb"},{"key":"LANG","value":"POSIX"}]}`
+	launch := map[string]string{"DISTRIBUTED_ENDPOINT": "http://node:7000", "JAVA_HOME": "/opt/declared-jdk", "PUBLIC_URL": "https://relay.example"}
+	got, err := guestSSHDLaunchEnv(config, launch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	terminal, err := guestTerminalLocale(config, launch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range terminal {
+		if got[name] != value {
+			t.Errorf("%s = %q, a terminal gets %q", name, got[name], value)
+		}
+	}
+	if got["PATH"] != "/opt/distributed/bin:/usr/local/bin:/usr/bin:/bin" {
+		t.Errorf("PATH = %q, want the image's", got["PATH"])
+	}
+	if got["JAVA_HOME"] != "/opt/declared-jdk" {
+		t.Errorf("JAVA_HOME = %q, want the launch value over the image's", got["JAVA_HOME"])
+	}
+	if _, set := got["TERM"]; set {
+		t.Errorf("TERM = %q, want it left to the SSH client", got["TERM"])
+	}
+	if !strings.HasSuffix(got["LC_CTYPE"], "UTF-8") {
+		t.Errorf("LC_CTYPE = %q, want the UTF-8 character type a terminal gets", got["LC_CTYPE"])
+	}
+	if _, err := guestSSHDLaunchEnv("{", launch); err == nil {
+		t.Error("an unreadable sandbox config produced an environment")
+	}
+}

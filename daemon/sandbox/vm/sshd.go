@@ -2,8 +2,10 @@ package vm
 
 import (
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -83,6 +85,36 @@ func guestSSHDConfig(dir, run, user string, port int) string {
 		"Subsystem sftp " + path.Join(dir, "sftp-server"),
 	}
 	return strings.Join(lines, "\n") + "\n"
+}
+
+// guestSSHDLaunchEnv completes a launch environment for an SSH session the way
+// the runtime completes it for a terminal's guest exec. A terminal's exec runs
+// in the image's environment — the sandbox config's env, which includes the
+// image's defaults, PATH among them — with the launch environment merged over
+// it and the locale normalised (guestTerminalLocale). An SSH session starts
+// from sshd's own minimal environment instead, so the session file carries the
+// image's environment too. TERM is the SSH client's to set.
+func guestSSHDLaunchEnv(configJSON string, launch map[string]string) (map[string]string, error) {
+	var config struct {
+		Env []struct {
+			Key   string `json:"key"`
+			Value string `json:"value"`
+		} `json:"env"`
+	}
+	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
+		return nil, fmt.Errorf("decode sandbox environment for the SSH session: %w", err)
+	}
+	env := make(map[string]string, len(config.Env)+len(launch))
+	for _, entry := range config.Env {
+		env[entry.Key] = entry.Value
+	}
+	delete(env, "TERM")
+	localised, err := guestTerminalLocale(configJSON, launch)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(env, localised)
+	return env, nil
 }
 
 var guestEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)

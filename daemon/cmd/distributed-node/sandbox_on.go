@@ -362,6 +362,12 @@ func (r realManager) GuestRelay(topic string, generation uint64) (vm.RelayTarget
 	return r.manager.GuestRelay(topic, generation)
 }
 
+func (r realManager) EnsureGuestSSHD(ctx context.Context, topic string, generation uint64, authorizedKey string, env map[string]string, startDir string) (vm.GuestSSHD, error) {
+	return r.manager.EnsureGuestSSHD(ctx, topic, generation, authorizedKey, env, startDir)
+}
+
+var _ node.GuestSSHDManager = realManager{}
+
 func (r realManager) Reconcile(ctx context.Context) ([]vm.Reconciled, error) {
 	return r.manager.Reconcile(ctx)
 }
