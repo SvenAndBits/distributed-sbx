@@ -91,6 +91,13 @@ jobs:
             exit 1
           fi
 
+      # Restoring the cached Nix store needs room for the archive and for what
+      # it unpacks to; without this the root disk fills, as in the package job.
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - uses: jetify-com/devbox-install-action@22b0f5500b14df4ea357ce673fbd4ced940ed6a1 # v0.13.0
         with:
           enable-cache: 'true'
