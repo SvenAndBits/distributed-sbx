@@ -81,10 +81,10 @@ func TestSyncListsEveryTopicAndKeepsTheRestOfTheSettingsByteForByte(t *testing.T
 	hub.topic("tpc_archived", "Put away")
 	hub.topic("tpc_stopped", "Stopped one")
 	archived, stopped := true, true
-	if _, err := hub.db.SetTopicView(t.Context(), hub.node, "tpc_archived", storeArchived(archived)); err != nil {
+	if _, err := hub.store.SetTopicView(t.Context(), hub.node, "tpc_archived", storeArchived(archived)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := hub.db.SetTopicView(t.Context(), hub.node, "tpc_stopped", storeStopped(stopped)); err != nil {
+	if _, err := hub.store.SetTopicView(t.Context(), hub.node, "tpc_stopped", storeStopped(stopped)); err != nil {
 		t.Fatal(err)
 	}
 	paths := testPaths(t)
@@ -134,10 +134,10 @@ func TestSyncListsEveryTopicAndKeepsTheRestOfTheSettingsByteForByte(t *testing.T
 	// A deleted topic's entry goes; a renamed topic's entry changes its name
 	// and nothing else.
 	before := ids
-	if _, err := hub.db.ForgetTopic(t.Context(), "tpc_stopped", hub.node); err != nil {
+	if _, err := hub.store.ForgetTopic(t.Context(), "tpc_stopped", hub.node); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := hub.db.RenameTopic(t.Context(), "tpc_first", "First, renamed", "user"); err != nil {
+	if _, err := hub.store.RenameTopic(t.Context(), "tpc_first", "First, renamed", "user"); err != nil {
 		t.Fatal(err)
 	}
 	syncer.Once(t.Context())

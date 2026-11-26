@@ -26,7 +26,7 @@ const testPassword = "correct horse battery staple"
 // operator password set.
 type testHub struct {
 	t     *testing.T
-	db    *store.Store
+	store *store.Store
 	url   string
 	node  string
 	mu    sync.Mutex
@@ -76,7 +76,7 @@ func newTestHub(t *testing.T) *testHub {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &testHub{t: t, db: db, node: enrolled.Node.ID, count: map[string]int{}}
+	h := &testHub{t: t, store: db, node: enrolled.Node.ID, count: map[string]int{}}
 	handler := hubAPI.Handler()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
@@ -114,7 +114,7 @@ func (h *testHub) requests(path string) int {
 // topic records a topic the way hubd records every topic.
 func (h *testHub) topic(id, name string) {
 	h.t.Helper()
-	if _, err := h.db.CreateTopicLifecycle(h.t.Context(), store.Topic{
+	if _, err := h.store.CreateTopicLifecycle(h.t.Context(), store.Topic{
 		ID: id, NodeID: h.node, Name: name, NameSource: store.NameUser,
 	}, store.NewID("opn"), store.ExecutionProfile{}); err != nil {
 		h.t.Fatal(err)
@@ -149,7 +149,7 @@ func (l *logBuffer) String() string {
 // hubSession opens an operator session in the hub's store.
 func hubSession(t *testing.T, h *testHub) string {
 	t.Helper()
-	token, err := h.db.CreateOperatorSession(t.Context(), time.Hour)
+	token, err := h.store.CreateOperatorSession(t.Context(), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
