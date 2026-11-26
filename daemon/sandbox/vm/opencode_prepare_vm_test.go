@@ -3,13 +3,18 @@
 package vm
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/opencodeserver"
+	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/sandboxtest"
 	"github.com/SvenAndBits/distributed-sbx/internal/testexec"
+	"github.com/SvenAndBits/distributed-sbx/protocol"
+	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 )
 
 func TestGuestOpenCodeInitializerFailurePreservesOriginalOutput(t *testing.T) {
@@ -65,5 +70,49 @@ func TestGuestOpenCodeVersionFailurePreservesNativeOutput(t *testing.T) {
 		if !strings.Contains(guestFailure.Error(), detail) {
 			t.Fatalf("version failure omitted %q: %v", detail, guestFailure)
 		}
+	}
+}
+
+// A script that exits non-zero without reading its input, more than the SDK's
+// pipe buffers, answers with its own stderr and status, not with the send's
+// failure or a cancelled receive. One that reads everything still succeeds.
+func TestGuestStdinExecReportsAScriptThatStopsReadingItsInput(t *testing.T) {
+	sandboxtest.Require(t)
+	archive := os.Getenv(managedImageArchiveEnv)
+	if archive == "" {
+		t.Fatalf("%s is required; run make sandbox-docker", managedImageArchiveEnv)
+	}
+	m, ctx := newManager(t)
+	image, err := LocateGuestImage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.UseGuestImage(image)
+	if _, err := microsandbox.Image.Load(ctx, archive, managedImage); err != nil {
+		t.Fatal(err)
+	}
+	const topic = "tpc_guest_stdin_exec"
+	owns(t, m, topic)
+	cpus, memory := 1, 512
+	if err := m.Create(ctx, topic, 1, &sandbox.Config{ResolvedImage: managedImage, CPUs: &cpus, Memory: &memory}, noCheckout, nil, nil, nil, nil, nil, protocol.SandboxLogOff); err != nil {
+		t.Fatal(err)
+	}
+	sb, err := m.Sandbox(topic, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := make([]byte, 256<<10)
+
+	_, stderr, code, err := guestStdinExec(ctx, sb, "/bin/sh", []string{"-c", `echo "refused: $1" >&2; exit 3`, "refuse", "reason"}, nil, body)
+	if err != nil {
+		t.Fatalf("a script that stopped reading failed the exec: %v", err)
+	}
+	if code != 3 || strings.TrimSpace(stderr) != "refused: reason" {
+		t.Errorf("exit %d, stderr %q, want exit 3 and the script's stderr", code, stderr)
+	}
+
+	stdout, _, code, err := guestStdinExec(ctx, sb, "/bin/sh", []string{"-c", `wc -c`}, nil, body)
+	if err != nil || code != 0 || strings.TrimSpace(string(stdout)) != "262144" {
+		t.Errorf("a script that reads everything: stdout %q, exit %d, %v", stdout, code, err)
 	}
 }
