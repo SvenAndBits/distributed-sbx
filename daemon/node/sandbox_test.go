@@ -1531,6 +1531,105 @@ func opencodeGrantStore(t *testing.T, document string) *oauthgrant.Store {
 	return store
 }
 
+// openCodeHarnessAllow prepares an opencode-harness topic on a fresh node with
+// the grant store and returns the grants and egress allowlist its boot took.
+func openCodeHarnessAllow(t *testing.T, topic string, store *oauthgrant.Store) ([]sandbox.OAuthGrant, []string) {
+	t.Helper()
+
+	fake := newRecordingSandbox()
+	n := nodeWith(t, node.Config{})
+	stateDir := t.TempDir()
+	sentinels, err := oauthgrant.NewSentinelStore(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), store, mintStoreAt(t, stateDir))
+	prepareSandboxLifecycle(t, n, topic, sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\n"))
+	awaitPrep(t, n, topic, "ready")
+	return awaitCall(t, fake.oauth), awaitCall(t, fake.allows)
+}
+
+// TestPreparationSkipsOpenCodeGrantsWhenTheNodeHostHasNoOpenCode: a node host
+// with no opencode on its PATH (IDL 0111) prepares an opencode-harness topic
+// without its OpenCode grants and opens each skipped service's inject domains
+// and token and device endpoint hosts as ordinary egress, and nothing else.
+func TestPreparationSkipsOpenCodeGrantsWhenTheNodeHostHasNoOpenCode(t *testing.T) {
+	brokeredGrants, brokeredAllow := openCodeHarnessAllow(t, "tpc_brokered", opencodeGrantStore(t, `{}`))
+	// Precondition: with OpenCode on the host the same topic brokers the
+	// harness's three logins, and their hosts are not ordinary egress.
+	var brokered []string
+	for _, grant := range brokeredGrants {
+		brokered = append(brokered, grant.Service)
+	}
+	slices.Sort(brokered)
+	if !slices.Equal(brokered, []string{"openai", "opencode-anthropic", "xai"}) {
+		t.Fatalf("precondition: brokered services = %v", brokered)
+	}
+	want := []string{
+		"api.anthropic.com", "platform.claude.com", // opencode-anthropic
+		"chatgpt.com", "api.openai.com", "auth.openai.com", // openai
+		"api.x.ai", "auth.x.ai", // xai
+	}
+	for _, host := range want {
+		if slices.Contains(brokeredAllow, host) {
+			t.Fatalf("precondition: %s is ordinary egress of a brokered topic", host)
+		}
+	}
+
+	absent := opencodeGrantStore(t, `{}`)
+	absent.ResolveOpenCodeDatabase = func(context.Context) (string, error) {
+		return "", fmt.Errorf("locate opencode: %w", exec.ErrNotFound)
+	}
+	grants, allow := openCodeHarnessAllow(t, "tpc_skipped", absent)
+	if len(grants) != 0 {
+		t.Fatalf("a node without OpenCode composed grants %+v", grants)
+	}
+	gained := map[string]bool{}
+	for _, host := range allow {
+		if !slices.Contains(brokeredAllow, host) {
+			gained[host] = true
+		}
+	}
+	for _, host := range brokeredAllow {
+		if !slices.Contains(allow, host) {
+			t.Fatalf("the skipped topic lost egress %s", host)
+		}
+	}
+	wanted := map[string]bool{}
+	for _, host := range want {
+		wanted[host] = true
+	}
+	if !maps.Equal(gained, wanted) {
+		t.Fatalf("the skipped topic gained egress %v, want exactly %v", slices.Sorted(maps.Keys(gained)), want)
+	}
+}
+
+// TestPreparationFailsWhenOpenCodeDatabaseResolutionFails: only an absent
+// opencode skips the grants; any other resolver error fails preparation.
+func TestPreparationFailsWhenOpenCodeDatabaseResolutionFails(t *testing.T) {
+	fake := newRecordingSandbox()
+	n := nodeWith(t, node.Config{})
+	stateDir := t.TempDir()
+	sentinels, err := oauthgrant.NewSentinelStore(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := opencodeGrantStore(t, `{}`)
+	store.ResolveOpenCodeDatabase = func(context.Context) (string, error) {
+		return "", errors.New("OpenCode database path is not a regular file")
+	}
+	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), store, mintStoreAt(t, stateDir))
+	acceptSandboxPreparation(t, n, "tpc_unresolved", sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\n"))
+
+	failed := awaitPrep(t, n, "tpc_unresolved", "failed")
+	if !strings.Contains(failed.Failure, "OpenCode database path is not a regular file") {
+		t.Fatalf("preparation failure = %q, want the resolver error", failed.Failure)
+	}
+	assertQuiet(t, fake.prepared)
+}
+
 // TestPreparationSeedsZeroForAProviderWithNoRefreshGrant: GitHub Copilot issues
 // one token and nothing to renew it with, so no proxy refresh can ever rotate
 // it — only another device login by a person. The host document's date is
