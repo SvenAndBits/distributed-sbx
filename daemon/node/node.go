@@ -154,7 +154,10 @@ type Node struct {
 	vaultNetwork       VaultNetworkReporter
 	// vaultStopped is guarded by prepMu, like the ephemeral preparation bindings.
 	vaultStopped bool
-	mcpForward   MCPForwarder
+	// stoppingSandboxes is set by StopSandboxes, under prepMu: the node is
+	// exiting and accepts no lifecycle command that could boot a VM.
+	stoppingSandboxes bool
+	mcpForward        MCPForwarder
 	// browserReport hands guest browser requests to hubd. Set by UseBrowser.
 	browserReport BrowserReporter
 

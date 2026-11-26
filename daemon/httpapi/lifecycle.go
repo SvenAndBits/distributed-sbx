@@ -58,6 +58,11 @@ func (s *Server) acceptLifecycle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := s.Node.AcceptLifecycleCommand(command) //nolint:contextcheck // accepted lifecycle work must outlive this request
+	if errors.Is(err, node.ErrStopping) {
+		// Any answer is a refusal the hub fails the operation over. A request
+		// dropped without one is a delivery the hub retries after reconnect.
+		panic(http.ErrAbortHandler)
+	}
 	if errors.Is(err, node.ErrCommandHeld) {
 		s.fail(w, http.StatusConflict, err)
 

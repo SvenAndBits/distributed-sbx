@@ -594,9 +594,10 @@ func (m *Manager) inventoryNames(ctx context.Context) ([]string, []string, map[s
 }
 
 // Detach releases every connection this manager holds without stopping a single
-// VM. It is what a daemon shutting down calls, and it is the whole reason the
-// VMs are detached: the topics keep running, and the next manager reconciles
-// back onto them.
+// VM. A daemon shutting down calls it after the node stopped every VM it could
+// (node.Node.StopSandboxes); what is still attached then is a VM that did not
+// stop in time, which the service manager kills, or one that outlives the
+// daemon where nothing kills it, and the next manager reconciles back onto it.
 func (m *Manager) Detach(ctx context.Context) error {
 	m.mu.Lock()
 	attached := m.attached

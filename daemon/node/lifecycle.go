@@ -116,6 +116,12 @@ func (n *Node) AcceptLifecycleCommand(command protocol.LifecycleCommand) error {
 	if !n.SandboxCapable() {
 		return fmt.Errorf("%w: this node cannot run sandboxes", ErrInvalid)
 	}
+	n.prepMu.Lock()
+	stopping := n.stoppingSandboxes
+	n.prepMu.Unlock()
+	if stopping {
+		return ErrStopping
+	}
 	if command.Kind == protocol.OperationActivate {
 		if err := custody.store.FenceActivation(command.TopicID, command.Generation, command.Revision); err != nil {
 			return fmt.Errorf("fence activation of topic %s: %w", command.TopicID, err)
