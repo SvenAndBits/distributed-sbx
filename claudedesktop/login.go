@@ -20,6 +20,12 @@ func Login(ctx context.Context, paths Paths, hub, password string, now time.Time
 	if err != nil {
 		return Credentials{}, err
 	}
+	// Caller validation: the unfinished logout's hub entries would stay.
+	if _, err := os.Stat(paths.LoggingOut()); err == nil {
+		return Credentials{}, errors.New("a logout did not finish: run distributed-claude-desktop logout first")
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return Credentials{}, fmt.Errorf("read %s: %w", paths.LoggingOut(), err)
+	}
 	previous, err := LoadCredentials(paths)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -60,11 +66,21 @@ func Login(ctx context.Context, paths Paths, hub, password string, now time.Time
 // Logout closes the hub session and removes everything the helper wrote: its
 // sshConfigs entries, the Include block (and ~/.ssh/config and ~/.ssh when
 // login created them and they hold nothing else) and the state directory.
-// The state directory goes last, so a logout that stopped part way can be run
-// again. A session the hub could not close is reported through warn; the
-// rest of the logout goes on.
+//
+// It first moves the credentials aside under the state lock. A running sync
+// writes only while it holds that lock and finds the credentials it started
+// with, so once the move is done no sync tick writes an entry again, and the
+// service keeps running, idle, until the next login. The state directory goes
+// last, so a logout that stopped part way can be run again. A session the hub
+// could not close is reported through warn; the rest of the logout goes on.
 func Logout(ctx context.Context, paths Paths, warn func(string)) error {
-	creds, err := LoadCredentials(paths)
+	err := withStateLock(paths, func() error {
+		return os.Rename(paths.Credentials(), paths.LoggingOut())
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) { // no state directory or no login: nothing to move
+		return fmt.Errorf("end the login: %w", err)
+	}
+	creds, err := loadCredentialsFile(paths.LoggingOut())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:

@@ -48,6 +48,11 @@ func DefaultPaths() (Paths, error) {
 // Credentials is the hub login.
 func (p Paths) Credentials() string { return filepath.Join(p.State, "credentials.json") }
 
+// LoggingOut is the login of a logout in progress: Logout moves the
+// credentials here first, so sync stops at once, and reads the hub from here
+// when it is run again after stopping part way.
+func (p Paths) LoggingOut() string { return filepath.Join(p.State, "logging-out.json") }
+
 // Key is the helper's private SSH key; Key()+".pub" is its public half.
 func (p Paths) Key() string { return filepath.Join(p.State, "id_ed25519") }
 
@@ -65,8 +70,8 @@ func (p Paths) Users() string { return filepath.Join(p.State, "users.json") }
 // that.
 func (p Paths) Created() string { return filepath.Join(p.State, "created.json") }
 
-// lock serialises the helper's own read-modify-write of its state files
-// between connect processes.
+// lock serialises the helper's own writes to its state between connect, sync
+// and logout processes.
 func (p Paths) lock() string { return filepath.Join(p.State, ".lock") }
 
 // UserSSHDir is ~/.ssh.

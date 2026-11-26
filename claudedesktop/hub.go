@@ -37,13 +37,17 @@ type Credentials struct {
 
 // LoadCredentials reads the login; a missing file reports fs.ErrNotExist.
 func LoadCredentials(paths Paths) (Credentials, error) {
+	return loadCredentialsFile(paths.Credentials())
+}
+
+func loadCredentialsFile(path string) (Credentials, error) {
 	var creds Credentials
-	if err := readJSON(paths.Credentials(), &creds); err != nil {
+	if err := readJSON(path, &creds); err != nil {
 		return Credentials{}, err
 	}
 	// Disk integrity: a file without a hub or token is not a login.
 	if creds.Hub == "" || creds.Token == "" {
-		return Credentials{}, fmt.Errorf("%s holds no hub login", paths.Credentials())
+		return Credentials{}, fmt.Errorf("%s holds no hub login", path)
 	}
 	return creds, nil
 }

@@ -159,7 +159,7 @@ func recordAccess(paths Paths, alias, topicID string, access protocol.GuestSSHDA
 	if len(access.HostKeys) == 0 {
 		return fmt.Errorf("the hub sent no host key for topic %s", topicID)
 	}
-	return withStateLock(paths, func() error {
+	err := withStateLock(paths, func() error {
 		current, err := os.ReadFile(paths.KnownHosts())
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("read %s: %w", paths.KnownHosts(), err)
@@ -178,4 +178,10 @@ func recordAccess(paths Paths, alias, topicID string, access protocol.GuestSSHDA
 		users[topicID] = access.User
 		return writeJSON(paths.Users(), users)
 	})
+	if _, statErr := os.Stat(paths.State); err != nil && errors.Is(statErr, fs.ErrNotExist) {
+		// A logout removed the state directory after this connect read the
+		// login.
+		return ErrNotLoggedIn
+	}
+	return err
 }

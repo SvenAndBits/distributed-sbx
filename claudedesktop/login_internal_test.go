@@ -288,3 +288,86 @@ func TestKnownHostsReplacesOnlyTheTopicsLines(t *testing.T) {
 		t.Fatalf("known_hosts = %q, want %q", got, want)
 	}
 }
+
+// A sync tick that read the login and asked the hub before a logout writes
+// nothing after it: the logout's result stands and the service keeps
+// running, idle, until the next login.
+func TestSyncTickRacingALogoutWritesNothingAfterIt(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	hub.topic("tpc_one", "One")
+	paths := testPaths(t)
+	if err := os.Mkdir(paths.UserSSHDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths.UserSSHConfig(), []byte(operatorSSHConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeSettingsFile(t, paths, foreignSettings)
+	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	syncer := newSyncer(t, paths)
+	syncer.Once(t.Context())
+	if !strings.Contains(readFile(t, paths.Settings()), EntryID(HubID(hub.url), "tpc_one")) {
+		t.Fatal("precondition: the first sync did not list the topic")
+	}
+
+	// The next tick has the hub's answer, still under the login, when the
+	// logout runs; it receives the answer after the logout.
+	arrived, release := hub.holdOverview()
+	defer release()
+	ticked := make(chan struct{})
+	go func() {
+		defer close(ticked)
+		syncer.Once(t.Context())
+	}()
+	<-arrived
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	<-ticked
+	syncer.Once(t.Context())
+
+	if got := readFile(t, paths.Settings()); got != foreignSettings {
+		t.Fatalf("settings after a sync raced the logout:\n%s\nwant:\n%s", got, foreignSettings)
+	}
+	if got := readFile(t, paths.UserSSHConfig()); got != operatorSSHConfig {
+		t.Fatalf("~/.ssh/config after a sync raced the logout:\n%q", got)
+	}
+	if _, err := os.Stat(paths.State); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the state directory exists after a sync raced the logout: %v", err)
+	}
+	if got := hub.requests("/api/overview"); got != 2 {
+		t.Fatalf("the hub was asked %d times, want twice: a sync without a login does not ask", got)
+	}
+}
+
+func TestLogoutStoppedPartWayRunsAgainAndBlocksALogin(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	hub.topic("tpc_one", "One")
+	paths := testPaths(t)
+	writeSettingsFile(t, paths, foreignSettings)
+	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	newSyncer(t, paths).Once(t.Context())
+	// A logout that stopped after moving the login aside.
+	if err := os.Rename(paths.Credentials(), paths.LoggingOut()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "a logout did not finish") {
+		t.Fatalf("login during an unfinished logout: %v", err)
+	}
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, paths.Settings()); got != foreignSettings {
+		t.Fatalf("settings after the repeated logout:\n%s", got)
+	}
+	if _, err := os.Stat(paths.State); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the state directory exists after the repeated logout: %v", err)
+	}
+}

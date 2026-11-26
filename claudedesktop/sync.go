@@ -100,7 +100,31 @@ func (s *Syncer) Once(ctx context.Context) {
 	}
 	s.report("hub", "")
 	topics = s.listable(topics)
-	hubID := HubID(creds.Hub)
+	// The writes happen under the state lock and only while the login read
+	// above is still in place: a logout moves it aside under the same lock
+	// first, so a tick that raced the logout writes nothing it removes.
+	err = withStateLock(s.Paths, func() error {
+		current, err := os.ReadFile(s.Paths.Credentials())
+		if err != nil || !bytes.Equal(current, raw) {
+			return errLoginChanged
+		}
+		s.write(creds.Hub, topics)
+		return nil
+	})
+	if err != nil && !errors.Is(err, errLoginChanged) && !errors.Is(err, fs.ErrNotExist) {
+		s.report("lock", fmt.Sprintf("Could not lock the helper's state: %v", err))
+	} else {
+		s.report("lock", "")
+	}
+}
+
+// errLoginChanged is a login replaced or removed during a sync; the next sync
+// uses the new one.
+var errLoginChanged = errors.New("the hub login changed during the sync")
+
+// write writes the helper's ssh_config and its sshConfigs entries for topics.
+func (s *Syncer) write(hub string, topics []Topic) {
+	hubID := HubID(hub)
 	if err := s.writeSSHConfig(hubID, topics); err != nil {
 		s.report("ssh_config", fmt.Sprintf("Could not write the SSH configuration: %v", err))
 	} else {
@@ -157,9 +181,6 @@ func (s *Syncer) writeSSHConfig(hubID string, topics []Topic) error {
 	}
 	config, err := renderSSHConfig(s.Paths, s.Executable, hubID, topics, users)
 	if err != nil {
-		return err
-	}
-	if err := s.Paths.ensureState(); err != nil {
 		return err
 	}
 	wrote, err := writeIfChanged(s.Paths.SSHConfig(), []byte(config), 0o600)

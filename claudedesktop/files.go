@@ -75,12 +75,11 @@ func writeJSON(path string, value any) error {
 }
 
 // withStateLock runs do while holding an exclusive lock on the state
-// directory's lock file: several connect processes may update known_hosts
-// and the user cache at once.
+// directory's lock file. Several connect processes update known_hosts and the
+// user cache at once, and sync's writes must not interleave with a logout
+// (Logout). It does not create the state directory: a missing one, which
+// only logout removes, reports fs.ErrNotExist.
 func withStateLock(paths Paths, do func() error) error {
-	if err := paths.ensureState(); err != nil {
-		return err
-	}
 	file, err := os.OpenFile(paths.lock(), os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", paths.lock(), err)

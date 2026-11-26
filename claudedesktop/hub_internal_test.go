@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -30,6 +31,20 @@ type testHub struct {
 	node  string
 	mu    sync.Mutex
 	count map[string]int
+	// held, when set, receives the next overview's answer, computed by the
+	// hub, before it is sent; the answer goes out when release is closed.
+	held    chan struct{}
+	release chan struct{}
+}
+
+// holdOverview holds the answer to the next overview request: arrived is
+// closed once the hub has computed it, and release sends it.
+func (h *testHub) holdOverview() (arrived <-chan struct{}, release func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	held, send := make(chan struct{}), make(chan struct{})
+	h.held, h.release = held, send
+	return held, sync.OnceFunc(func() { close(send) })
 }
 
 func newTestHub(t *testing.T) *testHub {
@@ -66,8 +81,24 @@ func newTestHub(t *testing.T) *testHub {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		h.count[r.URL.Path]++
+		held, release := h.held, h.release
+		if r.URL.Path == "/api/overview" {
+			h.held, h.release = nil, nil
+		} else {
+			held = nil
+		}
 		h.mu.Unlock()
-		handler.ServeHTTP(w, r)
+		if held == nil {
+			handler.ServeHTTP(w, r)
+			return
+		}
+		answer := httptest.NewRecorder()
+		handler.ServeHTTP(answer, r)
+		close(held)
+		<-release
+		maps.Copy(w.Header(), answer.Header())
+		w.WriteHeader(answer.Code)
+		_, _ = w.Write(answer.Body.Bytes()) // a failed write fails the syncer's request, which the test sees
 	}))
 	t.Cleanup(server.Close)
 	h.url = server.URL
