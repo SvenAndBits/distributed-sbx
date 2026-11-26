@@ -4,8 +4,6 @@ package vm
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -144,7 +142,7 @@ func Fill(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandbox.Config, sr
 		}
 		src.WorkDir = rooted
 	}
-	if err := seedOAuth(ctx, sb, oauth); err != nil {
+	if err := seedOAuth(ctx, sb, oauth, report); err != nil {
 		return err
 	}
 	if openCode {
@@ -160,10 +158,10 @@ func Fill(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandbox.Config, sr
 	}
 	// After the clone: the trust entry is keyed on the directory the clone
 	// creates.
-	if err := seedClaudeConfig(ctx, sb, src); err != nil {
+	if err := seedClaudeConfig(ctx, sdkSeedGuest{sb}, src.WorkDir, src.Env["ANTHROPIC_API_KEY"], report); err != nil {
 		return err
 	}
-	if err := configureClaudeHubMCP(ctx, sb, hubMCP); err != nil {
+	if err := configureClaudeHubMCP(ctx, sdkSeedGuest{sb}, hubMCP, report); err != nil {
 		return err
 	}
 	if err := ConfigureGrantHelper(ctx, sb, src); err != nil {
@@ -187,50 +185,11 @@ func Fill(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandbox.Config, sr
 	return RefreshOpenCodeGuestGrants(ctx, sb, oauth, hubMCP)
 }
 
-// claudeSettingsPath is Claude Code's user settings document, which holds the
-// permission rules.
-const claudeSettingsPath = "~/.claude/settings.json"
-
-// configureClaudeHubMCP registers the hub MCP server in ~/.claude.json and its
-// allow rule in ~/.claude/settings.json when hubMCP is true, and removes both
-// when it is false, so any Claude Code started in the guest finds the server
-// configured and pre-allowed (IDL 0102). A document that does not exist is not
-// created only to remove an entry from it.
-func configureClaudeHubMCP(ctx context.Context, sb *microsandbox.Sandbox, hubMCP bool) error {
-	for _, document := range []struct {
-		path  string
-		merge func(map[string]any, bool)
-	}{
-		{claudeConfigPath, mergeClaudeHubMCPServer},
-		{claudeSettingsPath, mergeClaudeHubMCPAllow},
-	} {
-		resolved, err := guestPath(ctx, sb, document.path)
-		if err != nil {
-			return err
-		}
-		if !hubMCP {
-			present, err := sb.FS().Exists(ctx, resolved)
-			if err != nil {
-				return fmt.Errorf("looking for %s in the guest: %w", document.path, err)
-			}
-			if !present {
-				continue
-			}
-		}
-		if err := seedJSON(ctx, sb, resolved, document.path, func(content map[string]any) {
-			document.merge(content, hubMCP)
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // seedOAuth writes every selected service's sentinel-bearing credential files
 // into the guest. Two grants may name the same file — two providers in one
 // harness's container — so each seed merges into whatever is there rather than
 // replacing it.
-func seedOAuth(ctx context.Context, sb *microsandbox.Sandbox, grants []sandbox.OAuthGrant) error {
+func seedOAuth(ctx context.Context, sb *microsandbox.Sandbox, grants []sandbox.OAuthGrant, report ProgressFunc) error {
 	for _, grant := range grants {
 		// Native OpenCode credentials live only in SQLite, never legacy auth.json.
 		if grant.OAuth.OpenCode != nil {
@@ -241,7 +200,7 @@ func seedOAuth(ctx context.Context, sb *microsandbox.Sandbox, grants []sandbox.O
 			if err != nil {
 				return err
 			}
-			err = seedJSON(ctx, sb, resolved, "OAuth seed "+seed.Path, func(document map[string]any) {
+			err = seedJSON(ctx, sdkSeedGuest{sb}, resolved, "OAuth seed "+seed.Path, report, func(document map[string]any) {
 				mergeOAuthSeed(document, seed, grant.HostFields, grant.AccessSentinel, grant.RefreshSentinel, grant.ExpiresAt)
 			})
 			if err != nil {
@@ -250,25 +209,6 @@ func seedOAuth(ctx context.Context, sb *microsandbox.Sandbox, grants []sandbox.O
 		}
 	}
 	return nil
-}
-
-// claudeConfigPath is where Claude Code keeps the answers to its first-run
-// questions, in the home of whichever user the image runs as.
-const claudeConfigPath = "~/.claude.json"
-
-// seedClaudeConfig answers Claude Code's first-run questions in the guest, so
-// an unattended session finds them already answered rather than sitting on a
-// prompt nobody is there to press a key for. What is written, what it does to
-// a declared ANTHROPIC_API_KEY, and which directory it does not cover, are all in
-// mergeClaudeConfig.
-func seedClaudeConfig(ctx context.Context, sb *microsandbox.Sandbox, src Source) error {
-	resolved, err := guestPath(ctx, sb, claudeConfigPath)
-	if err != nil {
-		return err
-	}
-	return seedJSON(ctx, sb, resolved, claudeConfigPath, func(document map[string]any) {
-		mergeClaudeConfig(document, src.WorkDir, src.Env["ANTHROPIC_API_KEY"])
-	})
 }
 
 // guestPath resolves a seed's `~/` against the home of the user the image runs
@@ -310,116 +250,32 @@ func guestPath(ctx context.Context, sb *microsandbox.Sandbox, seedPath string) (
 	return path.Join(home, strings.TrimPrefix(seedPath, "~/")), nil
 }
 
-// seedJSON is the read-merge-write both seeds above do: whatever JSON document
-// is already at resolved is handed to merge and written back at 0600, owned by
-// the user the image runs as, so a base image that ships its own file keeps
-// everything the merge did not touch and the harness can still write it.
-// name is what an error calls that file: the seed's own `~/` path, and for an
-// OAuth seed which seed it was, since a grant may carry several.
-//
-// A file that is not there yet is an empty document. That is asked with Exists
-// rather than read from the error of the read, because the runtime answers a
-// missing path with the same ErrFilesystem it answers every other filesystem
-// failure with — its ErrPathNotFound is declared reserved and is never
-// returned, so the two cannot be told apart there. Reading it as "the file is
-// absent" would have been a guess, and reading it as a failure — which this did
-// — failed the preparation of every guest that does not already carry the file,
-// which for Claude Code's config is all of them.
-func seedJSON(
-	ctx context.Context,
-	sb *microsandbox.Sandbox,
-	resolved, name string,
-	merge func(document map[string]any),
-) error {
-	document := map[string]any{}
-	present, err := sb.FS().Exists(ctx, resolved)
-	if err != nil {
-		return fmt.Errorf("looking for %s in the guest: %w", name, err)
-	}
-	if present {
-		body, err := sb.FS().Read(ctx, resolved)
-		if err != nil {
-			return fmt.Errorf("reading %s: %w", name, err)
-		}
-		if err := json.Unmarshal(body, &document); err != nil {
-			return fmt.Errorf("seeding the guest: %s is malformed JSON", name)
-		}
-	}
-	merge(document)
+// sdkSeedGuest is seedGuest over a running sandbox.
+type sdkSeedGuest struct{ sb *microsandbox.Sandbox }
 
-	encoded, err := json.MarshalIndent(document, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encoding %s", name)
-	}
-
-	// Written through the guest's own shell rather than the runtime's
-	// filesystem API, and that is the difference between a seed the harness can
-	// use and one it cannot.
-	//
-	// The filesystem API is served by the agent, which is the guest's init and
-	// runs as root; an exec runs as whichever user the image declares. On an
-	// image whose guest is root those are the same and nothing shows. On the
-	// release's own default images they are not: the API wrote a root-owned
-	// file into an unprivileged user's home, the chmod that followed was an
-	// exec and was refused — "securing ~/.claude.json", which is how this was
-	// found — and even without the chmod the seed would have been a file the
-	// harness that owns the home could not write. A first-run answer the
-	// harness cannot update is not an answer.
-	//
-	// The shell writes as the image's user, so the file belongs to whoever will
-	// read it, and `umask 077` gives the 0600 the chmod was for without needing
-	// permission to change a mode. It is the same shape RefreshGuestHarness
-	// uses for the same reason, base64 included: the content is JSON and never
-	// has to survive a shell command line.
-	//
-	// The read above stays on the filesystem API deliberately — root can read a
-	// file whoever owns it, so nothing there depends on the guest's identity.
-	if strings.ContainsAny(resolved, "'\n") {
-		return fmt.Errorf("the guest path of %s cannot be written safely: %q", name, resolved)
-	}
-	script := fmt.Sprintf(
-		`set -e; umask 077; mkdir -p '%s'; printf %%s '%s' | base64 -d > '%s'`,
-		path.Dir(resolved), base64.StdEncoding.EncodeToString(append(encoded, '\n')), resolved,
-	)
-	out, err := sb.Shell(ctx, script)
-	if err != nil {
-		return fmt.Errorf("writing %s: %w", name, err)
-	}
-	if code := out.ExitCode(); code != 0 {
-		return fmt.Errorf("writing %s failed with exit %d: %s",
-			name, code, quote(out.Stdout()+out.Stderr()))
-	}
-	return nil
+func (g sdkSeedGuest) home(ctx context.Context) (string, error) {
+	return guestPath(ctx, g.sb, "~/")
 }
 
-// writeGuestFile lands one file in the guest through the guest's own shell,
-// owned by the user the image runs as.
-//
-// Through the shell rather than the runtime's filesystem API for the reason
-// seedJSON spells out at length: the API is served by the guest's root-owned
-// init, an exec is the image's user, and a file the image's user cannot write
-// is a file the harness cannot use. base64 so the content's own quotes and
-// newlines never have to survive a shell command line.
-func writeGuestFile(
-	ctx context.Context, sb *microsandbox.Sandbox, resolved, name string, content []byte,
-) error {
-	if strings.ContainsAny(resolved, "'\n") {
-		return fmt.Errorf("the guest path of %s cannot be written safely: %q", name, resolved)
-	}
-	script := fmt.Sprintf(
-		`set -e; mkdir -p '%s'; printf %%s '%s' | base64 -d > '%s'`,
-		path.Dir(resolved), base64.StdEncoding.EncodeToString(content), resolved,
-	)
-	out, err := sb.Shell(ctx, script)
+func (g sdkSeedGuest) exists(ctx context.Context, resolved string) (bool, error) {
+	present, err := g.sb.FS().Exists(ctx, resolved)
 	if err != nil {
-		return fmt.Errorf("writing %s: %w", name, err)
+		return false, fmt.Errorf("checking %s in the guest filesystem: %w", resolved, err)
 	}
-	if code := out.ExitCode(); code != 0 {
-		return fmt.Errorf("writing %s failed with exit %d: %s",
-			name, code, quote(out.Stdout()+out.Stderr()))
-	}
+	return present, nil
+}
 
-	return nil
+func (g sdkSeedGuest) read(ctx context.Context, resolved string) ([]byte, error) {
+	body, err := g.sb.FS().Read(ctx, resolved)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s from the guest filesystem: %w", resolved, err)
+	}
+	return body, nil
+}
+
+func (g sdkSeedGuest) shell(ctx context.Context, args []string, stdin []byte) (string, string, int, error) {
+	stdout, stderr, code, err := guestStdinExec(ctx, g.sb, "/bin/sh", args, nil, stdin)
+	return string(stdout), stderr, code, err
 }
 
 // requireUserland holds the base image to the strict contract before anything is
@@ -543,7 +399,7 @@ func RefreshGuestHarness(ctx context.Context, sb *microsandbox.Sandbox, cfg *san
 	if err := refreshGuestTools(ctx, sb, cfg, report); err != nil {
 		return err
 	}
-	if err := configureClaudeHubMCP(ctx, sb, hubMCP); err != nil {
+	if err := configureClaudeHubMCP(ctx, sdkSeedGuest{sb}, hubMCP, report); err != nil {
 		return err
 	}
 	if !openCode {
@@ -630,7 +486,7 @@ func refreshGuestTools(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandb
 				tool.name, code, quote(linked.Stdout()+linked.Stderr()))
 		}
 	}
-	return configureDockerCredentialHelpers(ctx, sb, cfg)
+	return configureDockerCredentialHelpers(ctx, sb, cfg, report)
 }
 
 // configureDockerCredentialHelpers points the guest's Docker CLI at
@@ -644,7 +500,7 @@ func refreshGuestTools(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandb
 // Nothing is written where managed Docker is off: without a Docker daemon in
 // the guest there is no CLI to configure, and a file written anyway would be
 // one whose reason an operator could not see.
-func configureDockerCredentialHelpers(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandbox.Config) error {
+func configureDockerCredentialHelpers(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandbox.Config, report ProgressFunc) error {
 	var hosts []string
 	if cfg.ManagedStorage != nil && cfg.ManagedStorage.Settings.Enabled {
 		hosts = cfg.GuestRegistries
@@ -665,7 +521,7 @@ func configureDockerCredentialHelpers(ctx context.Context, sb *microsandbox.Sand
 			return nil
 		}
 	}
-	return seedJSON(ctx, sb, resolved, dockerConfigPath, func(document map[string]any) {
+	return seedJSON(ctx, sdkSeedGuest{sb}, resolved, dockerConfigPath, report, func(document map[string]any) {
 		mergeDockerCredentialHelpers(document, hosts)
 	})
 }

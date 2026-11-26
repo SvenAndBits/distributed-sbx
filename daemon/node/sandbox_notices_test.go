@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 )
 
@@ -44,5 +45,22 @@ func TestSandboxNoticesUseNodeNotify(t *testing.T) {
 	m.notify(input)
 	if len(received) != 2 {
 		t.Fatal("unlinked node announced a notice")
+	}
+}
+
+// A preparation's notice reaches the hub for its topic and records no phase.
+func TestPreparationNoticeIsAnnouncedForItsTopic(t *testing.T) {
+	var received []protocol.Notice
+	n := &Node{cfg: Config{AnnounceNotice: func(notice protocol.Notice) { received = append(received, notice) }}}
+	notice := protocol.Notice{Source: "guest-seed", Key: "malformed:~/.claude/settings.json", Title: "Malformed ~/.claude/settings.json moved aside"}
+
+	if !n.topicNotice("topic-a", vm.Progress{Notice: &notice}) {
+		t.Fatal("a notice was not taken as one")
+	}
+	if n.topicNotice("topic-a", vm.Progress{Phase: vm.PhaseTools}) {
+		t.Fatal("a phase report was taken as a notice")
+	}
+	if len(received) != 1 || received[0].TopicID != "topic-a" || received[0].Key != notice.Key || received[0].At.IsZero() {
+		t.Fatalf("announced %+v", received)
 	}
 }
