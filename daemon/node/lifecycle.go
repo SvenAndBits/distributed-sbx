@@ -221,6 +221,9 @@ func (n *Node) AcceptLifecycleCommand(command protocol.LifecycleCommand) error {
 		defer n.preps.Done()
 		defer n.endLifecycleCommand(command.TopicID)
 		defer n.EndCheckoutRead(command.OperationID)
+		if n.beforeLifecycleOperationLock != nil {
+			n.beforeLifecycleOperationLock(command.TopicID)
+		}
 		topicOperation := n.topicOperation(command.TopicID)
 		topicOperation.Lock()
 		defer topicOperation.Unlock()
@@ -286,16 +289,30 @@ func (n *Node) beginLifecycleCommand(topic string) bool {
 		return false
 	}
 	if n.lifecycleInFlight == nil {
-		n.lifecycleInFlight = map[string]int{}
+		n.lifecycleInFlight = map[string]*lifecycleCommands{}
 	}
-	n.lifecycleInFlight[topic]++
+	inFlight := n.lifecycleInFlight[topic]
+	if inFlight == nil {
+		inFlight = &lifecycleCommands{ended: make(chan struct{})}
+		n.lifecycleInFlight[topic] = inFlight
+	}
+	inFlight.count++
 	return true
+}
+
+// lifecycleCommands is one topic's entry in lifecycleInFlight. ended closes
+// when its last command ends.
+type lifecycleCommands struct {
+	count int
+	ended chan struct{}
 }
 
 func (n *Node) endLifecycleCommand(topic string) {
 	n.prepMu.Lock()
 	defer n.prepMu.Unlock()
-	if n.lifecycleInFlight[topic]--; n.lifecycleInFlight[topic] <= 0 {
+	inFlight := n.lifecycleInFlight[topic]
+	if inFlight.count--; inFlight.count == 0 {
+		close(inFlight.ended)
 		delete(n.lifecycleInFlight, topic)
 	}
 }

@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"errors"
+	"fmt"
 	goruntime "runtime"
 	"slices"
 	"sync"
@@ -62,7 +63,8 @@ func (n *Node) StopSandboxes(ctx context.Context) {
 		}
 	}
 	// A topic with a lifecycle command in flight may boot its VM while the
-	// stop runs; stopForShutdown waits for the command, then stops that VM.
+	// stop runs; stopForShutdown waits for the command to end, then stops
+	// that VM.
 	for topic := range n.lifecycleInFlight {
 		if !slices.Contains(ready, topic) {
 			ready = append(ready, topic)
@@ -85,6 +87,14 @@ func (n *Node) StopSandboxes(ctx context.Context) {
 
 // stopForShutdown is one topic's part of StopSandboxes.
 func (n *Node) stopForShutdown(ctx context.Context, manager SandboxManager, topic string) {
+	// A command registered before the stop began may not yet hold the
+	// topic's operation lock. Taking the lock first would let the command
+	// boot a VM after this stop returned, so the stop waits for every such
+	// command to end, then takes the lock and claims what it left.
+	if err := n.awaitLifecycleCommands(ctx, topic); err != nil {
+		n.log().Error("a sandbox VM was not stopped before the node exits: its lifecycle command did not finish", "topic", topic, "error", err)
+		return
+	}
 	operation := n.topicOperation(topic)
 	if err := operation.LockContext(ctx); err != nil {
 		n.log().Error("a sandbox VM was not stopped before the node exits: its lifecycle operation did not finish", "topic", topic, "error", err)
@@ -116,6 +126,28 @@ func (n *Node) stopForShutdown(ctx context.Context, manager SandboxManager, topi
 	n.lifecycleIdleStopped(topic, claimed.observedOperationID, claimed.generation)
 	n.log().Info("sandbox VM stopped and snapshotted before the node exits", "topic", topic,
 		"took", time.Since(started).Round(time.Millisecond).String())
+}
+
+// awaitLifecycleCommands waits until the topic has no lifecycle command in
+// flight, or ctx ends. StopSandboxes has set stoppingSandboxes, so no command
+// registers after the wait begins.
+func (n *Node) awaitLifecycleCommands(ctx context.Context, topic string) error {
+	for {
+		n.prepMu.Lock()
+		inFlight := n.lifecycleInFlight[topic]
+		n.prepMu.Unlock()
+		if inFlight == nil {
+			return nil
+		}
+		if n.awaitingLifecycleCommands != nil {
+			n.awaitingLifecycleCommands(topic)
+		}
+		select {
+		case <-inFlight.ended:
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for the lifecycle commands of topic %s: %w", topic, ctx.Err())
+		}
+	}
 }
 
 // ErrStopping answers a lifecycle command that arrives while StopSandboxes

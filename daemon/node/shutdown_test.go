@@ -224,3 +224,72 @@ func TestStopSandboxesStopsATopicThatBecomesReadyWhileItRuns(t *testing.T) {
 		t.Fatalf("%s is %+v after the stop, want archived", topic, preparation)
 	}
 }
+
+// TestStopSandboxesWaitsForACommandThatHasNotTakenItsOperationLock is a
+// Restart the node registered before the stop began but whose goroutine has
+// not yet taken the topic's operation lock. The stop must not take the lock
+// first, archive the still-ready VM and leave: the Restart would then boot a
+// VM that nothing stops. It waits for the Restart, then stops the VM the
+// Restart booted.
+func TestStopSandboxesWaitsForACommandThatHasNotTakenItsOperationLock(t *testing.T) {
+	t.Parallel()
+
+	const topic = "tpc_registered"
+	fake := newRecordingSandbox()
+	n, timeline, _, checkout := readyLifecycleNode(t, topic, fake)
+	beforeLock := make(chan struct{})
+	proceed := make(chan struct{})
+	waiting := make(chan struct{}, 1)
+	n.SetLifecycleSeams(func(string) {
+		close(beforeLock)
+		<-proceed
+	}, func(string) {
+		select {
+		case waiting <- struct{}{}:
+		default:
+		}
+	})
+	if err := n.AcceptLifecycleCommand(restartCommand(t, topic, checkout)); err != nil {
+		t.Fatalf("AcceptLifecycleCommand: %v", err)
+	}
+	<-beforeLock
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	stopped := make(chan struct{})
+	go func() {
+		n.StopSandboxes(ctx)
+		close(stopped)
+	}()
+	// The stop either waits for the registered Restart or, without that
+	// wait, returns before the Restart takes its lock.
+	select {
+	case <-waiting:
+	case <-stopped:
+	case <-ctx.Done():
+		t.Fatalf("StopSandboxes neither waited nor returned: %v", ctx.Err())
+	}
+	close(proceed)
+	if report := awaitCall(t, timeline.terminals); report.Status != protocol.OperationSucceeded {
+		t.Fatalf("restart = %+v, want succeeded", report)
+	}
+	select {
+	case <-stopped:
+	case <-ctx.Done():
+		t.Fatalf("StopSandboxes ran out its budget: %v", ctx.Err())
+	}
+	select {
+	case reset := <-fake.softResets:
+		if reset != topic {
+			t.Fatalf("soft reset %s, want %s", reset, topic)
+		}
+	default:
+		t.Fatal("the Restart had not replaced the VM when StopSandboxes returned")
+	}
+	if archived := awaitCall(t, fake.archives); archived != topic {
+		t.Fatalf("archived %s, want %s", archived, topic)
+	}
+	if preparation, ok := n.TopicPreparation(topic); !ok || preparation.Status != "archived" {
+		t.Fatalf("%s is %+v after the stop, want archived: the VM the Restart booted was left running", topic, preparation)
+	}
+}
