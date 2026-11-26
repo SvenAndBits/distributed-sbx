@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -452,6 +453,124 @@ func TestATextMessageEndsTheListener(t *testing.T) {
 		}
 	case <-time.After(testTimeout):
 		t.Fatal("the listener accepted a text message")
+	}
+}
+
+// flood is more than a stream's queue holds plus what loopback socket buffers
+// take, so a local connection that reads nothing is certain to be dropped.
+const flood = 32 << 20
+
+// A local connection that stops reading costs its own stream: once the node has
+// sent more than the stream's queue holds, the hub closes the local connection
+// and tells the node the stream is closed. Closing it is what ends the write
+// that is blocked on it; without that, the stream would hang open.
+func TestALocalConnectionThatStopsReadingIsClosedAndReported(t *testing.T) {
+	listener, err := tunnel.Listen(t.Context(), "", quiet())
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		_ = listener.Serve(r.Context(), ws)
+	}))
+	t.Cleanup(server.Close)
+
+	ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
+	defer cancel()
+
+	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	t.Cleanup(func() { _ = ws.CloseNow() })
+
+	// The node's side reads the hub's frames concurrently with the flood below,
+	// so the hub's writer is never held up by an unread socket.
+	frames := make(chan tunnel.Frame, 16)
+	go func() {
+		defer close(frames)
+
+		var decoder tunnel.Decoder
+		for {
+			_, data, err := ws.Read(ctx)
+			if err != nil {
+				return
+			}
+			decoded, err := decoder.Push(data)
+			if err != nil {
+				return
+			}
+			for _, f := range decoded {
+				select {
+				case frames <- f:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+	}()
+	next := func(why string) tunnel.Frame {
+		t.Helper()
+
+		select {
+		case f, ok := <-frames:
+			if !ok {
+				t.Fatalf("the tunnel socket ended while waiting for %s", why)
+			}
+
+			return f
+		case <-ctx.Done():
+			t.Fatalf("no frame within %s while waiting for %s", testTimeout, why)
+
+			return tunnel.Frame{}
+		}
+	}
+
+	var dialer net.Dialer
+	local, err := dialer.DialContext(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", listener.Port()))
+	if err != nil {
+		t.Fatalf("dial the listener's port: %v", err)
+	}
+	t.Cleanup(func() { _ = local.Close() })
+
+	open := next("the stream to open")
+	if open.Kind != tunnel.KindOpen {
+		t.Fatalf("got a %s frame on stream %d, want an open", open.Kind, open.Stream)
+	}
+	id := open.Stream
+
+	chunk := make([]byte, 64*1024)
+	for range flood / len(chunk) {
+		frame := tunnel.Append(nil, tunnel.Frame{Stream: id, Kind: tunnel.KindData, Payload: chunk})
+		if err := ws.Write(ctx, websocket.MessageBinary, frame); err != nil {
+			t.Fatalf("send data: %v", err)
+		}
+	}
+
+	// The local connection has read nothing yet, so the close can only come
+	// from the hub closing that connection itself.
+	for {
+		f := next("the dropped stream's close")
+		if f.Stream != id {
+			t.Fatalf("got a %s frame on stream %d, want the close of %d", f.Kind, f.Stream, id)
+		}
+		if f.Kind == tunnel.KindClose {
+			break
+		}
+	}
+
+	// Whatever reached the socket buffers before the drop is read first; then
+	// the connection has to end rather than wait for more.
+	if err := local.SetReadDeadline(time.Now().Add(testTimeout)); err != nil {
+		t.Fatalf("set read deadline: %v", err)
+	}
+	if _, err := io.Copy(io.Discard, local); errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("the dropped stream's local connection was still open after %s", testTimeout)
 	}
 }
 
