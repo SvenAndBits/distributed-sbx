@@ -185,8 +185,17 @@ const recordedSettingsLine = "The public URL and relay host are recorded on the 
 
 // A new hub records its public URL and relay host on its first start, so setup
 // says so before it writes them; a re-run against an existing database does not.
+// sealingTPM stands in for the TPM2 a Linux setup seals the hub's key to; this
+// test is about what setup prints, and macOS never asks the sealer.
+type sealingTPM struct{}
+
+func (sealingTPM) HasTPM2(context.Context) (bool, error) { return true, nil }
+
+func (sealingTPM) Seal(_ context.Context, dek []byte) ([]byte, error) { return dek, nil }
+
 func TestHubSetupSaysThatTheRecordedSettingsCannotChangeOnlyForANewDatabase(t *testing.T) {
 	m := newMachine(t)
+	m.host.Sealer = sealingTPM{}
 	database := filepath.Join(t.TempDir(), "hub.db")
 	settings := map[string]string{
 		"DISTRIBUTED_DB":         database,
