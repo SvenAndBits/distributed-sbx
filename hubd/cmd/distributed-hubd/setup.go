@@ -69,6 +69,9 @@ func runSetupHub(
 	if err := setup.Explain(chosen, setup.Hub, stdout); err != nil {
 		return fmt.Errorf("explain daemon scope: %w", err)
 	}
+	if err := explainRecordedSettings(host, scope, configured, settings, stdout); err != nil {
+		return err
+	}
 	if err := setup.WriteIn(host, setup.Hub, scope, settings, stdout); err != nil {
 		return fmt.Errorf("write this machine's configuration: %w", err)
 	}
@@ -95,6 +98,43 @@ func runSetupHub(
 	}
 
 	return nil
+}
+
+// explainRecordedSettings says that the hub records its public URL and relay
+// host on its first start, so an operator sees it before choosing them. The hub
+// is new when no database exists at the path its configuration names, or at the
+// user hub's default path. A system hub whose configuration names no database
+// cannot be told apart from a new one, so it is told whenever the public URL or
+// relay host is given.
+func explainRecordedSettings(
+	host setup.Host, scope setup.Scope, configured, settings map[string]string, stdout io.Writer,
+) error {
+	db := configured["DISTRIBUTED_DB"]
+	if db == "" && scope == setup.User {
+		var err error
+		if db, err = userDatabasePath(host); err != nil {
+			return err
+		}
+	}
+
+	if db != "" {
+		_, err := os.Stat(db)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("look for the database at %s: %w", db, err)
+		}
+	} else {
+		_, publicURL := settings["DISTRIBUTED_PUBLIC_URL"]
+		_, relayHost := settings["DISTRIBUTED_RELAY_HOST"]
+		if !publicURL && !relayHost {
+			return nil
+		}
+	}
+
+	return write(stdout, "The public URL and relay host are recorded on the hub's first start "+
+		"and cannot be changed later for this database.\n")
 }
 
 // configuredDataDir is the data directory a hub configuration names: its

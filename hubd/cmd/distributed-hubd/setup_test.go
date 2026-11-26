@@ -181,6 +181,38 @@ func TestHubSetupWritesTheConfigurationAndTurnsTheUnitOn(t *testing.T) {
 	}
 }
 
+const recordedSettingsLine = "The public URL and relay host are recorded on the hub's first start"
+
+// A new hub records its public URL and relay host on its first start, so setup
+// says so before it writes them; a re-run against an existing database does not.
+func TestHubSetupSaysThatTheRecordedSettingsCannotChangeOnlyForANewDatabase(t *testing.T) {
+	m := newMachine(t)
+	database := filepath.Join(t.TempDir(), "hub.db")
+	settings := map[string]string{
+		"DISTRIBUTED_DB":         database,
+		"DISTRIBUTED_PUBLIC_URL": "https://hub.example",
+	}
+
+	var first bytes.Buffer
+	if err := runSetupHub(t.Context(), "", settings, m.host, &first); err != nil {
+		t.Fatalf("runSetupHub on a new database: %v\n%s", err, first.String())
+	}
+	if !strings.Contains(first.String(), recordedSettingsLine) {
+		t.Errorf("new database: setup said %q, want it to contain %q", first.String(), recordedSettingsLine)
+	}
+
+	if err := os.WriteFile(database, nil, 0o600); err != nil {
+		t.Fatalf("create the database: %v", err)
+	}
+	var again bytes.Buffer
+	if err := runSetupHub(t.Context(), "", settings, m.host, &again); err != nil {
+		t.Fatalf("runSetupHub on an existing database: %v\n%s", err, again.String())
+	}
+	if strings.Contains(again.String(), recordedSettingsLine) {
+		t.Errorf("existing database: setup said %q, want no %q", again.String(), recordedSettingsLine)
+	}
+}
+
 // A hub only this machine reaches needs neither origins nor a public URL — the
 // desktop app's origin is built in — so setup does not ask for them.
 func TestHubSetupDoesNotAskForAddressesALocalHubDoesNotNeed(t *testing.T) {
