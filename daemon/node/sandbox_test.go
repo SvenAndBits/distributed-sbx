@@ -2683,6 +2683,60 @@ func TestReconcileReportsAPreparedStoppedVMAsStopped(t *testing.T) {
 	assertQuiet(t, fake.softResets)
 }
 
+// TestReconcileDropsAStoppedVMWhoseMarkCannotBeRead is the fail-closed side of
+// the mark check: a mark that exists but cannot be read proves no finished
+// preparation, so the stopped VM is dropped as an unmarked one is, and the
+// warning names the read error.
+func TestReconcileDropsAStoppedVMWhoseMarkCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	const topic = "tpc_unreadable_mark"
+	said := &logSink{}
+	fake := newRecordingSandbox()
+	fake.reconcileFound = []vm.Reconciled{{Topic: topic, Generation: 1, Stopped: true}}
+	restarted := nodeWith(t, node.Config{
+		Logger: slog.New(slog.NewTextHandler(said, nil)),
+	})
+	restarted.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	marks := preparedMarks(t, restarted, topic)
+	if err := os.WriteFile(filepath.Join(marks.Dir, protocol.TopicResourceIdentity(topic, 1)), []byte("{not a mark"), 0o600); err != nil {
+		t.Fatalf("damage the prepared mark: %v", err)
+	}
+	custody := &node.AcceptanceStore{Dir: filepath.Join(t.TempDir(), "lifecycle")}
+	restarted.UseLifecycleCustody(custody, nil)
+	if err := custody.Accept(topic, node.Acceptance{
+		OperationID: "opn_prepare", Kind: string(protocol.OperationPrepare), Generation: 1, Daemon: "ins_gone",
+	}); err != nil {
+		t.Fatalf("accept the preparation: %v", err)
+	}
+	if err := custody.Run(topic, "opn_prepare"); err != nil {
+		t.Fatalf("run the preparation: %v", err)
+	}
+	if err := custody.Complete(topic, node.LastApplied{
+		OperationID: "opn_prepare", Generation: 1, Outcome: string(protocol.OperationSucceeded),
+	}); err != nil {
+		t.Fatalf("complete the preparation: %v", err)
+	}
+
+	if err := restarted.ReconcileSandboxes(t.Context()); err != nil {
+		t.Fatalf("ReconcileSandboxes: %v", err)
+	}
+	logged := said.eventually(t, "topic="+topic)
+	if preparation, ok := restarted.TopicPreparation(topic); ok {
+		t.Fatalf("the VM behind an unreadable mark was restored as %+v; want no preparation", preparation)
+	}
+	var named []string
+	for _, entry := range strings.Split(logged, "\n") {
+		if strings.Contains(entry, "sandbox VM is stopped and has no snapshot") && strings.Contains(entry, "topic="+topic+" ") {
+			named = append(named, entry)
+		}
+	}
+	if len(named) != 1 || !strings.Contains(named[0], "level=WARN") || !strings.Contains(named[0], "the prepared mark could not be read") {
+		t.Fatalf("want one warning naming the unreadable mark, got %q", named)
+	}
+	assertQuiet(t, fake.deletes)
+}
+
 // TestReconcileWithoutAMarkStoreRestoresReadyAndSaysSo pins the other half of
 // the rule, which keys on the store rather than on the mark: a node nothing
 // wired a mark store into does not run the mechanism at all, so it restores
