@@ -10,5 +10,12 @@ KbdInteractiveAuthentication no
 PermitRootLogin no
 UsePAM no
 PermitUserEnvironment no
+PermitUserRC no
+AllowTcpForwarding local
+GatewayPorts no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
 ForceCommand /etc/distributed-sshd/session
 Subsystem sftp /etc/distributed-sshd/sftp-server

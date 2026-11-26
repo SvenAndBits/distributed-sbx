@@ -7,11 +7,13 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -147,6 +149,39 @@ func TestGuestSSHDEnsureWithoutSSHDIsErrGuestSSHDMissing(t *testing.T) {
 	}
 }
 
+func requireOpenSSH(t *testing.T) {
+	t.Helper()
+	for _, tool := range []string{"sshd", "ssh", "sftp", "ssh-keygen", "ssh-agent"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Fatalf("%s must be on PATH (devbox provides OpenSSH): %v", tool, err)
+		}
+	}
+}
+
+// echoServer is a loopback TCP server that sends back what it reads, standing
+// in for a guest port.
+func echoServer(t *testing.T) string {
+	t.Helper()
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer func() { _ = conn.Close() }()
+				_, _ = io.Copy(conn, conn)
+			}()
+		}
+	}()
+	return listener.Addr().String()
+}
+
 func freePort(t *testing.T) int {
 	t.Helper()
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp4", "127.0.0.1:0")
@@ -164,11 +199,7 @@ func freePort(t *testing.T) int {
 // the test's user, and real ssh and sftp clients.
 func TestGuestSSHDEnsureRunsARealSSHD(t *testing.T) {
 	t.Parallel()
-	for _, tool := range []string{"sshd", "ssh", "sftp", "ssh-keygen"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Fatalf("%s must be on PATH (devbox provides OpenSSH): %v", tool, err)
-		}
-	}
+	requireOpenSSH(t)
 	current, err := user.Current()
 	if err != nil {
 		t.Fatal(err)
@@ -279,6 +310,61 @@ func TestGuestSSHDEnsureRunsARealSSHD(t *testing.T) {
 	}
 	if want := awkwardValue + "\nplain\n" + start + "\n"; out != want {
 		t.Fatalf("session output %q, want %q", out, want)
+	}
+
+	// Forwarding: client-to-guest TCP (direct-tcpip, as -L and -W open) works;
+	// a listener on the client's side (-R) and agent forwarding are refused.
+	echo := echoServer(t)
+	forward := exec.CommandContext(t.Context(), "ssh", append(clientArgs(port, identities[0]), "-p", strconv.Itoa(port), "-W", echo, "127.0.0.1")...)
+	forward.Stdin = strings.NewReader("through the forward\n")
+	if out, err := forward.Output(); err != nil || string(out) != "through the forward\n" {
+		t.Fatalf("ssh -W to a guest port: %q, %v", out, err)
+	}
+	reverse := exec.CommandContext(t.Context(), "ssh", append(clientArgs(port, identities[0]), "-p", strconv.Itoa(port),
+		"-o", "ExitOnForwardFailure=yes", "-R", "127.0.0.1:0:"+echo, "127.0.0.1", "true")...)
+	if out, err := reverse.CombinedOutput(); err == nil || !strings.Contains(string(out), "remote port forwarding failed") {
+		t.Fatalf("ssh -R was not refused: %v\n%s", err, out)
+	}
+	sessionEnv, err := os.ReadFile(filepath.Join(dir, "session.env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(sessionEnv), "SSH_AUTH_SOCK") {
+		t.Fatal("precondition: this test's session.env must not set SSH_AUTH_SOCK")
+	}
+	agentSocket := filepath.Join(client, "agent")
+	started, err := exec.CommandContext(t.Context(), "ssh-agent", "-s", "-a", agentSocket).Output()
+	if err != nil {
+		t.Fatalf("ssh-agent: %v", err)
+	}
+	agentPID := regexp.MustCompile(`SSH_AGENT_PID=([0-9]+)`).FindSubmatch(started)
+	if agentPID == nil {
+		t.Fatalf("ssh-agent named no pid: %s", started)
+	}
+	t.Cleanup(func() {
+		pid, err := strconv.Atoi(string(agentPID[1]))
+		if err == nil {
+			err = syscall.Kill(pid, syscall.SIGTERM)
+		}
+		if err != nil {
+			t.Errorf("stop ssh-agent: %v", err)
+		}
+	})
+	agent := exec.CommandContext(t.Context(), "ssh", append(clientArgs(port, identities[0]), "-v", "-A", "-p", strconv.Itoa(port), "127.0.0.1",
+		"printenv SSH_AUTH_SOCK; echo end")...)
+	agent.Env = append(os.Environ(), "SSH_AUTH_SOCK="+agentSocket)
+	var agentOut, agentErr bytes.Buffer
+	agent.Stdout, agent.Stderr = &agentOut, &agentErr
+	if err := agent.Run(); err != nil {
+		t.Fatalf("ssh -A: %v\n%s", err, agentErr.String())
+	}
+	// The client asked; sshd gave the session no agent socket. The request
+	// carries no reply, so the missing socket is sshd's refusal.
+	if !strings.Contains(agentErr.String(), "Requesting agent forwarding") {
+		t.Fatalf("precondition: the client did not request agent forwarding:\n%s", agentErr.String())
+	}
+	if agentOut.String() != "end\n" {
+		t.Fatalf("ssh -A session got an agent socket: %q", agentOut.String())
 	}
 
 	// SFTP put and get through the subsystem.

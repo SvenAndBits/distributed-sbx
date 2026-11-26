@@ -55,3 +55,11 @@ fixes the listen address, port, allowed user and authentication regardless of wh
   the Vault credential rotates.
 - Trade-off of the environment file: the MCP and Vault credentials are on the guest disk and in its
   snapshots.
+- Forwarding: `ForceCommand` covers sessions and subsystems, not forwarding channels, so the
+  configuration sets each one. Allowed: TCP forwarding from the client to the guest
+  (`AllowTcpForwarding local`, which `ssh -L` and `-W` use), because a remote-session client may
+  reach its remote server on a guest port that way. Refused: remote forwarding (`-R`), which would
+  open a listener in the guest that reaches the operator's machine; agent forwarding, which would
+  hand guest processes the operator's SSH agent; Unix socket forwarding, X11, tunnel devices,
+  `GatewayPorts`, user rc files and user environment files. Which forwarding Claude Desktop's remote
+  server needs is settled with the real client; a need beyond client-to-guest TCP is a new decision.

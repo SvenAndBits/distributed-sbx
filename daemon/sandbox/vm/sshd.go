@@ -81,6 +81,17 @@ func guestSSHDConfig(dir, run, user string, port int) string {
 		"PermitRootLogin no",
 		"UsePAM no",
 		"PermitUserEnvironment no",
+		"PermitUserRC no",
+		// ForceCommand covers sessions, not forwarding channels. The client
+		// may forward to guest ports (-L, -W); the guest gets no listener on
+		// the operator's side (-R), no agent, X11, tunnel or Unix socket
+		// forwarding (IDL 0109).
+		"AllowTcpForwarding local",
+		"GatewayPorts no",
+		"AllowAgentForwarding no",
+		"AllowStreamLocalForwarding no",
+		"X11Forwarding no",
+		"PermitTunnel no",
 		"ForceCommand " + path.Join(dir, "session"),
 		"Subsystem sftp " + path.Join(dir, "sftp-server"),
 	}
