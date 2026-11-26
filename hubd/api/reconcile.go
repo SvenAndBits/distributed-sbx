@@ -334,6 +334,21 @@ func (a *API) reconcileLifecycles(ctx context.Context, node nodes.Connected) err
 				generation = pinned.Generation
 			}
 			project, source, err = a.bootRepository(ctx, topic, generation, expectedBootOperationID, pinned)
+			if err != nil && !bootPinned {
+				// Resource custody: a Restart that booted its guest and then
+				// failed leaves that guest running at the applied boot's
+				// generation, but its acknowledgement replaced the applied
+				// boot's SSH application and its operation row replaced the
+				// applied boot's command. The guest's acknowledged SSH
+				// application names the boot that is actually running; only it
+				// may stand in. A running VM no acknowledged boot of this
+				// generation explains stays a configuration failure.
+				ssh, sshErr := a.Store.TopicSSHState(ctx, topic.ID)
+				if sshErr == nil && ssh.Applied != nil && ssh.Applied.Binding.BootID != "" &&
+					ssh.Applied.Binding.Generation == generation && ssh.Applied.Binding.OperationID != expectedBootOperationID {
+					project, source, err = a.bootRepository(ctx, topic, generation, ssh.Applied.Binding.OperationID, nil)
+				}
+			}
 			if err == nil {
 				repo = project.Namespace
 				// Boot custody owns inventory provenance, even when current-topic
