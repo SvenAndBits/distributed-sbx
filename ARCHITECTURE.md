@@ -312,7 +312,11 @@ own `ssh_config`, included from `~/.ssh/config`, and as an entry of `sshConfigs`
 key for the node to authorise ([IDL 0108](docs/idl/0108-authorize-the-helpers-key-on-connect.md)),
 writes the host keys into its `known_hosts`, then carries the SSH bytes over hubd's binary
 WebSocket, which hubd bridges through the node tunnel to the guest's loopback sshd
-([ADR 0060](docs/adr/0060-reach-a-topics-guest-sshd-through-hubd-and-the-node-tunnel.md)). See
+([ADR 0060](docs/adr/0060-reach-a-topics-guest-sshd-through-hubd-and-the-node-tunnel.md)). Sync and
+`connect` write the helper's state under a lock on its state directory, and sync writes only while
+the login it started with is still in place; `logout` moves the login aside under that lock before
+it removes anything. The helper ships as the Homebrew formula `distributed-claude-desktop` with a
+`sync` service; the doctor treats it as an optional macOS component. See
 [Claude Desktop](docs/claude-desktop.md).
 
 ## File access
