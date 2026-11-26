@@ -4,4 +4,7 @@ default: minor
 
 ### Claude Desktop helper
 
-`distributed-claude-desktop` lists every hub topic as an SSH host in Claude Desktop and connects to it through the hub. `login --hub <url>` uses the hub password and lasts 30 days; `sync` updates `~/.claude/settings.json` and an `Include` block in `~/.ssh/config`; `logout` removes both. See `docs/claude-desktop.md`. Install it with `brew install distributed-claude-desktop` and run it with `brew services start distributed-claude-desktop`; `logout` is safe while the service runs. `distributed-doctor check` reports the helper's version skew, its login and its end within 5 days, the `Include` block and the service, and `distributed-doctor update` upgrades it with the other formulae.
+- `distributed-claude-desktop` lists every hub topic, stopped and archived ones included, as an SSH host in Claude Desktop and connects to it through the hub. `login --hub <url>` uses the hub password, lasts 30 days and adds an `Include` block to `~/.ssh/config`; `sync` keeps `~/.claude/settings.json` current; `logout` removes both. The hub URL must use https unless the hub is on the same machine. See `docs/claude-desktop.md`.
+- Homebrew formula for macOS 26 or later: `brew install distributed-claude-desktop`, and `brew services start distributed-claude-desktop` runs `sync` as a service.
+- `distributed-doctor check` reports the helper's version skew, its login and an end within 5 days, the `Include` block and the service; `distributed-doctor update` upgrades it with the other formulae.
+- The doctor's `app.hub.scheme` check accepts `http://` for every `127.0.0.0/8` address and `*.localhost` name, not only `127.0.0.1` and `localhost`.
