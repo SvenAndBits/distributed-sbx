@@ -55,6 +55,12 @@ fixes the listen address, port, allowed user and authentication regardless of wh
   the Vault credential rotates.
 - Trade-off of the environment file: the MCP and Vault credentials are on the guest disk and in its
   snapshots.
+- The SSH session owns some variables: `SSH_ORIGINAL_COMMAND`, `SSH_CONNECTION`, `SSH_CLIENT`,
+  `SSH_TTY`, and the session script's own `distributed_sshd_` names. They are dropped from
+  session.env, not refused, because a topic's environment has no say over them. The session script
+  also takes the client's command and the login shell, which sshd sets from the passwd entry, into
+  its positional parameters before it sources session.env, so a variable in the file cannot replace
+  the command a client runs. `SHELL` from the topic environment stays in the session's environment.
 - Forwarding: `ForceCommand` covers sessions and subsystems, not forwarding channels, so the
   configuration sets each one. Allowed: TCP forwarding from the client to the guest
   (`AllowTcpForwarding local`, which `ssh -L` and `-W` use), because a remote-session client may

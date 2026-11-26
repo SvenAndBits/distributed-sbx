@@ -130,6 +130,13 @@ func guestSSHDLaunchEnv(configJSON string, launch map[string]string) (map[string
 
 var guestEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// guestSSHDSessionOwned are the variables sshd sets for the session itself.
+// The session entry also keeps its own variables under
+// guestSSHDSessionInternalPrefix.
+var guestSSHDSessionOwned = []string{"SSH_ORIGINAL_COMMAND", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"}
+
+const guestSSHDSessionInternalPrefix = "distributed_sshd_"
+
 // guestSSHDSessionEnv is session.env: one shell-quoted export per variable,
 // sorted, then the start directory. Single quotes carry any byte except NUL,
 // including newlines.
@@ -139,6 +146,13 @@ func guestSSHDSessionEnv(env map[string]string, startDir string) (string, error)
 	}
 	names := make([]string, 0, len(env))
 	for name := range env {
+		// Caller validation: a declared or image variable of these names would
+		// replace the client's command, its connection details or the session
+		// entry's own state. They are dropped, not refused: the session sets
+		// them, so the topic's value has no meaning here.
+		if slices.Contains(guestSSHDSessionOwned, name) || strings.HasPrefix(name, guestSSHDSessionInternalPrefix) {
+			continue
+		}
 		names = append(names, name)
 	}
 	slices.Sort(names)
@@ -158,7 +172,7 @@ func guestSSHDSessionEnv(env map[string]string, startDir string) (string, error)
 	if strings.ContainsRune(startDir, 0) {
 		return "", errors.New("SSH session start directory contains a NUL byte")
 	}
-	fmt.Fprintf(&b, "distributed_start_dir=%s\n", shellQuote(startDir))
+	fmt.Fprintf(&b, "%sstart_dir=%s\n", guestSSHDSessionInternalPrefix, shellQuote(startDir))
 	return b.String(), nil
 }
 

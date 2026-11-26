@@ -77,6 +77,25 @@ func TestGuestSSHDSessionEnvRefusesWhatShellCannotCarry(t *testing.T) {
 	}
 }
 
+// The variables the SSH session owns, and the session entry's own, never
+// reach session.env; SHELL and the rest of a topic environment do.
+func TestGuestSSHDSessionEnvDropsWhatTheSessionOwns(t *testing.T) {
+	t.Parallel()
+	got, err := guestSSHDSessionEnv(map[string]string{
+		"SSH_ORIGINAL_COMMAND": "echo hijacked", "SSH_CONNECTION": "x", "SSH_CLIENT": "x", "SSH_TTY": "x",
+		"distributed_sshd_start_dir": "/tmp", "distributed_sshd_anything": "x",
+		"SHELL": "/bin/zsh", "KEPT": "yes",
+	}, "/home/agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# Written by distributed-node on every SSH connect: the topic's terminal environment.\n" +
+		"export KEPT='yes'\nexport SHELL='/bin/zsh'\ndistributed_sshd_start_dir='/home/agent'\n"
+	if got != want {
+		t.Fatalf("session.env\n%s\nwant\n%s", got, want)
+	}
+}
+
 func testPublicKey(t *testing.T) (string, ed25519.PrivateKey) {
 	t.Helper()
 	public, private, err := ed25519.GenerateKey(rand.Reader)
@@ -238,7 +257,12 @@ func TestGuestSSHDEnsureRunsARealSSHD(t *testing.T) {
 		}
 	})
 	path := os.Getenv("PATH")
-	env := map[string]string{"DISTRIBUTED_TEST_VALUE": awkwardValue, "DISTRIBUTED_TEST_PLAIN": "plain"}
+	// SHELL and SSH_ORIGINAL_COMMAND in the topic environment change neither
+	// the shell nor the command a session runs.
+	env := map[string]string{
+		"DISTRIBUTED_TEST_VALUE": awkwardValue, "DISTRIBUTED_TEST_PLAIN": "plain",
+		"SHELL": "/nonexistent/shell", "SSH_ORIGINAL_COMMAND": "echo hijacked",
+	}
 	port := freePort(t)
 
 	keys := make([]string, GuestSSHDKeyLimit+2)
@@ -365,6 +389,24 @@ func TestGuestSSHDEnsureRunsARealSSHD(t *testing.T) {
 	}
 	if agentOut.String() != "end\n" {
 		t.Fatalf("ssh -A session got an agent socket: %q", agentOut.String())
+	}
+
+	// session.env written past the node's filter: the client's command and
+	// the login shell still come from sshd.
+	session := filepath.Join(dir, "session.env")
+	written, err := os.ReadFile(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(written), "SSH_ORIGINAL_COMMAND") || !strings.Contains(string(written), "export SHELL='/nonexistent/shell'") {
+		t.Fatalf("session.env does not drop SSH_ORIGINAL_COMMAND and keep SHELL:\n%s", written)
+	}
+	written = append(written, "export SSH_ORIGINAL_COMMAND='echo hijacked'\n"...)
+	if err := os.WriteFile(session, written, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := sshRun(port, identities[0], "echo client-command"); err != nil || out != "client-command\n" {
+		t.Fatalf("session with a hijacking session.env ran %q, %v; want the client's command", out, err)
 	}
 
 	// SFTP put and get through the subsystem.
