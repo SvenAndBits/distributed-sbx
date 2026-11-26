@@ -58,10 +58,7 @@ func newCommand(stdin io.Reader, stdout, stderr io.Writer) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			password, err := setup.AskSecret(stdin, stderr, "Hub password: ")
-			if err != nil {
-				return fmt.Errorf("read the hub password: %w", err)
-			}
+			password := func() (string, error) { return setup.AskSecret(stdin, stderr, "Hub password: ") }
 			creds, err := claudedesktop.Login(cmd.Context(), paths, hub, password, time.Now(), warn)
 			if err != nil {
 				return fmt.Errorf("log in: %w", err)

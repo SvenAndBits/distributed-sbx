@@ -13,9 +13,10 @@ import (
 // helper's SSH key when it has none and adds the Include block to
 // ~/.ssh/config. A second login to the same hub replaces the session and
 // closes the old one; a login to another hub needs a logout first, so that
-// the first hub's entries are removed. warn receives problems that do not
-// stop the login.
-func Login(ctx context.Context, paths Paths, hub, password string, now time.Time, warn func(string)) (Credentials, error) {
+// the first hub's entries are removed. password is asked only after every
+// check that can refuse the login without it. warn receives problems that do
+// not stop the login.
+func Login(ctx context.Context, paths Paths, hub string, password func() (string, error), now time.Time, warn func(string)) (Credentials, error) {
 	hub, err := HubURL(hub)
 	if err != nil {
 		return Credentials{}, err
@@ -34,12 +35,16 @@ func Login(ctx context.Context, paths Paths, hub, password string, now time.Time
 	case previous.Hub != hub:
 		return Credentials{}, fmt.Errorf("logged in to %s: run distributed-claude-desktop logout first", previous.Hub)
 	}
+	secret, err := password()
+	if err != nil {
+		return Credentials{}, fmt.Errorf("read the hub password: %w", err)
+	}
 	// Caller validation: an empty password would only cost one of the hub's
 	// rate-limited attempts.
-	if password == "" {
+	if secret == "" {
 		return Credentials{}, errors.New("the hub password is required")
 	}
-	creds, err := newHubClient(hub, "").logIn(ctx, password, now)
+	creds, err := newHubClient(hub, "").logIn(ctx, secret, now)
 	if err != nil {
 		return Credentials{}, err
 	}

@@ -34,7 +34,7 @@ func TestLoginAddsTheIncludeOnceAtTheTopAndLogoutRestoresTheConfig(t *testing.T)
 	}
 
 	for range 2 {
-		creds, err := Login(t.Context(), paths, hub.url+"/", testPassword, time.Now(), noWarnings(t))
+		creds, err := Login(t.Context(), paths, hub.url+"/", knownPassword(testPassword), time.Now(), noWarnings(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestLoginWithoutSSHConfigAndLogoutRemovesWhatItCreated(t *testing.T) {
 	t.Parallel()
 	hub := newTestHub(t)
 	paths := testPaths(t)
-	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
 		t.Fatal(err)
 	}
 	for path, mode := range map[string]fs.FileMode{paths.UserSSHDir(): 0o700, paths.UserSSHConfig(): 0o600} {
@@ -114,7 +114,7 @@ func TestLogoutKeepsAnSSHConfigThatGainedContent(t *testing.T) {
 	t.Parallel()
 	hub := newTestHub(t)
 	paths := testPaths(t)
-	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
 		t.Fatal(err)
 	}
 	// The operator adds a host after login, and a key beside the config.
@@ -140,17 +140,52 @@ func TestLoginRefusesAWrongPasswordAndAnotherHub(t *testing.T) {
 	t.Parallel()
 	hub := newTestHub(t)
 	paths := testPaths(t)
-	if _, err := Login(t.Context(), paths, hub.url, "wrong", time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "refused the password") {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword("wrong"), time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "refused the password") {
 		t.Fatalf("wrong password: %v", err)
 	}
 	if _, err := os.Stat(paths.Credentials()); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a refused login stored credentials: %v", err)
 	}
-	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Login(t.Context(), paths, "https://other.example", testPassword, time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "logout first") {
+	if _, err := Login(t.Context(), paths, "https://other.example", knownPassword(testPassword), time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "logout first") {
 		t.Fatalf("login to a second hub: %v", err)
+	}
+}
+
+// knownPassword answers Login's password question with password.
+func knownPassword(password string) func() (string, error) {
+	return func() (string, error) { return password, nil }
+}
+
+// Every check that can refuse a login runs before the password is asked:
+// the operator types it only for a login that can go ahead.
+func TestLoginRefusesBeforeAskingThePassword(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	notAsked := func() (string, error) {
+		t.Error("the password was asked for a login that is refused")
+		return "", errors.New("the password was asked")
+	}
+	for hubURL, want := range map[string]string{
+		"ftp://hub.example.com": "must be an http or https URL",
+		"https://other.example": "logout first",
+	} {
+		if _, err := Login(t.Context(), paths, hubURL, notAsked, time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("login to %s: %v, want %q", hubURL, err, want)
+		}
+	}
+	// A logout that stopped after moving the login aside.
+	if err := os.Rename(paths.Credentials(), paths.LoggingOut()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, notAsked, time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "a logout did not finish") {
+		t.Fatalf("login during an unfinished logout: %v", err)
 	}
 }
 
@@ -171,7 +206,7 @@ func TestLoginFollowsASymlinkedSSHConfig(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dotfiles, "ssh_config"), paths.UserSSHConfig()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Lstat(paths.UserSSHConfig()); err != nil || info.Mode()&fs.ModeSymlink == 0 {
@@ -304,7 +339,7 @@ func TestSyncTickRacingALogoutWritesNothingAfterIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSettingsFile(t, paths, foreignSettings)
-	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
 		t.Fatal(err)
 	}
 	syncer := newSyncer(t, paths)
@@ -350,7 +385,7 @@ func TestLogoutStoppedPartWayRunsAgainAndBlocksALogin(t *testing.T) {
 	hub.topic("tpc_one", "One")
 	paths := testPaths(t)
 	writeSettingsFile(t, paths, foreignSettings)
-	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
 		t.Fatal(err)
 	}
 	newSyncer(t, paths).Once(t.Context())
@@ -358,7 +393,7 @@ func TestLogoutStoppedPartWayRunsAgainAndBlocksALogin(t *testing.T) {
 	if err := os.Rename(paths.Credentials(), paths.LoggingOut()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "a logout did not finish") {
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "a logout did not finish") {
 		t.Fatalf("login during an unfinished logout: %v", err)
 	}
 	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
