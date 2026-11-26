@@ -27,9 +27,12 @@ func validateToolTarget(path string, profile Profile) error {
 	// Keychain search list, which holds the operator's real Claude login. Every
 	// native metadata read and security invocation passes through here, so a
 	// test binary can never read, print or rotate that login, whatever wiring
-	// a test reaches. Tests use a temporary Keychain by explicit path. Only the
-	// separately built, explicitly consented provider proof is exempt.
-	if path == "" && testing.Testing() && !operatorConsentedProof {
+	// a test reaches. Tests use a temporary Keychain by explicit path. The one
+	// exemption is the real-provider refresh proof: a binary built with
+	// -tags claude_native_refresh_proof that also has the operator's consent
+	// (DISTRIBUTED_CLAUDE_PROVIDER_PROOF) in its environment. The tag alone does
+	// not lift the guard.
+	if path == "" && testing.Testing() && !operatorConsentedProof() {
 		return ErrDefaultKeychainInTest
 	}
 	if path != "" {

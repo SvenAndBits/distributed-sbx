@@ -20,6 +20,8 @@ func TestClaudeDefaultKeychainRefusedInTestBinary(t *testing.T) {
 		t.Fatal("precondition: testing.Testing() is false inside a test")
 	}
 	profile := guardProfile(t)
+	// The consent variable only matters in the tagged proof build.
+	t.Setenv("DISTRIBUTED_CLAUDE_PROVIDER_PROOF", "I_AUTHORIZE_EXISTING_CI_ACCOUNT_TOKEN_ROTATION_AND_TWO_MODEL_REQUESTS")
 	// validateToolTarget is the seam every native metadata read and every
 	// security invocation passes before reaching the Keychain.
 	if err := validateToolTarget("", profile); !errors.Is(err, ErrDefaultKeychainInTest) {

@@ -2,6 +2,7 @@
 
 package claudecredentials
 
-// operatorConsentedProof is true only in the separately built real-provider
-// refresh proof, which an operator runs by hand with explicit consent.
-const operatorConsentedProof = false
+// operatorConsentedProof is false outside the separately built real-provider
+// refresh proof: an ordinary test binary never selects the default Keychain,
+// whatever its environment says.
+func operatorConsentedProof() bool { return false }

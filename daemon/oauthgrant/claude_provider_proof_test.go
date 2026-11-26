@@ -29,7 +29,7 @@ import (
 )
 
 const (
-	providerProofConsent = "I_AUTHORIZE_EXISTING_CI_ACCOUNT_TOKEN_ROTATION_AND_TWO_MODEL_REQUESTS"
+	providerProofConsent = claudecredentials.ProviderProofConsent
 	providerTokenURL     = "https://platform.claude.com/v1/oauth/token"
 	// Public client and binary from the published, source-reviewed arm64 2.1.319.
 	providerClientID        = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
