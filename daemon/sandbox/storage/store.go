@@ -462,13 +462,30 @@ func (s *Store) admission(ctx context.Context, j *journal, extra int64) error {
 // parts are the amounts a storage reservation adds up to, in bytes.
 type parts struct{ reserve, roots, adding, active uint64 }
 
-// spaceError names what the reservation consists of, in the terms the hub
-// shows: the node's Docker storage reserve, the root disks of the VMs on the
-// node, the disk being created or grown, and the Docker working data and
-// volumes of running topics.
+// spaceError names what the reservation consists of, with labels true for
+// every admission caller: the node's Docker storage reserve; the inventory's
+// reservations for VMs in the runtime (root disks, managed or not, including a
+// pending boot's, and a golden image builder's Docker capacity); the full
+// capacity of the Docker disk being created or grown, which is zero for
+// activation and runtime-only boots; and the Docker disk capacities of running
+// topics. A part that is zero is left out.
 func spaceError(needed, free uint64, p parts) error {
-	return fmt.Errorf("%w: need %s (Docker storage reserve %s, root disks %s, new Docker disk %s, Docker working data and volumes of running topics %s), available %s",
-		ErrSpace, size(needed), size(p.reserve), size(p.roots), size(p.adding), size(p.active), size(free))
+	var named []string
+	for _, part := range []struct {
+		label string
+		bytes uint64
+	}{
+		{"Docker storage reserve", p.reserve},
+		{"runtime VM reservations", p.roots},
+		{"requested Docker disk", p.adding},
+		{"Docker disks of running topics", p.active},
+	} {
+		if part.bytes != 0 {
+			named = append(named, part.label+" "+size(part.bytes))
+		}
+	}
+	return fmt.Errorf("%w: need %s (%s), available %s",
+		ErrSpace, size(needed), strings.Join(named, ", "), size(free))
 }
 
 func size(n uint64) string { return fmt.Sprintf("%.1f GiB", float64(n)/float64(GiB)) }
