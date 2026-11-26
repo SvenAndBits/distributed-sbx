@@ -395,8 +395,7 @@ func TestAGuestSSHDStreamHoldsIdleStopUntilTheVMStops(t *testing.T) {
 
 	// With the stream gone the topic idles and is stopped after the threshold.
 	// The node's handler releases the stream after the client sees it end.
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	waitFor(t, "the topic's idle stop after its stream ended", func() bool {
 		n.SweepIdleSandboxes(t.Context(), t0, idleThreshold)
 		n.SweepIdleSandboxes(t.Context(), t0.Add(idleThreshold), idleThreshold)
 		select {
@@ -404,14 +403,11 @@ func TestAGuestSSHDStreamHoldsIdleStopUntilTheVMStops(t *testing.T) {
 			if got != topic {
 				t.Fatalf("archived %q, want %s", got, topic)
 			}
-			return
+			return true
 		default:
+			return false
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("the topic was not idle-stopped after its stream ended")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	})
 }
 
 // A stream to a topic whose guest sshd is not listening, or whose sandbox is
