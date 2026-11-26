@@ -554,13 +554,10 @@ func configure(
 		return result, nil
 	}
 
-	// Said before it happens rather than after. Restarting ends the harness
-	// processes on this machine; the conversations are resumable and the
-	// processes are not, so an operator watching this deserves to see which cost
-	// they are paying at the moment they pay it.
+	// Said before it happens rather than after: restarting ends the terminals
+	// running on this machine.
 	if err := announce(stdout,
-		"restarting the daemon — this ends the terminals running here; "+
-			"their conversations are resumable\n"); err != nil {
+		"restarting the daemon — this ends the terminals running here\n"); err != nil {
 		return configureResult{}, err
 	}
 

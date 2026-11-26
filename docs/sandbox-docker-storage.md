@@ -182,12 +182,12 @@ Start on a stopped topic restarts it. Start on a topic whose sandbox failed only
 & recreate rebuilds a failed sandbox. Restart is refused on a stopped or archived topic. Destroy &
 recreate on a stopped topic also starts the topic, and on an archived topic also unarchives it.
 
-**Delete Docker data** separately confirms both volume loss and interruption of agents/terminals. It
-safely stops the whole VM, deletes both Docker disks and obsolete metadata, and leaves the VM
-stopped. Root, conversations, filing state and desired Docker settings stay intact. Its durable
-purge acknowledgment permits empty provisioning on the next enabled execution; if Docker is OFF,
-provisioning waits until enable is applied. An unconfirmed stop prevents deletion. **Destroy &
-recreate** is not a substitute for this action: it preserves volumes while replacing the root.
+**Delete Docker data** separately confirms both volume loss and the end of all terminals. It safely
+stops the whole VM, deletes both Docker disks and obsolete metadata, and leaves the VM stopped.
+Root, filing state and desired Docker settings stay intact. Its durable purge acknowledgment permits
+empty provisioning on the next enabled execution; if Docker is OFF, provisioning waits until enable
+is applied. An unconfirmed stop prevents deletion. **Destroy & recreate** is not a substitute for
+this action: it preserves volumes while replacing the root.
 
 ## Capacities and observations
 

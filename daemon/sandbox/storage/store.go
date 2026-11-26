@@ -416,6 +416,7 @@ func (s *Store) admission(ctx context.Context, j *journal, extra int64) error {
 		return ErrInventory
 	}
 	needed := uint64(*j.ReserveBytes)
+	var active uint64
 	add := func(n int64) error {
 		if n < 0 || uint64(n) > ^uint64(0)-needed {
 			return ErrInventory
@@ -441,6 +442,7 @@ func (s *Store) admission(ctx context.Context, j *journal, extra int64) error {
 			if err := add(a.Capacity); err != nil {
 				return err
 			}
+			active += uint64(a.Capacity)
 		}
 	}
 	var stat unix.Statfs_t
@@ -449,10 +451,27 @@ func (s *Store) admission(ctx context.Context, j *journal, extra int64) error {
 	}
 	free := stat.Bavail * uint64(stat.Bsize)
 	if needed > free {
-		return fmt.Errorf("%w: need %d bytes, available %d", ErrSpace, needed, free)
+		return spaceError(needed, free, parts{
+			reserve: uint64(*j.ReserveBytes), roots: uint64(i.AdditionalReservedBytes),
+			adding: uint64(extra), active: active,
+		})
 	}
 	return nil
 }
+
+// parts are the amounts a storage reservation adds up to, in bytes.
+type parts struct{ reserve, roots, adding, active uint64 }
+
+// spaceError names what the reservation consists of, in the terms the hub
+// shows: the node's Docker storage reserve, the root disks of the VMs on the
+// node, the disk being created or grown, and the Docker working data and
+// volumes of running topics.
+func spaceError(needed, free uint64, p parts) error {
+	return fmt.Errorf("%w: need %s (Docker storage reserve %s, root disks %s, new Docker disk %s, Docker working data and volumes of running topics %s), available %s",
+		ErrSpace, size(needed), size(p.reserve), size(p.roots), size(p.adding), size(p.active), size(free))
+}
+
+func size(n uint64) string { return fmt.Sprintf("%.1f GiB", float64(n)/float64(GiB)) }
 
 func (s *Store) allocated(a Artifact) (int64, error) {
 	path, err := s.Path(a)

@@ -158,12 +158,35 @@ export function NewTopicFleet({
   )
 }
 
-export function TopicFleet({ api, view }: { api: HubClient; view: TopicView }) {
+export function TopicFleet({
+  api,
+  view,
+  restartPending = false,
+}: {
+  api: HubClient
+  view: TopicView
+  restartPending?: boolean
+}) {
   const scope = useMemo(() => ({ api, key: crypto.randomUUID() }), [api])
-  return <TopicFleetContent key={`${scope.key}/${view.topic.id}`} api={scope.api} view={view} />
+  return (
+    <TopicFleetContent
+      key={`${scope.key}/${view.topic.id}`}
+      api={scope.api}
+      view={view}
+      restartPending={restartPending}
+    />
+  )
 }
 
-function TopicFleetContent({ api, view }: { api: HubClient; view: TopicView }) {
+function TopicFleetContent({
+  api,
+  view,
+  restartPending,
+}: {
+  api: HubClient
+  view: TopicView
+  restartPending: boolean
+}) {
   const fleet = useFleet(api)
   const [shares, setShares] = useState<TopicFleetShares>()
   const [failure, setFailure] = useState('')
@@ -295,6 +318,7 @@ function TopicFleetContent({ api, view }: { api: HubClient; view: TopicView }) {
             ))}
           </div>
         )}
+        {restartPending ? <RestartPending /> : null}
         <PolledFleetConnections api={api} nodes={[]} topics={[view]} topicId={view.topic.id} />
       </Card>
       {editing && (
@@ -302,6 +326,7 @@ function TopicFleetContent({ api, view }: { api: HubClient; view: TopicView }) {
           snapshot={editing}
           nodeId={view.nodeId}
           busy={busy}
+          restartPending={restartPending}
           save={save}
           onClose={() => setEditing(undefined)}
         />
@@ -314,12 +339,14 @@ function FleetAccess({
   snapshot,
   nodeId,
   busy,
+  restartPending,
   save,
   onClose,
 }: {
   snapshot: { inventory: FleetInventory; shares: TopicFleetShares }
   nodeId: string
   busy: boolean
+  restartPending: boolean
   save: (
     machineId: string,
     policy: FleetPolicy,
@@ -376,6 +403,7 @@ function FleetAccess({
           ))
         )}
       </div>
+      {restartPending ? <RestartPending /> : null}
       {busy && (
         <span role="status" className="font-mono text-2xs text-dim">
           Saving…
@@ -388,5 +416,13 @@ function FleetAccess({
         </p>
       )}
     </Modal>
+  )
+}
+
+function RestartPending() {
+  return (
+    <p role="status" className="mt-2 font-mono text-2xs text-waiting-ink">
+      Network changes pending · restart to apply
+    </p>
   )
 }

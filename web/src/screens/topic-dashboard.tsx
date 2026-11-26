@@ -515,7 +515,12 @@ export function TopicDashboard({
           </dl>
         </Card>
 
-        <TopicFleet key={`fleet/${api.origin}/${view.topic.id}`} api={api} view={view} />
+        <TopicFleet
+          key={`fleet/${api.origin}/${view.topic.id}`}
+          api={api}
+          view={view}
+          restartPending={networkPending}
+        />
         <TopicMCP key={`mcp/${api.origin}/${view.topic.id}`} api={api} topicId={view.topic.id} />
         <TopicDocker storage={storage} />
         <TopicStorage storage={storage} />

@@ -267,7 +267,7 @@ func (n *Node) runManagedStorageLifecycle(command protocol.LifecycleCommand) {
 	n.mu.Unlock()
 	writer := n.startOperationOutput(command.TopicID, command.Generation)
 	if writer != nil {
-		writer.Write([]byte("stopping sandbox agents and terminals\n"))
+		writer.Write([]byte("stopping sandbox terminals\n"))
 		defer n.finishOperationOutput(command.TopicID, writer)
 	}
 	// Configure is read-only, but can take time; check cancellation before processes stop.
@@ -275,7 +275,7 @@ func (n *Node) runManagedStorageLifecycle(command protocol.LifecycleCommand) {
 		n.failManagedLifecycle(ctx, command, ErrStaleCleanup)
 		return
 	}
-	n.lifecyclePhase(command.TopicID, "stopping sandbox agents and terminals")
+	n.lifecyclePhase(command.TopicID, "stopping sandbox terminals")
 	if err := n.stopManagedTopicProcesses(command.TopicID); err != nil {
 		n.failManagedLifecycle(ctx, command, err)
 		return
