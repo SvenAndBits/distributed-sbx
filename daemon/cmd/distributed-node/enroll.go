@@ -660,7 +660,10 @@ func describeThisMachine(
 // envHub is the hub the daemon's environment file names. The hub on this
 // machine takes its place only when it is the same hub: enrolling with a
 // different one would re-point a node that belongs to a remote hub at whatever
-// hubd answers on loopback, so that is refused, naming both.
+// hubd answers on loopback, so that is refused, naming both. The file names the
+// same hub when it holds either the endpoint the hub announces or the loopback
+// endpoint it was found at, which is what the refusal itself tells the operator
+// to pass as --hub.
 func findHub(
 	ctx context.Context, asked, envHub, remembered string, askLocal bool, probes []string, stdout io.Writer,
 ) (hub, base string, err error) {
@@ -670,7 +673,8 @@ func findHub(
 
 	if remembered != "" && askLocal {
 		if found, hello, err := probeLoopback(ctx, probes); err == nil {
-			if local := localEnrollURL(found, hello); envHub != "" && !sameHub(envHub, local) {
+			local := localEnrollURL(found, hello)
+			if envHub != "" && !sameHub(envHub, local) && !sameHub(envHub, enrollURL(found)) {
 				return "", "", fmt.Errorf(
 					"the node's environment file names the hub %s, and a different hub answers on "+
 						"this machine at %s: pass --hub %s to enrol with the hub on this machine, or "+
@@ -724,7 +728,9 @@ func localEnrollURL(found string, hello hublink.Hello) string {
 }
 
 // sameHub reports whether two enrollment endpoints name the same hub, ignoring
-// the case of scheme and host and a trailing slash.
+// the case of scheme and host, a trailing slash and a scheme's default port
+// (80 for ws, 443 for wss). Userinfo, query and any other difference stay
+// different.
 func sameHub(a, b string) bool {
 	normal := func(raw string) string {
 		parsed, err := url.Parse(raw)
@@ -733,6 +739,9 @@ func sameHub(a, b string) bool {
 		}
 		parsed.Scheme = strings.ToLower(parsed.Scheme)
 		parsed.Host = strings.ToLower(parsed.Host)
+		if port := parsed.Port(); port != "" && port == map[string]string{"ws": "80", "wss": "443"}[parsed.Scheme] {
+			parsed.Host = strings.TrimSuffix(parsed.Host, ":"+port)
+		}
 		parsed.Path = strings.TrimSuffix(parsed.Path, "/")
 
 		return parsed.String()

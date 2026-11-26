@@ -1140,6 +1140,56 @@ func TestEnrollingWithAHubInNodeEnvStillAsksTheHubOnThisMachine(t *testing.T) {
 	}
 }
 
+// A hub that announces a public URL is still the hub on this machine when
+// node.env names the loopback enroll URL it was found at, which is what the
+// refusal tells the operator to pass as --hub.
+func TestEnrollingWithTheLoopbackURLOfAPublicHubInNodeEnvAsksTheHubOnThisMachine(t *testing.T) {
+	hub := newRealHub(t, "https://hub.example")
+	m := newTestMachine(t)
+
+	path, err := m.host.EnvPath(setup.Node, setup.User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setup.MergeEnv(path, map[string]string{"DISTRIBUTED_HUB": enrollURL(hub.base)}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	err = runEnroll(t.Context(), enrollOptions{credentials: m.credentialPath(), projectDir: "/srv/work"},
+		m.host, []string{hub.base}, &out, &out, strings.NewReader(hubPassword+"\n"))
+	// The announced public address is not reachable from the test, so the dial
+	// after the token fails; getting a token is what shows the hub was accepted.
+	if err != nil && strings.Contains(err.Error(), "a different hub answers") {
+		t.Fatalf("runEnroll refused the hub on this machine: %v", err)
+	}
+	if !strings.Contains(out.String(), "issued this machine an enrollment token") {
+		t.Fatalf("the hub on this machine was not asked for a token (err %v):\n%s", err, out.String())
+	}
+}
+
+func TestSameHubIgnoresDefaultPortsOnly(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		same bool
+	}{
+		{"wss://h:443/enroll", "wss://h/enroll", true},
+		{"ws://h:80/enroll", "ws://H/enroll/", true},
+		{"wss://h:80/enroll", "wss://h/enroll", false},
+		{"ws://h:443/enroll", "ws://h/enroll", false},
+		{"wss://h:8443/enroll", "wss://h/enroll", false},
+		{"wss://u@h/enroll", "wss://h/enroll", false},
+		{"wss://h/enroll?x=1", "wss://h/enroll", false},
+		{"ws://h/enroll", "wss://h/enroll", false},
+		{"wss://h/enroll/more", "wss://h/enroll", false},
+		{"ws://localhost:80/enroll", "ws://127.0.0.1/enroll", false},
+	} {
+		if got := sameHub(tc.a, tc.b); got != tc.same {
+			t.Errorf("sameHub(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.same)
+		}
+	}
+}
+
 // A node.env that names a different hub is not re-pointed at whatever hubd
 // answers on loopback: enrol refuses, naming both hubs and both ways on.
 func TestEnrollingWithADifferentHubInNodeEnvRefusesTheHubOnThisMachine(t *testing.T) {
