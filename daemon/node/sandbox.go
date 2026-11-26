@@ -640,7 +640,7 @@ func (n *Node) ReconcileSandboxes(ctx context.Context) error {
 
 	restored := make(map[string]*sandboxPrep, len(topics))
 	reattached := 0
-	for _, found := range current(topics, n.log()) {
+	for _, found := range current(withoutStopped(topics, n.log()), n.log()) {
 		topic := found.Topic
 		generation := found.Generation
 		_, cancel := context.WithCancel(context.Background())
@@ -755,6 +755,26 @@ func (n *Node) ReconcileSandboxes(ctx context.Context) error {
 		return fmt.Errorf("reconcile sandbox VMs: %w", err)
 	}
 	return nil
+}
+
+// withoutStopped logs and drops the stopped VMs without a snapshot. The node
+// restores no state for them: the same remnant is a running topic whose VM
+// ended with the node's service or the host, and a hard reset or deletion
+// interrupted between its halves (vm.Manager.deleteSteps), which must not be
+// offered back. The topic's terminals are refused until a lifecycle restart
+// captures the disk or Destroy & recreate replaces it.
+func withoutStopped(found []vm.Reconciled, log *slog.Logger) []vm.Reconciled {
+	kept := make([]vm.Reconciled, 0, len(found))
+	for _, one := range found {
+		if !one.Stopped {
+			kept = append(kept, one)
+			continue
+		}
+		log.Warn("sandbox VM is stopped and has no snapshot; it was not reattached, and terminals are refused until the topic is restarted or recreated",
+			"topic", one.Topic, "generation", one.Generation)
+	}
+
+	return kept
 }
 
 // current picks each topic's newest generation out of the runtime's inventory,

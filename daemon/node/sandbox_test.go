@@ -2481,6 +2481,50 @@ func TestReconcileRestoresAnArchivedTopicWithoutItsMark(t *testing.T) {
 	assertQuiet(t, fake.deleted)
 }
 
+// TestReconcileNamesAStoppedVMWithoutASnapshot is the packaged node after
+// `systemctl restart` or a reboot: the unit's stop ends every VM it started,
+// and a topic that never had a snapshot comes back as a stopped VM alone. The
+// node restores no state for it — the same remnant is an interrupted hard
+// reset — but it says so, once per topic, instead of dropping it silently.
+func TestReconcileNamesAStoppedVMWithoutASnapshot(t *testing.T) {
+	t.Parallel()
+
+	said := &logSink{}
+	fake := newRecordingSandbox()
+	fake.reconcileTopics = []string{"tpc_running"}
+	fake.markReady("tpc_running", 1)
+	fake.reconcileFound = []vm.Reconciled{{Topic: "tpc_stopped_with_node", Generation: 1, Stopped: true}}
+	restarted := nodeWith(t, node.Config{
+		Logger: slog.New(slog.NewTextHandler(said, nil)),
+	})
+	restarted.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
+	preparedMarks(t, restarted, "tpc_running", "tpc_stopped_with_node")
+
+	if err := restarted.ReconcileSandboxes(t.Context()); err != nil {
+		t.Fatalf("ReconcileSandboxes: %v", err)
+	}
+
+	// Precondition: the running topic beside it is reattached as before.
+	if preparation, ok := restarted.TopicPreparation("tpc_running"); !ok || preparation.Status != "ready" {
+		t.Fatalf("the running topic came back %+v, %v; want ready", preparation, ok)
+	}
+	if preparation, ok := restarted.TopicPreparation("tpc_stopped_with_node"); ok {
+		t.Fatalf("the stopped VM was restored as %+v; want no preparation", preparation)
+	}
+	const line = "sandbox VM is stopped and has no snapshot"
+	var named []string
+	for _, logged := range strings.Split(said.eventually(t, line), "\n") {
+		if strings.Contains(logged, line) {
+			named = append(named, logged)
+		}
+	}
+	if len(named) != 1 || !strings.Contains(named[0], "level=WARN") || !strings.Contains(named[0], "topic=tpc_stopped_with_node") {
+		t.Fatalf("want one warning naming the stopped topic, got %q", named)
+	}
+	assertQuiet(t, fake.deletes)
+	assertQuiet(t, fake.softResets)
+}
+
 // TestReconcileWithoutAMarkStoreRestoresReadyAndSaysSo pins the other half of
 // the rule, which keys on the store rather than on the mark: a node nothing
 // wired a mark store into does not run the mechanism at all, so it restores

@@ -235,6 +235,32 @@ func TestADockerThatDoesNotAnswerIsSaidAndSkipped(t *testing.T) {
 	}
 }
 
+// Under sudo the doctor runs itself again as the operator, so Docker is asked
+// as them, not root. A refusal names that account and how to give it access.
+func TestADockerThatRefusesTheOperatorNamesTheAccountAndTheRemedy(t *testing.T) {
+	f := newFixture(t)
+	f.operator = "evaluator"
+	f.onPath = map[string]string{"docker": "/usr/bin/docker"}
+	f.fails("docker ps --all --no-trunc --format {{.ID}}",
+		"permission denied while trying to connect to the docker API at unix:///var/run/docker.sock")
+
+	report := f.check()
+	finding := result(t, report, "install.docker.reachable")
+	wantStatus(t, finding, doctor.Skip)
+	if !strings.Contains(finding.Observed, "did not answer evaluator:") {
+		t.Errorf("the finding does not name the account Docker was asked as: %s", finding.Observed)
+	}
+	if !strings.Contains(finding.Expected, "also under sudo") {
+		t.Errorf("the finding does not say sudo does not change the account: %s", finding.Expected)
+	}
+	if finding.Repair == nil || !strings.Contains(finding.Repair.Command, "sudo usermod -aG docker evaluator") {
+		t.Fatalf("a refused account is not told how to get access: %+v", finding.Repair)
+	}
+	if finding.Repair.Apply != nil {
+		t.Error("fix would put the operator in the docker group without asking")
+	}
+}
+
 func TestEachContainerIsReportedWithWhoUpdatesIt(t *testing.T) {
 	f := newFixture(t)
 	stopped := plainHubd("8.1.0")
