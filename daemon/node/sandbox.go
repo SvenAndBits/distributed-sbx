@@ -2394,7 +2394,11 @@ func (n *Node) guestArgvIn(topicID string, generation uint64, argv []string, gue
 }
 
 // Compose inline native settings after the hub's guest environment, using only
-// the accepted service selection. Launch never selects or rebinds host credentials.
+// the grants this generation was prepared with: the accepted service selection
+// less every OAuth service that holds no sentinels for the generation. An
+// OpenCode service skipped because the node host has no OpenCode (IDL 0111)
+// holds none, so the inline document agrees with the prepared global one.
+// Launch never selects or rebinds host credentials.
 func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64, env map[string]string) error {
 	if env["OPENCODE_CONFIG_CONTENT"] == "" {
 		return nil // No inline document can override the prepared guest configuration.
@@ -2412,7 +2416,20 @@ func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64,
 	if err != nil {
 		return fmt.Errorf("decode stamped sandbox config: %w", err)
 	}
-	_, catalog, _, _, _, _, _ := n.sandboxManager()
+	_, catalog, sentinels, _, _, _, _ := n.sandboxManager()
+	// Preparation mints sentinels for every grant it composes and for nothing
+	// it skips, so the sentinel store records which grants this boot carries.
+	prepared := map[string]bool{}
+	if sentinels != nil {
+		ids, err := sentinels.GrantIDs()
+		if err != nil {
+			return fmt.Errorf("read prepared OAuth grants: %w", err)
+		}
+		for _, id := range ids {
+			prepared[id] = true
+		}
+	}
+	identity := protocol.TopicResourceIdentity(topicID, generation)
 	var grants []sandbox.OAuthGrant
 	for _, name := range cfg.Secrets.Services {
 		// Caller validation: a stamped service must still resolve in the node catalog.
@@ -2423,7 +2440,7 @@ func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64,
 		if !ok {
 			return fmt.Errorf("sandbox service %s is unavailable", name)
 		}
-		if service.OAuth != nil {
+		if service.OAuth != nil && prepared[sandbox.GrantID(identity, name)] {
 			grants = append(grants, sandbox.OAuthGrant{OAuth: *service.OAuth})
 		}
 	}
