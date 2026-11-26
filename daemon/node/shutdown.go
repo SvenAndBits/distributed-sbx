@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	goruntime "runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -47,8 +48,9 @@ func shutdownStopBudget(goos string) time.Duration {
 // The VMs stop in parallel until ctx ends. A VM that has not stopped by then
 // is left to the service manager, which kills it; the next start finds it
 // stopped and reports it stopped from its prepared mark (stoppedAsArchived).
-// From the first call the node accepts no lifecycle command, so nothing boots
-// a VM while the others stop.
+// From the first call the node accepts no lifecycle command. A command
+// accepted before it runs to its end within ctx, and its topic is stopped
+// after it if it left the VM ready.
 func (n *Node) StopSandboxes(ctx context.Context) {
 	manager, _, _, _, _, _, _ := n.sandboxManager()
 	n.prepMu.Lock()
@@ -56,6 +58,13 @@ func (n *Node) StopSandboxes(ctx context.Context) {
 	var ready []string
 	for topic, preparation := range n.prep {
 		if preparation.status == prepReady {
+			ready = append(ready, topic)
+		}
+	}
+	// A topic with a lifecycle command in flight may boot its VM while the
+	// stop runs; stopForShutdown waits for the command, then stops that VM.
+	for topic := range n.lifecycleInFlight {
+		if !slices.Contains(ready, topic) {
 			ready = append(ready, topic)
 		}
 	}

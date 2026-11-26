@@ -157,6 +157,10 @@ type Node struct {
 	// stoppingSandboxes is set by StopSandboxes, under prepMu: the node is
 	// exiting and accepts no lifecycle command that could boot a VM.
 	stoppingSandboxes bool
+	// lifecycleInFlight counts, per topic and under prepMu, the lifecycle
+	// commands taken past the stoppingSandboxes check whose work has not
+	// ended. StopSandboxes stops these topics too, once their work ends.
+	lifecycleInFlight map[string]int
 	mcpForward        MCPForwarder
 	// browserReport hands guest browser requests to hubd. Set by UseBrowser.
 	browserReport BrowserReporter

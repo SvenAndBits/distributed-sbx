@@ -116,12 +116,17 @@ func (n *Node) AcceptLifecycleCommand(command protocol.LifecycleCommand) error {
 	if !n.SandboxCapable() {
 		return fmt.Errorf("%w: this node cannot run sandboxes", ErrInvalid)
 	}
-	n.prepMu.Lock()
-	stopping := n.stoppingSandboxes
-	n.prepMu.Unlock()
-	if stopping {
+	// The check and the registration share prepMu with StopSandboxes, so a
+	// command is either refused or covered by the stop.
+	if !n.beginLifecycleCommand(command.TopicID) {
 		return ErrStopping
 	}
+	started := false
+	defer func() {
+		if !started {
+			n.endLifecycleCommand(command.TopicID)
+		}
+	}()
 	if command.Kind == protocol.OperationActivate {
 		if err := custody.store.FenceActivation(command.TopicID, command.Generation, command.Revision); err != nil {
 			return fmt.Errorf("fence activation of topic %s: %w", command.TopicID, err)
@@ -210,9 +215,11 @@ func (n *Node) AcceptLifecycleCommand(command protocol.LifecycleCommand) error {
 		return err
 	}
 
+	started = true
 	n.preps.Add(1)
 	go func() {
 		defer n.preps.Done()
+		defer n.endLifecycleCommand(command.TopicID)
 		defer n.EndCheckoutRead(command.OperationID)
 		topicOperation := n.topicOperation(command.TopicID)
 		topicOperation.Lock()
@@ -268,6 +275,29 @@ func (n *Node) AcceptLifecycleCommand(command protocol.LifecycleCommand) error {
 	}()
 
 	return nil
+}
+
+// beginLifecycleCommand registers a lifecycle command for StopSandboxes, or
+// reports false when the node is already stopping its sandboxes.
+func (n *Node) beginLifecycleCommand(topic string) bool {
+	n.prepMu.Lock()
+	defer n.prepMu.Unlock()
+	if n.stoppingSandboxes {
+		return false
+	}
+	if n.lifecycleInFlight == nil {
+		n.lifecycleInFlight = map[string]int{}
+	}
+	n.lifecycleInFlight[topic]++
+	return true
+}
+
+func (n *Node) endLifecycleCommand(topic string) {
+	n.prepMu.Lock()
+	defer n.prepMu.Unlock()
+	if n.lifecycleInFlight[topic]--; n.lifecycleInFlight[topic] <= 0 {
+		delete(n.lifecycleInFlight, topic)
+	}
 }
 
 func (n *Node) lifecycleCommandFenced(command protocol.LifecycleCommand) bool {

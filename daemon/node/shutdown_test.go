@@ -178,3 +178,49 @@ func TestLifecycleCommandsAreNotTakenWhileSandboxesStop(t *testing.T) {
 		t.Fatalf("AcceptLifecycleCommand during shutdown = %v, want ErrStopping", err)
 	}
 }
+
+// TestStopSandboxesStopsATopicThatBecomesReadyWhileItRuns is a Restart in
+// flight when the node starts stopping: the topic is not ready when the stop
+// begins, and its VM boots while the stop runs. The stop waits for the
+// Restart, then stops and snapshots the VM it booted, instead of leaving it
+// for the service manager to kill.
+func TestStopSandboxesStopsATopicThatBecomesReadyWhileItRuns(t *testing.T) {
+	t.Parallel()
+
+	const topic = "tpc_restarting"
+	fake := newRecordingSandbox()
+	n, timeline, _, checkout := readyLifecycleNode(t, topic, fake)
+	fake.softStarted = make(chan struct{})
+	fake.releaseSoft = make(chan struct{})
+	if err := n.AcceptLifecycleCommand(restartCommand(t, topic, checkout)); err != nil {
+		t.Fatalf("AcceptLifecycleCommand: %v", err)
+	}
+	<-fake.softStarted
+	if preparation, ok := n.TopicPreparation(topic); !ok || preparation.Status == "ready" {
+		t.Fatalf("%s is %+v while its Restart boots, want not ready", topic, preparation)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	stopped := make(chan struct{})
+	go func() {
+		n.StopSandboxes(ctx)
+		close(stopped)
+	}()
+	// The Restart that was accepted before the stop began still finishes.
+	close(fake.releaseSoft)
+	if report := awaitCall(t, timeline.terminals); report.Status != protocol.OperationSucceeded {
+		t.Fatalf("restart = %+v, want succeeded", report)
+	}
+	select {
+	case <-stopped:
+	case <-ctx.Done():
+		t.Fatalf("StopSandboxes ran out its budget: %v", ctx.Err())
+	}
+	if archived := awaitCall(t, fake.archives); archived != topic {
+		t.Fatalf("archived %s, want %s", archived, topic)
+	}
+	if preparation, ok := n.TopicPreparation(topic); !ok || preparation.Status != "archived" {
+		t.Fatalf("%s is %+v after the stop, want archived", topic, preparation)
+	}
+}
