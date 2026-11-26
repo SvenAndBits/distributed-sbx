@@ -20,6 +20,9 @@ var ErrDefaultKeychainInTest = errors.New("default Claude Keychain search list r
 // Keychain fallback for a missing explicit store. The file check is not atomic
 // with exec; callers must not claim protection from external path replacement.
 func validateToolTarget(path string, profile Profile) error {
+	if profile.Service == "" || profile.Account == "" || strings.ContainsRune(path+profile.Service+profile.Account, 0) {
+		return &Error{Kind: InvalidRequest}
+	}
 	// Operator credential isolation: an empty path selects the user's default
 	// Keychain search list, which holds the operator's real Claude login. Every
 	// native metadata read and security invocation passes through here, so a
@@ -28,9 +31,6 @@ func validateToolTarget(path string, profile Profile) error {
 	// separately built, explicitly consented provider proof is exempt.
 	if path == "" && testing.Testing() && !operatorConsentedProof {
 		return ErrDefaultKeychainInTest
-	}
-	if profile.Service == "" || profile.Account == "" || strings.ContainsRune(path+profile.Service+profile.Account, 0) {
-		return &Error{Kind: InvalidRequest}
 	}
 	if path != "" {
 		info, err := os.Lstat(path)
