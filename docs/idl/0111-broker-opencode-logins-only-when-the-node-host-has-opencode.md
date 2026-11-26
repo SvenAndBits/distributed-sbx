@@ -30,8 +30,19 @@ the host's OpenCode login; without a host OpenCode there is no host login to sha
   and a store other than the one existing grants are bound to remain errors.
 - A skipped service mints no sentinel and writes no custody. `Node.composeGrants` opens the
   service's inject domains and flow endpoint hosts as ordinary egress, so the guest's own login
-  reaches its provider. The guest's OpenCode is still initialized, with no seeds; its real tokens
-  stay in the VM.
+  reaches its provider. The guest's OpenCode is still initialized, with no seeds, and neither its
+  global configuration nor the launch-time inline configuration pins the Anthropic login plugin or
+  forces HTTP transport: launch composes only the grants that hold sentinels for the generation.
+  OpenAI and xAI logins made in the guest keep their real tokens in the VM.
+- An Anthropic login in the guest exists only when the project's own OpenCode configuration adds a
+  plugin for it. It exchanges at the token endpoint `anthropic` (Claude Code) shares with
+  `opencode-anthropic`, and only the OpenCode grant requires the grant marker, so the exchange is
+  unmarked. In a topic that also holds the `anthropic` grant, the runtime can route it to that
+  grant: the node then records it as the node's Claude Code login, replacing the one it held, and
+  the guest receives sentinels. That routing is the runtime fork's; this repository shows it only in
+  the runtime-tagged proxy proof. Without the `anthropic` grant the real tokens stay in the VM. The
+  product owner accepted this behaviour.
 - A topic that already holds custody keeps it: its grant is prepared from the bound database, which
-  needs no `opencode` executable.
+  needs no `opencode` executable. Custody is per environment generation, so Destroy & recreate
+  prepares the new generation without custody, and its OpenCode services are skipped.
 - The doctor's pass for an absent OpenCode says that OpenCode logins are not brokered.
