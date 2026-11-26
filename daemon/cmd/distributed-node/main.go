@@ -60,8 +60,11 @@ const shutdownGrace = 5 * time.Second
 const reportTimeout = 5 * time.Second
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	ctx, stop := shutdownSignals(signals)
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	signal.Stop(signals)
 	stop()
 
 	if err != nil {
@@ -893,10 +896,10 @@ func serve(ctx context.Context, opts options, out *output) error {
 		return serveErr
 	}
 
-	// WithoutCancel, because by this point ctx is usually already cancelled —
+	// untilAborted, because by this point ctx is usually already cancelled —
 	// that is why we are shutting down — and the grace period still needs to
-	// run.
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownGrace)
+	// run, unless a second signal ends it.
+	shutdownCtx, cancel := untilAborted(ctx, shutdownGrace)
 	defer cancel()
 
 	// Both are shut down and the two errors joined. Returning on the guest
@@ -923,16 +926,17 @@ const shutdownReportBudget = 5 * time.Second
 
 // stopSandboxes stops every ready sandbox VM before the node exits, bounded by
 // node.ShutdownStopBudget, and waits for the hub to take the stopped reports.
+// A second signal ends both waits at once (shutdownSignals).
 // The service units allow for both bounds before they kill what is left
 // (IDL 0112).
 func stopSandboxes(ctx context.Context, n *node.Node, reports *hublink.LifecycleIdleStopReporter) {
-	stopCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), node.ShutdownStopBudget())
+	stopCtx, stop := untilAborted(ctx, node.ShutdownStopBudget())
 	n.StopSandboxes(stopCtx)
 	stop()
 	if reports == nil {
 		return
 	}
-	drainCtx, drained := context.WithTimeout(context.WithoutCancel(ctx), shutdownReportBudget)
+	drainCtx, drained := untilAborted(ctx, shutdownReportBudget)
 	defer drained()
 	if err := reports.Drain(drainCtx); err != nil {
 		slog.Warn("the hub did not acknowledge every stopped topic before the node exits; it reads their state when the node reconnects",

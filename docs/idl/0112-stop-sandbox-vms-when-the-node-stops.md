@@ -46,7 +46,10 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   report. `node.ShutdownStopBudget` bounds all VM stops together, at 60 seconds on Linux and 12
   seconds on macOS; the node then waits at most 5 seconds for the hub to acknowledge the reports. From the first call the node takes no
   lifecycle command; the API drops such a request without an answer, which hubd treats as an
-  undelivered command and delivers again after the node reconnects.
+  undelivered command and delivers again after the node reconnects. A command accepted before the
+  first call runs to its end within the budget, and its topic is stopped after it. A second SIGTERM
+  or Ctrl-C ends the stop and the report wait at once; the VMs still running are killed with the
+  node and handled at the next start as below.
 - The systemd units set `KillMode=mixed` (SIGTERM to the node alone, SIGKILL to what is left once it
   exits) and `TimeoutStopSec=120`, which covers the stop budget, the report wait and the node's own
   teardown. They are ordered `After=distributed-hubd.service`, so a node and hubd on one machine
