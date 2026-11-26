@@ -1518,3 +1518,34 @@ type RelayTarget struct {
 type RelayProbeResult struct {
 	Scheme string `json:"scheme"`
 }
+
+// The guest sshd stream (ADR 0060). A local helper reaches a topic's guest
+// sshd through hubd's operator routes and the node tunnel; hubd adds the node
+// credential and the topic's relay environment.
+
+// GuestSSHDKeyHeader carries the helper's public key on hubd's sshd routes:
+// one authorized-keys line, "ssh-ed25519 AAAA…", without options. hubd
+// forwards it to the node, which authorises it in the guest (IDL 0108).
+const GuestSSHDKeyHeader = "Distributed-SSH-Key"
+
+// GuestSSHDFrameMost bounds one binary WebSocket message on the sshd stream,
+// in each direction and on each hop.
+const GuestSSHDFrameMost = 1 << 20
+
+// GuestSSHDEnsureCommand is hubd's body for the node's POST
+// /topics/{topicId}/sshd: the key to authorise and the hub-owned guest
+// environment, the same one a terminal of the topic gets. The node composes
+// the rest of the session environment from the topic's preparation.
+type GuestSSHDEnsureCommand struct {
+	TopicID       string            `json:"topicId"`
+	AuthorizedKey string            `json:"authorizedKey"`
+	GuestEnv      map[string]string `json:"guestEnv,omitempty"`
+}
+
+// GuestSSHDAccess is what an SSH client needs to log in to a topic's guest
+// sshd: the image's login user and the sshd's public host keys, each
+// "ssh-ed25519 AAAA…" without a hostname column.
+type GuestSSHDAccess struct {
+	User     string   `json:"user"`
+	HostKeys []string `json:"hostKeys"`
+}

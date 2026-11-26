@@ -32,7 +32,8 @@ func (m *Manager) ProvisionSSH(ctx context.Context, topic string, generation uin
 	return provisionSSH(ctx, sb, snapshot)
 }
 
-func provisionSSH(ctx context.Context, sb *microsandbox.Sandbox, snapshot sshkeys.Snapshot) (SSHUser, error) {
+// resolveSSHUser asks the guest for the image's effective user through passwd.
+func resolveSSHUser(ctx context.Context, sb *microsandbox.Sandbox) (SSHUser, error) {
 	// No project environment is supplied to this probe. XDG_CONFIG_HOME is the
 	// image user's configuration, not an overlay from the project environment.
 	out, err := sb.Shell(ctx, `uid=$(id -u) && gid=$(id -g) && entry=$(getent passwd "$uid") && printf '%s\n%s\n%s\n%s\n' "$uid" "$gid" "$entry" "${XDG_CONFIG_HOME-}"`)
@@ -60,7 +61,14 @@ func provisionSSH(ctx context.Context, sb *microsandbox.Sandbox, snapshot sshkey
 	if !path.IsAbs(xdg) || strings.ContainsAny(xdg, "\n\r\x00") {
 		return SSHUser{}, fmt.Errorf("image XDG_CONFIG_HOME must be an absolute configuration directory")
 	}
-	user := SSHUser{UID: lines[0], GID: lines[1], Home: fields[5], XDGConfigHome: xdg}
+	return SSHUser{Name: fields[0], UID: lines[0], GID: lines[1], Home: fields[5], XDGConfigHome: xdg}, nil
+}
+
+func provisionSSH(ctx context.Context, sb *microsandbox.Sandbox, snapshot sshkeys.Snapshot) (SSHUser, error) {
+	user, err := resolveSSHUser(ctx, sb)
+	if err != nil {
+		return SSHUser{}, err
+	}
 	if len(snapshot.Keys) > 0 || snapshot.AdditionalKnownHosts != "" {
 		// Defend the selected image contract; never install tools into operator VMs.
 		check, err := sb.Shell(ctx, `git --version && ssh -V 2>&1 && command -v ssh-keygen >/dev/null`)

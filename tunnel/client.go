@@ -285,11 +285,34 @@ type stream struct {
 	// than a payload: the drain reads the queue itself, and one pending nudge
 	// is enough to make it look again.
 	ready chan struct{}
+	// dropped is closed when the stream is dropped. Whoever writes the queue
+	// to a local connection closes that connection then: its drain may be
+	// blocked in a write the connection never takes, and would otherwise
+	// never reach the end of the queue.
+	dropped chan struct{}
 }
 
 // newStream returns a stream ready to be offered payloads.
 func newStream() *stream {
-	return &stream{took: time.Now(), ready: make(chan struct{}, 1)}
+	return &stream{took: time.Now(), ready: make(chan struct{}, 1), dropped: make(chan struct{})}
+}
+
+// drop ends a stream that fell behind: what is queued is discarded rather than
+// delivered, and dropped is closed. Idempotent.
+func (s *stream) drop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	select {
+	case <-s.dropped:
+		return
+	default:
+	}
+	s.waiting = nil
+	s.queued = 0
+	s.done = true
+	close(s.dropped)
+	s.wake()
 }
 
 // offer queues a payload without waiting, and reports false when this stream is
@@ -334,7 +357,8 @@ func (s *stream) wake() {
 
 // next takes the oldest payload, waiting for one if the queue is empty. It
 // reports false when the queue is empty and the peer is done, and not before:
-// bytes already queued are delivered whatever has happened to the stream.
+// bytes queued before the peer finished are still delivered. A dropped stream
+// is the exception: drop discards the queue, so next reports false at once.
 func (s *stream) next() ([]byte, bool) {
 	for {
 		s.mu.Lock()
@@ -467,10 +491,11 @@ func (m *mux) handle(ctx context.Context, f Frame) error {
 		if !s.offer(f.Payload) {
 			m.log.Warn("stream fell behind and was dropped",
 				"stream", f.Stream, "queued", s.depth())
-			// Nothing is sent to the hub here. Finishing the queue ends the local
-			// connection, and the goroutine copying it back reports the close —
-			// which keeps the read loop out of the write path, the whole point
-			// of dropping this stream in the first place.
+			// Nothing is sent to the hub here. Dropping the queue closes the
+			// local connection, and the goroutine copying it back reports the
+			// close — which keeps the read loop out of the write path, the
+			// whole point of dropping this stream in the first place.
+			s.drop()
 			m.discard(f.Stream)
 		}
 
@@ -649,7 +674,19 @@ func (m *mux) serve(ctx context.Context, id uint32, s *stream) {
 // node's end at the pipe whoever called dial is writing on.
 func (m *mux) carry(ctx context.Context, id uint32, s *stream, conn net.Conn) {
 	var local sync.WaitGroup
-	local.Add(1)
+	local.Add(2)
+
+	// A dropped stream's connection is closed at once: the loop below may be
+	// blocked writing to a connection that takes nothing.
+	carried := make(chan struct{})
+	go func() {
+		defer local.Done()
+		select {
+		case <-s.dropped:
+			_ = conn.Close()
+		case <-carried:
+		}
+	}()
 
 	go func() {
 		defer local.Done()
@@ -677,6 +714,7 @@ func (m *mux) carry(ctx context.Context, id uint32, s *stream, conn net.Conn) {
 	}
 
 	_ = conn.Close()
+	close(carried)
 	local.Wait()
 }
 

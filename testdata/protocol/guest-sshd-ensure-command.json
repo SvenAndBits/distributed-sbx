@@ -1,0 +1,7 @@
+{
+  "topicId": "tpc_01HZ",
+  "authorizedKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb2mWZq2P0b0sN1o0wq9mNnqXz9H2q8b1c1v4o1JXqK",
+  "guestEnv": {
+    "PUBLIC_URL": "https://app.topic.relay.example:31000"
+  }
+}

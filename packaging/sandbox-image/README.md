@@ -1,6 +1,6 @@
 # Managed sandbox image
 
-Base version `2.2.0` implements managed contract `2`. Supported derivatives retain
+Base version `2.3.0` implements managed contract `2`. Supported derivatives retain
 `/etc/distributed-sandbox/contract`, `/etc/distributed-sandbox/base-version`, the managed
 executables and systemd units. Preparation rejects older roots rather than installing services into
 them. Resolved package and harness versions are recorded in `/etc/distributed-sandbox/versions`; the
@@ -11,6 +11,13 @@ publish workflow stamps service versions and the contract in OCI labels.
 The default image includes `less`, `file`, `nano`, `rg` (ripgrep), `jq`, `ip`, `ss`, `ping`, `dig`,
 `nslookup`, `zip` and `unzip` for inspection, editing and diagnostics. These are native Debian
 packages, not BusyBox replacements. Language runtimes and build toolchains remain project-specific.
+
+## SSH server and bubblewrap
+
+The image includes the OpenSSH server (`sshd`) and `bubblewrap` (`bwrap`). Nothing starts `sshd`:
+`ssh.service` and `ssh.socket` are masked, and the image carries no host keys. The node starts
+`sshd` itself on a loopback port, with a host key generated for that guest. The `agent` user has no
+password (`*` in shadow, not locked), so `sshd` accepts it by public key without PAM.
 
 ## Publication
 

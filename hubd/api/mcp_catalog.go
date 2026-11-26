@@ -251,5 +251,7 @@ var mcpNotExposed = map[string]string{
 	"GET /api/topics/{topicId}/terminals":                       "Terminal process access",
 	"DELETE /api/topics/{topicId}/terminals/{terminalId}":       "Terminal process access",
 	"POST /api/nodes/{id}/attach-ticket":                        "Shell attachment ticket",
+	"GET /api/topics/{topicId}/sshd":                            "Shell access",
+	"GET /api/topics/{topicId}/sshd/stream":                     "Shell access",
 	"/api/nodes/{id}/{path...}":                                 "Generic node proxy bypasses tool access control",
 }

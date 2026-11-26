@@ -10,7 +10,7 @@ the system works this way.
 | ---------- | --------------------------------------------------------------- | ---------------------------------------- |
 | **Hub**    | Operator UI, terminal rendering and per-profile view state.     | [`web/`](web/), [`app/`](app/)           |
 | **Hubd**   | Operator login, node registry, topic records and orchestration. | [`hubd/`](hubd/)                         |
-| **Node**   | Sandbox VMs, terminal PTYs and live credentials.                | [`daemon/`](daemon/)                     |
+| **Node**   | Sandbox VMs, terminal PTYs, guest sshd and live credentials.    | [`daemon/`](daemon/)                     |
 | **Doctor** | Installation, checks, repairs and updates on one machine.       | [`doctor/`](doctor/), [`setup/`](setup/) |
 
 The hub submits intents, not node commands. It is a static bundle that ships in the Electron desktop
@@ -64,6 +64,17 @@ removal, and this lets enrollment reach an already-running daemon
   execution or relay routes and never forwards the operator's credential. The hubd HTTP listener is
   plaintext and defaults to loopback; remote deployments rely on a TLS front, including WSS for the
   node connection ([Installing by hand](docs/manual-install.md#the-hub)).
+- **SSH stream:** a local SSH client reaches a topic's guest sshd through two hubd operator routes:
+  `GET /api/topics/{topicId}/sshd` answers the login user and host keys, and
+  `/api/topics/{topicId}/sshd/stream` is a binary WebSocket carrying the SSH connection. Both accept
+  the operator bearer in the `Authorization` header only and refuse any request with an `Origin`
+  header, so a web page cannot open them with the login cookie. Each request carries one Ed25519
+  public key, which the node appends to the guest's authorized keys. Hubd dials the node's stream
+  route through the tunnel with the node credential; the node dials sshd on guest-loopback port
+  29022 inside the current VM run. Hubd and the node copy bytes; SSH runs between the client and the
+  guest. A topic that is not running refuses the stream. The routes are not MCP tools
+  ([ADR 0060](docs/adr/0060-reach-a-topics-guest-sshd-through-hubd-and-the-node-tunnel.md),
+  [IDL 0108](docs/idl/0108-authorize-the-helpers-key-on-connect.md)).
 - **Guest:** guest code reaches the guest listener's Vault, Fleet, browser and MCP surfaces with the
   topic's bearers, not the privileged node API.
 - **Topic MCP:** opting in grants a sandbox topic a separate bearer readable by processes in that
@@ -137,6 +148,16 @@ and topic deletion end every terminal of the topic
 [Terminal shells](docs/terminal-shells.md)). OSC 52 can request a clipboard write, but the terminal
 never exposes the operator's clipboard for reads.
 
+A topic is also reachable over SSH. On each connection the node starts the image's own `sshd`, if it
+is not running, with a node-written configuration in `/etc/distributed-sshd`: guest loopback only,
+key login for the image user only, client-to-guest TCP forwarding only, and every session and SFTP
+forced through a node-written session script. The script loads the topic's terminal environment,
+enters the terminal's start directory and runs the client's command or a login shell. An open SSH
+stream counts as activity for idle stop; Stop, Restart, Destroy & recreate and topic deletion end
+it. An image without `sshd`, or whose login user is locked, fails the connection with `424` and a
+topic notice
+([IDL 0109](docs/idl/0109-start-the-images-sshd-lazily-on-a-reserved-loopback-port.md)).
+
 An operator image paste into a topic terminal uploads a private copy through the authenticated node
 proxy. The node writes it under literal `/tmp` as the topic VM's image user. The hub inserts the
 quoted returned path only into the same terminal's live socket, without submitting it. Completed
@@ -162,15 +183,16 @@ healthy sandbox-capable node and probe no checkout.
 
 Hubd composes repository and hub project layers; the node executes the stamped result. Fresh
 preparation resolves the sandbox harnesses from the pinned default image version or custom image
-declaration. Restart and automatic login grants use the applied sandbox profile, not the list of
-known harness names. Preparation checks the image contract and declared harnesses, clones fresh in
-the guest, and runs setup there. Only explicitly exposed checkout paths are mounted read-only from
-the host; the host working tree is not otherwise the guest's working tree. A project Dockerfile is
-an explicit exception to guest execution: build `RUN` steps execute through host Docker, with a
-filtered context and restricted build options ([Sandbox builds](docs/sandbox-builds.md)). An ad-hoc
-sandbox uses the shared ad-hoc layer, starts in guest home, and has no checkout-relative inputs,
-custom build or project cloud grants
-([ADR 0042](docs/adr/0042-sandbox-topics-without-a-project.md)).
+declaration. The default image, 2.3.0, also carries `openssh-server`, with `ssh.service` and
+`ssh.socket` masked and no host key, and `bubblewrap`; its `agent` user is unlocked for key login.
+Restart and automatic login grants use the applied sandbox profile, not the list of known harness
+names. Preparation checks the image contract and declared harnesses, clones fresh in the guest, and
+runs setup there. Only explicitly exposed checkout paths are mounted read-only from the host; the
+host working tree is not otherwise the guest's working tree. A project Dockerfile is an explicit
+exception to guest execution: build `RUN` steps execute through host Docker, with a filtered context
+and restricted build options ([Sandbox builds](docs/sandbox-builds.md)). An ad-hoc sandbox uses the
+shared ad-hoc layer, starts in guest home, and has no checkout-relative inputs, custom build or
+project cloud grants ([ADR 0042](docs/adr/0042-sandbox-topics-without-a-project.md)).
 
 ### Guest network and credential boundaries
 
@@ -195,6 +217,10 @@ paste, not an in-guest browser or loopback callback. See [Sandboxing](docs/sandb
   [Google connection](docs/google-connection.md),
   [IDL 0093](docs/idl/0093-generate-vault-terraform-in-hubd-from-the-composed-config.md),
   [IDL 0101](docs/idl/0101-check-vault-selections-against-the-composed-configuration.md)).
+- **Guest sshd:** the node writes an SSH session's environment, the topic's Vault and MCP bearers
+  included, to `/etc/distributed-sshd/session.env` on the guest disk, readable by the login user's
+  group, and rewrites it on every connection. The bearers are on the guest disk and in its snapshots
+  ([IDL 0109](docs/idl/0109-start-the-images-sshd-lazily-on-a-reserved-loopback-port.md)).
 - **SSH:** sandbox SSH and Fleet private keys remain in hubd. Node and guest agents forward signing
   requests; hubd checks current topic and key authority. Sandbox SSH uses an authorized key/trust
   snapshot pinned to a boot, with deleted keys denied immediately. Fleet grants are per share, not
@@ -259,7 +285,8 @@ topic owns the listener on every request. The relay dials inside the current gue
 port mapping and sees listeners in the guest init's network namespace. Stop and Restart interrupt
 connections without ending the lease; requests while the guest is unavailable fail. Destroy &
 recreate, topic archive or deletion, a new node instance or hubd restart ends the lease
-([ADR 0027](docs/adr/0027-keep-relay-lease-state-only-in-hubd.md)).
+([ADR 0027](docs/adr/0027-keep-relay-lease-state-only-in-hubd.md)). The SSH stream dials the guest
+the same way, without a lease.
 
 Lease bootstrap uses a short-lived, single-use ticket and a host-only browser grant. Leases expire
 after 30 minutes idle or 12 hours total. The proxy does not forward hub credentials or application

@@ -2375,6 +2375,22 @@ func (n *Node) guestArgvIn(topicID string, generation uint64, argv []string, gue
 	if manager == nil {
 		return nil, fmt.Errorf("%w: the sandbox for this topic is not ready", ErrInvalid)
 	}
+	declared, err := n.guestLaunchEnv(topicID, generation, checkout, guestEnv)
+	if err != nil {
+		return nil, err
+	}
+	wrapped, ok := manager.GuestArgv(topicID, generation, argv, guestCwd, n.guestEndpointURL(), declared)
+	if !ok {
+		return nil, fmt.Errorf("%w: the sandbox for this topic is not ready", ErrInvalid)
+	}
+	return wrapped, nil
+}
+
+// guestLaunchEnv is the topic environment a guest launch carries below the
+// node-owned variables (vm.GuestEnv): the declared environment, then the hub's
+// guest environment, then inline OpenCode settings. A terminal hands it to the
+// guest wrapper; an SSH session gets it through the guest sshd's session file.
+func (n *Node) guestLaunchEnv(topicID string, generation uint64, checkout string, guestEnv map[string]string) (map[string]string, error) {
 	declared, err := n.topicGuestEnv(topicID, checkout)
 	if err != nil {
 		// The environment the topic declared is part of what a terminal in it
@@ -2386,11 +2402,7 @@ func (n *Node) guestArgvIn(topicID string, generation uint64, argv []string, gue
 	if err := n.openCodeGuestLaunchEnvironment(topicID, generation, declared); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	wrapped, ok := manager.GuestArgv(topicID, generation, argv, guestCwd, n.guestEndpointURL(), declared)
-	if !ok {
-		return nil, fmt.Errorf("%w: the sandbox for this topic is not ready", ErrInvalid)
-	}
-	return wrapped, nil
+	return declared, nil
 }
 
 // Compose inline native settings after the hub's guest environment, using only

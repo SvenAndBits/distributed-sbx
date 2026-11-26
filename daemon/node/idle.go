@@ -8,7 +8,7 @@ import (
 )
 
 // SBX-17's idle stop: a sandboxed topic whose VM runs with nobody in it —
-// no terminal, nothing preparing — is stopped and
+// no terminal, no SSH stream, nothing preparing — is stopped and
 // snapshotted after the configured threshold, through the same archive seam
 // the hub's own archive uses. Nothing is deleted: the snapshot is the topic,
 // and an explicit lifecycle restart restores that snapshot before another
@@ -95,10 +95,13 @@ func (n *Node) stampIdleTopics(now time.Time, threshold time.Duration) []string 
 		n.idleSince = map[string]time.Time{}
 	}
 
-	// The topics with live guest work: an open terminal.
+	// The topics with live guest work: an open terminal or SSH stream.
 	busy := map[string]bool{}
 	for _, term := range n.terminals {
 		busy[term.TopicID] = true
+	}
+	for topic := range n.guestSSHDStreams {
+		busy[topic] = true
 	}
 
 	due := []string{}
@@ -152,7 +155,7 @@ func (n *Node) claimIdleStop(topic string) *idleStopClaim {
 		delete(n.idleSince, topic)
 		return nil
 	}
-	if len(n.topicTerminalsLocked(topic)) != 0 {
+	if len(n.topicTerminalsLocked(topic)) != 0 || n.openGuestSSHDStreamsLocked(topic) != 0 {
 		delete(n.idleSince, topic)
 		return nil
 	}

@@ -404,10 +404,14 @@ func (l *Listener) handle(ctx context.Context, f Frame) error {
 		if !s.queue.offer(f.Payload) {
 			l.log.Warn("stream fell behind and was dropped",
 				"stream", f.Stream, "queued", s.queue.depth())
-			// Nothing is sent to the node here. Finishing the queue ends the local
-			// connection, and the goroutine copying it back reports the close —
-			// which keeps the read loop out of the write path, the whole point
-			// of dropping this stream in the first place.
+			// Nothing is sent to the node here. The queue is dropped and the
+			// local connection closed — the goroutine writing to it may be
+			// blocked in a write it never takes — and the goroutine copying it
+			// back reports the close, which keeps the read loop out of the
+			// write path, the whole point of dropping this stream in the first
+			// place.
+			s.queue.drop()
+			_ = s.conn.Close()
 			l.discard(f.Stream)
 		}
 

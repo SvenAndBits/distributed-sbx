@@ -166,3 +166,27 @@ func TestWhatIsQueuedIsDeliveredAfterTheStreamEnds(t *testing.T) {
 		t.Error("the drain carried on past the end of a finished stream")
 	}
 }
+
+// A dropped stream delivers nothing more: what is queued is discarded, the
+// drain sees the end at once, and the writer of the local connection is told
+// to close it, since it may be blocked in a write that is never taken.
+func TestADroppedQueueDeliversNothingAndSignalsTheWriter(t *testing.T) {
+	t.Parallel()
+
+	s := newStream()
+	fill(t, s, 2*backlog)
+	s.drop()
+	s.drop()
+
+	select {
+	case <-s.dropped:
+	default:
+		t.Fatal("dropping the stream did not signal the writer")
+	}
+	if payload, ok := s.next(); ok {
+		t.Fatalf("a dropped queue delivered %d bytes", len(payload))
+	}
+	if depth := s.depth(); depth != 0 {
+		t.Fatalf("a dropped queue still holds %d bytes", depth)
+	}
+}
