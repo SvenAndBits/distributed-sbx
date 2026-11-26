@@ -4,8 +4,11 @@ package vm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
+	"slices"
+	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
@@ -54,13 +57,44 @@ func (m *Manager) EnsureGuestSSHD(ctx context.Context, topic string, generation 
 	if startDir != "" && !path.IsAbs(startDir) {
 		startDir = path.Join(user.Home, startDir)
 	}
-	scriptEnv, err := guestSSHDScriptEnv(GuestSSHDDir, GuestSSHDRuntimeDir, user.Name, GuestSSHDPort, authorizedKey, env, startDir)
+	scriptEnv, session, err := guestSSHDScriptEnv(GuestSSHDDir, GuestSSHDRuntimeDir, user.Name, GuestSSHDPort, authorizedKey, env, startDir)
 	if err != nil {
 		return GuestSSHD{}, err
 	}
-	out, err := sb.Shell(ctx, guestSSHDEnsureScript, microsandbox.WithExecUser("0"), microsandbox.WithExecEnv(scriptEnv))
+	ctx, cancel := context.WithTimeout(ctx, guestSSHDEnsureBudget)
+	defer cancel()
+	ensure, err := sb.ExecStream(ctx, "/bin/sh", []string{"-c", guestSSHDEnsureScript},
+		microsandbox.WithExecUser("0"), microsandbox.WithExecEnv(scriptEnv),
+		microsandbox.WithExecStdinPipe(), microsandbox.WithExecTimeout(guestSSHDEnsureBudget))
 	if err != nil {
 		return GuestSSHD{}, fmt.Errorf("start guest sshd: %w", err)
 	}
+	defer func() { _ = ensure.Close() }()
+	sink := ensure.TakeStdin()
+	// The ensure script reads session.env from standard input; without it the
+	// session would start without its environment.
+	if sink == nil {
+		return GuestSSHD{}, errors.New("start guest sshd: the guest exec did not expose stdin")
+	}
+	// The SDK base64-frames individual writes; keep individual frames small.
+	const chunkSize = 32 << 10
+	var sendErr error
+	for chunk := range slices.Chunk([]byte(session), chunkSize) {
+		if _, sendErr = sink.WriteCtx(ctx, chunk); sendErr != nil {
+			break
+		}
+	}
+	sendErr = errors.Join(sendErr, sink.Close())
+	out, err := ensure.Collect(ctx)
+	if err != nil {
+		return GuestSSHD{}, fmt.Errorf("start guest sshd: %w", errors.Join(err, sendErr))
+	}
+	// A script that stopped before reading its input, such as on an image
+	// without sshd, reports its own status; an incomplete session.env fails
+	// the script's size check.
 	return guestSSHDResult(user.Name, out.Stdout(), out.Stderr(), out.ExitCode())
 }
+
+// guestSSHDEnsureBudget bounds one ensure: key generation, the configuration
+// check and sshd's start, which the script itself waits up to 10 seconds for.
+const guestSSHDEnsureBudget = 30 * time.Second

@@ -130,7 +130,7 @@ func TestGuestSSHDAuthorizedKeyIsOneBareKey(t *testing.T) {
 // shadow, when not empty, stands in for /etc/shadow.
 func runEnsure(t *testing.T, dir, run, login string, port int, key string, env map[string]string, startDir, path, shadow string) (GuestSSHD, error) {
 	t.Helper()
-	scriptEnv, err := guestSSHDScriptEnv(dir, run, login, port, key, env, startDir)
+	scriptEnv, session, err := guestSSHDScriptEnv(dir, run, login, port, key, env, startDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +142,7 @@ func runEnsure(t *testing.T, dir, run, login string, port int, key string, env m
 	for name, value := range scriptEnv {
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}
+	cmd.Stdin = strings.NewReader(session)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	status := 0

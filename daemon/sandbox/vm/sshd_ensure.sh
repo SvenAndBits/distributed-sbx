@@ -1,6 +1,7 @@
 # Ensures the node-managed guest sshd (IDL 0109). Run as guest root by the
 # node under the topic's lock; idempotent, so it runs on every connect. Every
-# input comes from the environment the node sets (sshd.go names them).
+# input comes from the environment the node sets (sshd.go names them), except
+# session.env, which arrives on standard input.
 set -eu
 dir=$DISTRIBUTED_SSHD_DIR
 run=$DISTRIBUTED_SSHD_RUN
@@ -74,7 +75,17 @@ write "$keys" 644 "$(id -g)" "${current:+$current
 # Read by the session entry as the login user: root-owned, group-readable by
 # the user's primary group only.
 write "$dir/session" 755 "$(id -g)" "$DISTRIBUTED_SSHD_SESSION"
-write "$dir/session.env" 640 "$group" "$DISTRIBUTED_SSHD_SESSION_ENV"
+# session.env from standard input; its size proves the node sent all of it.
+tmp=$(mktemp "$dir/.next.XXXXXX")
+chown "$owner:$group" "$tmp"
+chmod 640 "$tmp"
+cat >"$tmp"
+if [ "$(wc -c <"$tmp" | tr -d ' ')" != "$DISTRIBUTED_SSHD_SESSION_BYTES" ]; then
+  rm -f "$tmp"
+  echo "session.env arrived incomplete; expected $DISTRIBUTED_SSHD_SESSION_BYTES bytes" >&2
+  exit 1
+fi
+mv -f "$tmp" "$dir/session.env"
 
 config=$dir/sshd_config
 changed=0

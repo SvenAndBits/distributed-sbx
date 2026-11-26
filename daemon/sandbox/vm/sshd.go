@@ -216,19 +216,22 @@ func guestSSHDAuthorizedKey(line string) (string, error) {
 
 var guestUserName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9._-]*\$?$`)
 
-// guestSSHDScriptEnv is the environment sshd_ensure.sh runs with.
-func guestSSHDScriptEnv(dir, run, user string, port int, authorizedKey string, env map[string]string, startDir string) (map[string]string, error) {
+// guestSSHDScriptEnv is the environment sshd_ensure.sh runs with, and
+// session.env, which the script reads from its standard input. session.env
+// carries the whole topic environment, so it does not travel as an
+// environment variable: Linux caps one variable at 128 KiB (MAX_ARG_STRLEN).
+func guestSSHDScriptEnv(dir, run, user string, port int, authorizedKey string, env map[string]string, startDir string) (map[string]string, string, error) {
 	// Caller validation: the name becomes an AllowUsers pattern and a script argument.
 	if !guestUserName.MatchString(user) {
-		return nil, fmt.Errorf("image login user %q is not a valid user name", user)
+		return nil, "", fmt.Errorf("image login user %q is not a valid user name", user)
 	}
 	key, err := guestSSHDAuthorizedKey(authorizedKey)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	session, err := guestSSHDSessionEnv(env, startDir)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	return map[string]string{
 		"DISTRIBUTED_SSHD_DIR":            dir,
@@ -238,9 +241,9 @@ func guestSSHDScriptEnv(dir, run, user string, port int, authorizedKey string, e
 		"DISTRIBUTED_SSHD_AUTHORIZED_KEY": key,
 		"DISTRIBUTED_SSHD_CONFIG":         guestSSHDConfig(dir, run, user, port),
 		"DISTRIBUTED_SSHD_SESSION":        guestSSHDSessionScript,
-		"DISTRIBUTED_SSHD_SESSION_ENV":    session,
+		"DISTRIBUTED_SSHD_SESSION_BYTES":  strconv.Itoa(len(session)),
 		"DISTRIBUTED_SSHD_SHADOW":         "/etc/shadow",
-	}, nil
+	}, session, nil
 }
 
 // guestSSHDResult reads sshd_ensure.sh's outcome.

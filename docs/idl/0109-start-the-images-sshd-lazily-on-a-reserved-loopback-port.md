@@ -63,6 +63,9 @@ fixes the listen address, port, allowed user and authentication regardless of wh
   the Vault credential rotates.
 - Trade-off of the environment file: the MCP and Vault credentials are on the guest disk and in its
   snapshots.
+- The ensure script receives session.env on its standard input, not as an environment variable:
+  Linux caps a single environment string at 128 KiB, which a large declared environment can exceed.
+  The script checks the received size before it replaces the file.
 - The SSH session owns some variables: `SSH_ORIGINAL_COMMAND`, `SSH_CONNECTION`, `SSH_CLIENT`,
   `SSH_TTY`, and the session script's own `distributed_sshd_` names. They are dropped from
   session.env, not refused, because a topic's environment has no say over them. The session script
