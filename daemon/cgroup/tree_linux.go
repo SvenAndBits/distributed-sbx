@@ -1,6 +1,7 @@
 package cgroup
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -14,12 +15,17 @@ import (
 
 const mount = "/sys/fs/cgroup"
 
+// unavailable is the one line Open logs when it cannot set up the tree. The
+// node still starts: it stays in its delegated root, and it, its terminals
+// and its sandbox VMs all run with the default CPU weight.
+const unavailable = "node cgroup protection is unavailable; the node runs without CPU protection"
+
 // Open configures the delegated CPU tree once at node startup. An unavailable
 // tree is logged once and leaves terminal processes and sandbox VMs unprotected.
 func Open(log *slog.Logger) *Tree {
 	root, err := currentRoot()
 	if err != nil {
-		log.Warn("node cgroup protection is unavailable", "error", err)
+		log.Warn(unavailable, "error", err)
 		return nil
 	}
 	return open(log, root)
@@ -57,7 +63,7 @@ func currentRoot() (string, error) {
 func open(log *slog.Logger, root string) *Tree {
 	tree, err := openAt(log, root)
 	if err != nil {
-		log.Warn("node cgroup protection is unavailable", "error", err)
+		log.Warn(unavailable, "error", err)
 	}
 	return tree
 }
@@ -88,25 +94,9 @@ func openAt(log *slog.Logger, root string) (*Tree, error) {
 	if left {
 		log.Info("the node's cgroup was a threaded root left by an earlier instance; its cpu controller was disabled for the move", "cgroup", root)
 	}
-	if err := write(filepath.Join(root, "daemon", "cgroup.procs"), strconv.Itoa(os.Getpid())); err != nil {
-		return nil, err
-	}
-	// The cgroup v2 no-internal-process rule requires moving the daemon first.
-	// EBUSY here means another process still occupies the delegated root; do
-	// not move unrelated processes to make controller activation succeed.
-	if err := write(filepath.Join(root, "cgroup.subtree_control"), "+cpu"); err != nil {
-		return nil, fmt.Errorf("enable delegated cpu controller: %w", err)
-	}
-	for _, group := range []struct {
-		name   string
-		weight int
-	}{{"daemon", DaemonWeight}, {"workloads", WorkloadsWeight}} {
-		if err := write(filepath.Join(root, group.name, "cpu.weight"), strconv.Itoa(group.weight)); err != nil {
-			return nil, err
-		}
-	}
 	// Caller validation: a group the kernel left in any other mode refuses
 	// process moves, which would leave every VM in the delegated root.
+	// Checked before the node moves, so a failure leaves it where it was.
 	for _, group := range []string{root, filepath.Join(root, "daemon"), filepath.Join(root, "workloads")} {
 		if err := requireDomain(group); err != nil {
 			return nil, err
@@ -116,7 +106,53 @@ func openAt(log *slog.Logger, root string) (*Tree, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open workloads directory at %s: %w", root, err)
 	}
+	if err := write(filepath.Join(root, "daemon", "cgroup.procs"), strconv.Itoa(os.Getpid())); err != nil {
+		_ = workloads.Close()
+		return nil, err
+	}
+	if err := protect(root); err != nil {
+		_ = workloads.Close()
+		// Without a tree the node starts its VMs and terminals in its own
+		// group; left in daemon/ they would inherit the daemon's weight.
+		if undo := leaveDaemonGroup(root); undo != nil {
+			return nil, errors.Join(err, undo)
+		}
+		return nil, err
+	}
 	return &Tree{workloads: workloads}, nil
+}
+
+// protect enables the cpu controller below the delegated root and sets both
+// groups' weights. The node must already be in daemon/.
+func protect(root string) error {
+	// The cgroup v2 no-internal-process rule requires moving the daemon first.
+	// EBUSY here means another process still occupies the delegated root; do
+	// not move unrelated processes to make controller activation succeed.
+	if err := write(filepath.Join(root, "cgroup.subtree_control"), "+cpu"); err != nil {
+		return fmt.Errorf("enable delegated cpu controller: %w", err)
+	}
+	for _, group := range []struct {
+		name   string
+		weight int
+	}{{"daemon", DaemonWeight}, {"workloads", WorkloadsWeight}} {
+		if err := write(filepath.Join(root, group.name, "cpu.weight"), strconv.Itoa(group.weight)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// leaveDaemonGroup undoes a partial protect: it disables the cpu controller,
+// which drops both weights, and moves the node back into the root, which the
+// no-internal-process rule allows only without the controller.
+func leaveDaemonGroup(root string) error {
+	if err := write(filepath.Join(root, "cgroup.subtree_control"), "-cpu"); err != nil {
+		return fmt.Errorf("disable the cpu controller to leave %s: %w", filepath.Join(root, "daemon"), err)
+	}
+	if err := write(filepath.Join(root, "cgroup.procs"), strconv.Itoa(os.Getpid())); err != nil {
+		return fmt.Errorf("move the node back from %s: %w", filepath.Join(root, "daemon"), err)
+	}
+	return nil
 }
 
 // threadedRoot is the kernel's cgroup.type for a domain serving as the root
