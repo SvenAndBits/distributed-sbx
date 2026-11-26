@@ -123,3 +123,56 @@ func assertMember(t *testing.T, path string, pid int) {
 		t.Fatalf("PID %d not in %s: %s", pid, path, data)
 	}
 }
+
+// TestDelegatedTreeLeavesARestartedThreadedRoot is a service restart that left the
+// unit's cgroup in place: the new daemon starts in the delegated root, where
+// the previous instance had enabled the cpu controller. The kernel makes that
+// root a threaded root and its children invalid domains; Open must still move
+// the daemon into its leaf and enable the controller.
+func TestDelegatedTreeLeavesARestartedThreadedRoot(t *testing.T) {
+	root, err := currentRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, nil))
+	first := Open(log)
+	if first == nil {
+		t.Fatalf("requires a writable delegated cgroup v2 cpu controller; run make cgroup-test: %s", logs.String())
+	}
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// The state systemd leaves for the next instance: its process in the unit
+	// root, both children empty, and the controller the previous instance
+	// enabled still on. The kernel refuses a move into a root with a
+	// populated domain child, so the controller is turned off for the move
+	// and back on with the process in the root, which is what makes the root
+	// a threaded root.
+	for _, step := range []struct{ file, value string }{
+		{"cgroup.subtree_control", "-cpu"},
+		{"cgroup.procs", strconv.Itoa(os.Getpid())},
+		{"cgroup.subtree_control", "+cpu"},
+	} {
+		if err := write(filepath.Join(root, step.file), step.value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertFile(t, filepath.Join(root, "cgroup.type"), threadedRoot)
+	assertFile(t, filepath.Join(root, "daemon", "cgroup.type"), "domain invalid")
+
+	second := Open(log)
+	if second == nil {
+		t.Fatalf("Open failed on a restarted threaded root: %s", logs.String())
+	}
+	t.Cleanup(func() {
+		if err := second.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, group := range []string{root, filepath.Join(root, "daemon"), filepath.Join(root, "workloads")} {
+		assertFile(t, filepath.Join(group, "cgroup.type"), "domain")
+	}
+	assertMember(t, filepath.Join(root, "daemon", "cgroup.procs"), os.Getpid())
+	assertFile(t, filepath.Join(root, "workloads", "cpu.weight"), "100")
+}

@@ -81,6 +81,9 @@ func openAt(root string) (*Tree, error) {
 			return nil, fmt.Errorf("create %s: %w", path, err)
 		}
 	}
+	if err := leaveThreadedRoot(root); err != nil {
+		return nil, err
+	}
 	if err := write(filepath.Join(root, "daemon", "cgroup.procs"), strconv.Itoa(os.Getpid())); err != nil {
 		return nil, err
 	}
@@ -98,9 +101,64 @@ func openAt(root string) (*Tree, error) {
 			return nil, err
 		}
 	}
+	// Caller validation: a group the kernel left in any other mode refuses
+	// process moves, which would leave every VM in the delegated root.
+	for _, group := range []string{root, filepath.Join(root, "daemon"), filepath.Join(root, "workloads")} {
+		if err := requireDomain(group); err != nil {
+			return nil, err
+		}
+	}
 	workloads, err := os.Open(filepath.Join(root, "workloads"))
 	if err != nil {
 		return nil, fmt.Errorf("open workloads directory at %s: %w", root, err)
 	}
 	return &Tree{workloads: workloads}, nil
+}
+
+// threadedRoot is the kernel's cgroup.type for a domain serving as the root
+// of a threaded subtree (Documentation/admin-guide/cgroup-v2.rst).
+const threadedRoot = "domain threaded"
+
+// leaveThreadedRoot turns a delegated root the kernel made a threaded root
+// back into a plain domain. systemd keeps a unit's cgroup across a restart
+// when it cannot remove it, and starts the new daemon in its root, beside the
+// cpu controller the previous instance enabled in cgroup.subtree_control. The
+// kernel makes a group with processes and a threaded controller enabled a
+// threaded root, and its domain children "domain invalid": every write to
+// their cgroup.procs fails with EOPNOTSUPP. Disabling the controller in the
+// root makes them domains again; openAt enables it once the daemon has left
+// the root.
+func leaveThreadedRoot(root string) error {
+	kind, err := cgroupType(root)
+	if err != nil {
+		return err
+	}
+	if kind != threadedRoot {
+		return nil
+	}
+	if err := write(filepath.Join(root, "cgroup.subtree_control"), "-cpu"); err != nil {
+		return fmt.Errorf("%s is a threaded root left by an earlier node instance; disable its cpu controller: %w", root, err)
+	}
+	return nil
+}
+
+// requireDomain fails unless the kernel reports the group as a plain domain.
+func requireDomain(group string) error {
+	kind, err := cgroupType(group)
+	if err != nil {
+		return err
+	}
+	if kind != "domain" {
+		return fmt.Errorf("%s has cgroup.type %q, want \"domain\"; stop and start the node's service to recreate its cgroup", group, kind)
+	}
+	return nil
+}
+
+func cgroupType(group string) (string, error) {
+	path := filepath.Join(group, "cgroup.type")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	return strings.TrimSpace(string(data)), nil
 }
