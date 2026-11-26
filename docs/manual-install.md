@@ -111,8 +111,8 @@ the hub the `https://` address it answers at:
 sudo distributed-hubd setup --service system --public-url https://hub.example
 ```
 
-The hub records its public URL, relay host and relay scheme on its first start. They cannot be
-changed for an existing database; later differences are reported as pending changes
+The hub records its public URL, relay host and relay scheme, and origins on its first start. They
+cannot be changed for an existing database; later differences are reported as pending changes
 ([hub startup configuration](hub-configuration.md#pending-changes)). Choose them before the first
 start, including the relay's ([the relay](#the-relay)). `setup` prints a line saying so when it
 configures a new database.

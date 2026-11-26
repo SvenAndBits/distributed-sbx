@@ -100,12 +100,12 @@ func runSetupHub(
 	return nil
 }
 
-// explainRecordedSettings says that the hub records its public URL and relay
-// host on its first start, so an operator sees it before choosing them. The hub
-// is new when no database exists at the path its configuration names, or at the
-// user hub's default path. A system hub whose configuration names no database
-// cannot be told apart from a new one, so it is told whenever the public URL or
-// relay host is given.
+// explainRecordedSettings says that the hub records the settings setup can
+// set — public URL, relay host and scheme, origins — on its first start, so an
+// operator sees it before choosing them. The hub is new when no database exists
+// at the path its configuration names, or at the user hub's default path. A
+// system hub whose configuration names no database cannot be told apart from a
+// new one, so it is told whenever one of those settings is given.
 func explainRecordedSettings(
 	host setup.Host, scope setup.Scope, configured, settings map[string]string, stdout io.Writer,
 ) error {
@@ -126,15 +126,19 @@ func explainRecordedSettings(
 			return fmt.Errorf("look for the database at %s: %w", db, err)
 		}
 	} else {
-		_, publicURL := settings["DISTRIBUTED_PUBLIC_URL"]
-		_, relayHost := settings["DISTRIBUTED_RELAY_HOST"]
-		if !publicURL && !relayHost {
+		given := false
+		for _, key := range []string{"DISTRIBUTED_PUBLIC_URL", "DISTRIBUTED_RELAY_HOST", "DISTRIBUTED_RELAY_SCHEME", "DISTRIBUTED_ORIGINS"} {
+			if _, ok := settings[key]; ok {
+				given = true
+			}
+		}
+		if !given {
 			return nil
 		}
 	}
 
-	return write(stdout, "The public URL and relay host are recorded on the hub's first start "+
-		"and cannot be changed later for this database.\n")
+	return write(stdout, "The public URL, relay host and scheme, and origins are recorded on the "+
+		"hub's first start and cannot be changed later for this database.\n")
 }
 
 // configuredDataDir is the data directory a hub configuration names: its
