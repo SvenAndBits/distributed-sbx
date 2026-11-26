@@ -123,9 +123,9 @@ X11 and tunnel devices.
 ## Limits
 
 The SSH server listens on port 29022 on the sandbox's loopback interface. A process in the sandbox
-that binds this port before the first connection blocks the server: connecting fails with an error
-that contains `sshd cannot listen on 127.0.0.1:29022: another process in the sandbox holds the
-port`, until that process releases it.
+that binds this port before the first connection blocks the server: connecting fails with `the SSH
+server of topic <id> cannot start: sshd cannot listen on 127.0.0.1:29022: another process in the
+sandbox holds the port`, until that process releases it.
 
 The node tunnel has no flow control. An SSH connection is dropped when more than 8 MiB is queued for
 it in the tunnel, or more than 1 MiB with no progress for 5 seconds. A large transfer into a sandbox

@@ -38,6 +38,23 @@ func TestConnectRefusalNamesTheImageDefect(t *testing.T) {
 	}
 }
 
+// A 502 whose nested node message says the sshd cannot listen prints that
+// cause in one line; any other 502 keeps the hub's whole message.
+func TestConnectRefusalNamesTheHeldPort(t *testing.T) {
+	t.Parallel()
+	const topic = "tpc_0123456789abcdef"
+	held := "start the guest sshd in topic " + topic + `: node returned HTTP 500: {"error":"start guest sshd in topic ` + topic + `: start guest sshd: exit status 1: sshd cannot listen on 127.0.0.1:29022: another process in the sandbox holds the port"}` + "\n"
+	got := connectRefusal(topic, &HubError{Status: http.StatusBadGateway, Message: held})
+	if want := "the SSH server of topic " + topic + " cannot start: sshd cannot listen on 127.0.0.1:29022: another process in the sandbox holds the port"; got.Error() != want {
+		t.Errorf("held port:\n got  %q\n want %q", got, want)
+	}
+	other := "start the guest sshd in topic " + topic + `: node returned HTTP 500: {"error":"exec failed"}`
+	got = connectRefusal(topic, &HubError{Status: http.StatusBadGateway, Message: other})
+	if want := "connect to topic " + topic + ": the hub answered HTTP 502: " + other; got.Error() != want {
+		t.Errorf("other 502:\n got  %q\n want %q", got, want)
+	}
+}
+
 // testHostKey is a fresh Ed25519 public key as one authorized_keys line.
 func testHostKey(t *testing.T) string {
 	t.Helper()

@@ -378,8 +378,9 @@ func (g defectGuest) EnsureGuestSSHD(context.Context, string, uint64, string, ma
 	return vm.GuestSSHD{}, g.err
 }
 
-// hubd answers 424 for both image defects; connect prints the cause the node
-// named, through hubd and the tunnel, rather than one fixed guess.
+// hubd answers 424 for both image defects, and 502 for an sshd that cannot
+// listen; connect prints the cause the node named, through hubd and the
+// tunnel, as one line rather than one fixed guess or the nested errors.
 func TestClaudeDesktopConnectNamesTheImageDefect(t *testing.T) {
 	t.Parallel()
 	for name, defect := range map[string]struct {
@@ -393,6 +394,12 @@ func TestClaudeDesktopConnectNamesTheImageDefect(t *testing.T) {
 		"locked login user": {
 			err:  vm.GuestSSHDUserLockedError{User: "agent"},
 			want: "the sandbox image of topic " + desktopTopic + " cannot run the SSH server: the image's login user agent is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' agent in its Dockerfile\n",
+		},
+		// The ensure script's refusal as the VM manager returns it; the node
+		// answers 500 and hubd 502, with the node's message nested.
+		"held port": {
+			err:  fmt.Errorf("start guest sshd: exit status 1: sshd cannot listen on 127.0.0.1:%d: another process in the sandbox holds the port", vm.GuestSSHDPort),
+			want: fmt.Sprintf("the SSH server of topic %s cannot start: sshd cannot listen on 127.0.0.1:%d: another process in the sandbox holds the port\n", desktopTopic, vm.GuestSSHDPort),
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

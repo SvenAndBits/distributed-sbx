@@ -152,9 +152,12 @@ func connectRefusal(topicID string, err error) error {
 		return fmt.Errorf("the node of topic %s is not connected to the hub", topicID)
 	case http.StatusFailedDependency:
 		return fmt.Errorf("the sandbox image of topic %s cannot run the SSH server: %s", topicID, imageDefect(topicID, refused.Message))
-	default:
-		return fmt.Errorf("connect to topic %s: %w", topicID, err)
+	case http.StatusBadGateway:
+		if cause, ok := heldPort(refused.Message); ok {
+			return fmt.Errorf("the SSH server of topic %s cannot start: %s", topicID, cause)
+		}
 	}
+	return fmt.Errorf("connect to topic %s: %w", topicID, err)
 }
 
 // imageDefect is the cause in hubd's 424 message: an image without sshd, or
@@ -167,15 +170,51 @@ func imageDefect(topicID, message string) string {
 	if message == "" {
 		return "the hub named no cause"
 	}
-	_, nodeBody, ok := strings.Cut(message, "node returned HTTP 424: ")
+	cause, ok := nodeMessage(message)
 	if !ok {
 		return message
 	}
+	return strings.TrimPrefix(cause, "start guest sshd in topic "+topicID+": ")
+}
+
+// sshdListenCause starts the node's message for a guest sshd that cannot
+// listen on its port, held by another process in the sandbox.
+const sshdListenCause = "sshd cannot listen on "
+
+// heldPort is the node's cause in hubd's 502 message when the guest sshd
+// cannot listen on its port: hubd answers "start the guest sshd in topic
+// <id>: node returned HTTP 500: <node body>", whose error ends in the ensure
+// script's "sshd cannot listen on <address>: ...". ok is false for any other
+// message.
+func heldPort(message string) (string, bool) {
+	cause, ok := nodeMessage(message)
+	if !ok {
+		return "", false
+	}
+	_, held, found := strings.Cut(cause, sshdListenCause)
+	if !found {
+		return "", false
+	}
+	return sshdListenCause + held, true
+}
+
+// nodeMessage is the node's error inside a hubd message that passes a node
+// refusal through as "...: node returned HTTP <status>: <node body>", with
+// the body a protocol.ErrorResponse. ok is false for any other shape.
+func nodeMessage(message string) (string, bool) {
+	_, rest, ok := strings.Cut(message, "node returned HTTP ")
+	if !ok {
+		return "", false
+	}
+	_, nodeBody, ok := strings.Cut(rest, ": ")
+	if !ok {
+		return "", false
+	}
 	var problem protocol.ErrorResponse
 	if err := json.Unmarshal([]byte(nodeBody), &problem); err != nil || problem.Error == "" {
-		return message
+		return "", false
 	}
-	return strings.TrimPrefix(problem.Error, "start guest sshd in topic "+topicID+": ")
+	return problem.Error, true
 }
 
 // recordAccess writes the topic's host keys into known_hosts, replacing its
