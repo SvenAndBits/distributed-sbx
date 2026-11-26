@@ -5,7 +5,7 @@
 # Where the Go is. The local x/vt module is patched here because resize reflow
 # needs emulator state its public API does not expose. gofumpt takes directories
 # rather than package patterns, and pointing it at `.` would walk node_modules.
-GO_PATHS = daemon doctor e2e filedetails fleet hubd logging protocol relayhttp setup sshkeys tunnel vault third_party/charmbracelet/vt
+GO_PATHS = claudedesktop daemon doctor e2e filedetails fleet hubd logging protocol relayhttp setup sshkeys tunnel vault third_party/charmbracelet/vt
 
 # What everything built here calls itself.
 #
@@ -521,6 +521,7 @@ daemons: ## Build the node, its helpers and the hub daemon into bin/
 build: plugins web-build daemons ## Build the binaries, the plugin bundles and the web app
 	go build -ldflags "$(LDFLAGS)" -o bin/distributed-vault ./vault/cmd/distributed-vault
 	go build -ldflags "$(LDFLAGS)" -o bin/distributed-doctor ./doctor/cmd/distributed-doctor
+	go build -ldflags "$(LDFLAGS)" -o bin/distributed-claude-desktop ./claudedesktop/cmd/distributed-claude-desktop
 
 app-test: web-build ## Test the desktop shell (headless — no window server)
 	cd app && pnpm test

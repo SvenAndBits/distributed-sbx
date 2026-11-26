@@ -1,0 +1,290 @@
+package claudedesktop
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The operator's own SSH configuration: comments, a global option and Host
+// blocks, no trailing newline.
+const operatorSSHConfig = "# my config\nAddKeysToAgent yes\n\nHost work\n  HostName work.example.com\n  User me\n\nHost *\n  ServerAliveInterval 60"
+
+func noWarnings(t *testing.T) func(string) {
+	t.Helper()
+	return func(message string) { t.Errorf("unexpected warning: %s", message) }
+}
+
+func TestLoginAddsTheIncludeOnceAtTheTopAndLogoutRestoresTheConfig(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if err := os.Mkdir(paths.UserSSHDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths.UserSSHConfig(), []byte(operatorSSHConfig), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		creds, err := Login(t.Context(), paths, hub.url+"/", testPassword, time.Now(), noWarnings(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if creds.Hub != hub.url || creds.Token == "" || time.Until(creds.Expires) < 29*24*time.Hour {
+			t.Fatalf("credentials %+v", creds)
+		}
+	}
+	got := readFile(t, paths.UserSSHConfig())
+	block, err := includeBlock(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := block + "\n" + operatorSSHConfig; got != want {
+		t.Fatalf("~/.ssh/config after two logins:\n%s\nwant:\n%s", got, want)
+	}
+	if !strings.HasPrefix(got, includeBegin+"\nInclude \""+paths.SSHConfig()+"\"\n") {
+		t.Fatalf("Include line is not at the top:\n%s", got)
+	}
+	if info, err := os.Stat(paths.UserSSHConfig()); err != nil || info.Mode().Perm() != 0o644 {
+		t.Fatalf("~/.ssh/config mode %v, %v; want the operator's 0644", info.Mode().Perm(), err)
+	}
+	for path, mode := range map[string]fs.FileMode{
+		paths.State: 0o700, paths.Credentials(): 0o600, paths.Key(): 0o600, paths.Key() + ".pub": 0o600,
+	} {
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != mode {
+			t.Fatalf("%s: %v; want mode %v", path, err, mode)
+		}
+	}
+	creds, err := LoadCredentials(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hub.requests("/api/auth/logout") != 1 {
+		t.Fatalf("the second login closed %d sessions, want the first one", hub.requests("/api/auth/logout"))
+	}
+
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, paths.UserSSHConfig()); got != operatorSSHConfig {
+		t.Fatalf("~/.ssh/config after logout:\n%q\nwant:\n%q", got, operatorSSHConfig)
+	}
+	if _, err := os.Stat(paths.State); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("state directory after logout: %v", err)
+	}
+	// The hub session is closed.
+	if err := newHubClient(creds.Hub, creds.Token).do(t.Context(), http.MethodGet, "/api/overview", nil, nil, nil); !IsUnauthorized(err) {
+		t.Fatalf("the session still works after logout: %v", err)
+	}
+}
+
+func TestLoginWithoutSSHConfigAndLogoutRemovesWhatItCreated(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	for path, mode := range map[string]fs.FileMode{paths.UserSSHDir(): 0o700, paths.UserSSHConfig(): 0o600} {
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != mode {
+			t.Fatalf("%s: %v; want mode %v", path, err, mode)
+		}
+	}
+	present, err := IncludePresent(paths)
+	if err != nil || !present {
+		t.Fatalf("Include present: %v, %v", present, err)
+	}
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(paths.UserSSHDir()); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("~/.ssh after logout: %v, want it removed", err)
+	}
+}
+
+func TestLogoutKeepsAnSSHConfigThatGainedContent(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	// The operator adds a host after login, and a key beside the config.
+	file, err := os.OpenFile(paths.UserSSHConfig(), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString("Host added\n  User me\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, paths.UserSSHConfig()); got != "Host added\n  User me\n" {
+		t.Fatalf("~/.ssh/config after logout: %q", got)
+	}
+}
+
+func TestLoginRefusesAWrongPasswordAndAnotherHub(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if _, err := Login(t.Context(), paths, hub.url, "wrong", time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "refused the password") {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if _, err := os.Stat(paths.Credentials()); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a refused login stored credentials: %v", err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login(t.Context(), paths, "https://other.example", testPassword, time.Now(), noWarnings(t)); err == nil || !strings.Contains(err.Error(), "logout first") {
+		t.Fatalf("login to a second hub: %v", err)
+	}
+}
+
+func TestLoginFollowsASymlinkedSSHConfig(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	dotfiles := filepath.Join(paths.Home, "dotfiles")
+	if err := os.MkdirAll(dotfiles, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dotfiles, "ssh_config"), []byte(operatorSSHConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(paths.UserSSHDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dotfiles, "ssh_config"), paths.UserSSHConfig()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, testPassword, time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(paths.UserSSHConfig()); err != nil || info.Mode()&fs.ModeSymlink == 0 {
+		t.Fatalf("~/.ssh/config is no longer a link: %v", err)
+	}
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, filepath.Join(dotfiles, "ssh_config")); got != operatorSSHConfig {
+		t.Fatalf("linked config after logout: %q", got)
+	}
+}
+
+func TestSyncOnARefusedLoginKeepsRunningAndStopsPolling(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	hub.topic("tpc_one", "One")
+	paths := testPaths(t)
+	creds := loggedIn(t, paths, hub.url)
+	creds.Token = "a-closed-session"
+	if err := writeJSON(paths.Credentials(), creds); err != nil {
+		t.Fatal(err)
+	}
+	log := &logBuffer{}
+	syncer := newSyncer(t, paths)
+	syncer.Logger = slog.New(slog.NewTextHandler(log, nil))
+	ctx, cancel := context.WithCancel(t.Context())
+	tick := make(chan time.Time)
+	done := make(chan error, 1)
+	go func() { done <- syncer.run(ctx, tick) }()
+
+	// Each send returns once the loop takes it, after the previous sync.
+	for range 5 {
+		tick <- time.Now()
+	}
+	if got := hub.requests("/api/overview"); got != 1 {
+		t.Fatalf("the hub was asked %d times after a 401, want once", got)
+	}
+	if strings.Count(log.String(), "The hub refused the login") != 1 {
+		t.Fatalf("want one log line about the refused login:\n%s", log.String())
+	}
+
+	// A new login resumes the sync.
+	creds.Token = hubSession(t, hub)
+	if err := writeJSON(paths.Credentials(), creds); err != nil {
+		t.Fatal(err)
+	}
+	tick <- time.Now()
+	tick <- time.Now()
+	if got := hub.requests("/api/overview"); got < 2 {
+		t.Fatalf("the hub was not asked again after a new login: %d", got)
+	}
+	if !strings.Contains(readFile(t, paths.SSHConfig()), "Host "+Alias(HubID(hub.url), "tpc_one")) {
+		t.Fatal("ssh_config lacks the topic after the new login")
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("sync returned before it was stopped: %v", err)
+	default:
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("sync ended with %v", err)
+	}
+}
+
+func TestSSHConfigRendersEveryTopic(t *testing.T) {
+	t.Parallel()
+	paths := Paths{Home: "/home/op", State: "/home/op/.config/distributed/claude-desktop"}
+	got, err := renderSSHConfig(paths, "/opt/homebrew/bin/distributed-claude-desktop", "abcd0123",
+		[]Topic{{ID: "tpc_one", Name: "One"}, {ID: "tpc_two", Name: "Two"}}, map[string]string{"tpc_two": "dev"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `# Written by distributed-claude-desktop sync; changes are overwritten.
+
+Host dsbx-abcd0123-tpc_one
+  HostName tpc_one
+  User agent
+  ProxyCommand '/opt/homebrew/bin/distributed-claude-desktop' connect --user %r tpc_one
+  IdentityFile "/home/op/.config/distributed/claude-desktop/id_ed25519"
+  IdentitiesOnly yes
+  UserKnownHostsFile "/home/op/.config/distributed/claude-desktop/known_hosts"
+  StrictHostKeyChecking yes
+  HostKeyAlias dsbx-abcd0123-tpc_one
+  ForwardAgent no
+  ServerAliveInterval 30
+
+Host dsbx-abcd0123-tpc_two
+  HostName tpc_two
+  User dev
+  ProxyCommand '/opt/homebrew/bin/distributed-claude-desktop' connect --user %r tpc_two
+  IdentityFile "/home/op/.config/distributed/claude-desktop/id_ed25519"
+  IdentitiesOnly yes
+  UserKnownHostsFile "/home/op/.config/distributed/claude-desktop/known_hosts"
+  StrictHostKeyChecking yes
+  HostKeyAlias dsbx-abcd0123-tpc_two
+  ForwardAgent no
+  ServerAliveInterval 30
+`
+	if got != want {
+		t.Fatalf("ssh_config:\n%s\nwant:\n%s", got, want)
+	}
+	if _, err := renderSSHConfig(paths, "/bin/it's", "abcd0123", nil, nil); err == nil {
+		t.Fatal("a quote in the executable path was accepted")
+	}
+}
+
+func TestKnownHostsReplacesOnlyTheTopicsLines(t *testing.T) {
+	t.Parallel()
+	content := "dsbx-a-tpc_one ssh-ed25519 OLD\ndsbx-a-tpc_two ssh-ed25519 KEEP\n"
+	got := replaceKnownHosts(content, "dsbx-a-tpc_one", knownHostsLines("dsbx-a-tpc_one", []string{"ssh-ed25519 NEW"}))
+	if want := "dsbx-a-tpc_two ssh-ed25519 KEEP\ndsbx-a-tpc_one ssh-ed25519 NEW\n"; got != want {
+		t.Fatalf("known_hosts = %q, want %q", got, want)
+	}
+}
