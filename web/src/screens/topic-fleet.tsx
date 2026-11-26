@@ -3,6 +3,7 @@ import type { HubClient } from '../api/client.ts'
 import type { FleetInventory, FleetPolicy, TopicFleetShares, TopicView } from '../api/types.ts'
 import { Card } from '../ui/card.tsx'
 import { Anchored, Modal, Switch } from '../ui/kit.tsx'
+import { NetworkPending } from '../ui/network-pending.tsx'
 import { poll } from '../ui/poll.ts'
 import { Select } from '../ui/select.tsx'
 import {
@@ -318,7 +319,7 @@ function TopicFleetContent({
             ))}
           </div>
         )}
-        {restartPending ? <RestartPending /> : null}
+        {restartPending ? <NetworkPending /> : null}
         <PolledFleetConnections api={api} nodes={[]} topics={[view]} topicId={view.topic.id} />
       </Card>
       {editing && (
@@ -403,7 +404,7 @@ function FleetAccess({
           ))
         )}
       </div>
-      {restartPending ? <RestartPending /> : null}
+      {restartPending ? <NetworkPending /> : null}
       {busy && (
         <span role="status" className="font-mono text-2xs text-dim">
           Saving…
@@ -416,13 +417,5 @@ function FleetAccess({
         </p>
       )}
     </Modal>
-  )
-}
-
-function RestartPending() {
-  return (
-    <p role="status" className="mt-2 font-mono text-2xs text-waiting-ink">
-      Network changes pending · restart to apply
-    </p>
   )
 }
