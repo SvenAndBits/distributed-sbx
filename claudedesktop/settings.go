@@ -247,7 +247,13 @@ func (o settingsObject) elements(data []byte) ([]json.RawMessage, error) {
 	if !o.found {
 		return nil, nil
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data[o.valueStart:o.valueEnd]))
+	value := data[o.valueStart:o.valueEnd]
+	// A null sshConfigs holds no host, so it reads as an empty array and
+	// the helper's write replaces it with a real one; nothing is lost.
+	if string(value) == "null" {
+		return nil, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(value))
 	token, err := decoder.Token()
 	// Caller validation: an sshConfigs that is not an array is not the
 	// documented setting, and replacing it would lose what it holds.
@@ -312,6 +318,11 @@ func spliceEntries(data []byte, prefix string, entries []Entry) ([]byte, bool, e
 		updated = append(updated, string(element))
 	}
 	if !placed {
+		// No entry of the helper's to remove and none to add: the array
+		// stays as it is, a null included.
+		if len(entries) == 0 {
+			return data, false, nil
+		}
 		updated = append(updated, rendered...)
 	}
 	if !object.found && len(updated) == 0 {

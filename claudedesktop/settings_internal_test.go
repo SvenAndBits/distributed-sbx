@@ -362,11 +362,46 @@ func TestSettingsSpliceFormats(t *testing.T) {
 	for name, tc := range map[string]struct{ in, want string }{
 		"empty object": {"{}\n", "{\n  \"sshConfigs\": [\n    {\n      \"id\": \"distributed-sbx/h/t\",\n      \"name\": \"A <b>\",\n      \"sshHost\": \"dsbx-h-t\"\n    }\n  ]\n}\n"},
 		"compact":      {`{"a":1}`, `{"a":1,"sshConfigs":[{"id":"distributed-sbx/h/t","name":"A <b>","sshHost":"dsbx-h-t"}]}`},
+		"null":         {"{\n  \"sshConfigs\": null\n}\n", "{\n  \"sshConfigs\": [\n    {\n      \"id\": \"distributed-sbx/h/t\",\n      \"name\": \"A <b>\",\n      \"sshHost\": \"dsbx-h-t\"\n    }\n  ]\n}\n"},
 		"empty array":  {"{\n  \"sshConfigs\": []\n}", "{\n  \"sshConfigs\": [\n    {\n      \"id\": \"distributed-sbx/h/t\",\n      \"name\": \"A <b>\",\n      \"sshHost\": \"dsbx-h-t\"\n    }\n  ]\n}"},
 	} {
 		got, changed, err := spliceEntries([]byte(tc.in), "distributed-sbx/h/", entry)
 		if err != nil || !changed || string(got) != tc.want {
 			t.Errorf("%s: %q, %v, %v; want %q", name, got, changed, err, tc.want)
 		}
+	}
+}
+
+// A null sshConfigs holds no host: removing nothing from it leaves the file
+// as it is.
+func TestSettingsSpliceLeavesANullWithoutEntries(t *testing.T) {
+	t.Parallel()
+	in := "{\n  \"sshConfigs\": null\n}\n"
+	got, changed, err := spliceEntries([]byte(in), "distributed-sbx/h/", nil)
+	if err != nil || changed || string(got) != in {
+		t.Fatalf("%q, %v, %v; want the file unchanged", got, changed, err)
+	}
+}
+
+// Logout leaves an empty sshConfigs array behind when the helper added the
+// key: the helper keeps no record of whether the key existed before.
+func TestLogoutLeavesAnEmptyArrayInSettingsWithoutTheKeyBefore(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	hub.topic("tpc_one", "One")
+	paths := testPaths(t)
+	writeSettingsFile(t, paths, "{\n  \"theme\": \"dark\"\n}\n")
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	newSyncer(t, paths).Once(t.Context())
+	if len(sshConfigs(t, readFile(t, paths.Settings()))) != 1 {
+		t.Fatalf("precondition: sync did not list the topic:\n%s", readFile(t, paths.Settings()))
+	}
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, paths.Settings()), "{\n  \"theme\": \"dark\",\n  \"sshConfigs\": []\n}\n"; got != want {
+		t.Fatalf("settings after logout = %q, want %q", got, want)
 	}
 }

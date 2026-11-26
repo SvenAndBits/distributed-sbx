@@ -105,9 +105,10 @@ derived from the hub's URL.
 does not change a `settings.json` that is not valid JSON or that its owner has no write permission
 on; it logs the problem once and retries on the next sync.
 
-`logout` removes the `Include` block and the helper's `sshConfigs` entries, and deletes the state
-directory. When `login` created `~/.ssh/config` and the file holds nothing else, `logout` deletes
-it, and `~/.ssh` when it is then empty.
+`logout` removes the `Include` block and the helper's `sshConfigs` entries, leaving an empty
+`sshConfigs` array when it held only those, and deletes the state directory. When `login` created
+`~/.ssh/config` and the file holds nothing else, `logout` deletes it, and `~/.ssh` when it is then
+empty.
 
 `connect` replaces a topic's host keys in the helper's `known_hosts` on every connection, before SSH
 checks them. A topic recreated with **Destroy & recreate** gets new host keys and connects without a
