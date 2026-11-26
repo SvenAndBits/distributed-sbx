@@ -86,6 +86,77 @@ func TestLoginAddsTheIncludeOnceAtTheTopAndLogoutRestoresTheConfig(t *testing.T)
 	}
 }
 
+// An editor that converts ~/.ssh/config to CRLF after login leaves the block
+// recognisable: a second login updates it in place with CRLF lines, and
+// logout restores the operator's CRLF file exactly.
+func TestIncludeBlockSurvivesAConversionToCRLF(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if err := os.Mkdir(paths.UserSSHDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths.UserSSHConfig(), []byte(operatorSSHConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	crlf := func(text string) string { return strings.ReplaceAll(text, "\n", "\r\n") }
+	if err := os.WriteFile(paths.UserSSHConfig(), []byte(crlf(readFile(t, paths.UserSSHConfig()))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if present, err := IncludePresent(paths); err != nil || !present {
+		t.Fatalf("Include present after the conversion: %v, %v", present, err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	block, err := includeBlock(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, paths.UserSSHConfig()), crlf(block+"\n"+operatorSSHConfig); got != want {
+		t.Fatalf("~/.ssh/config after the second login:\n%q\nwant:\n%q", got, want)
+	}
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, paths.UserSSHConfig()), crlf(operatorSSHConfig); got != want {
+		t.Fatalf("~/.ssh/config after logout:\n%q\nwant:\n%q", got, want)
+	}
+}
+
+// login writes the block with the line ending of an existing CRLF file.
+func TestIncludeBlockUsesTheFilesLineEnding(t *testing.T) {
+	t.Parallel()
+	hub := newTestHub(t)
+	paths := testPaths(t)
+	if err := os.Mkdir(paths.UserSSHDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	operator := strings.ReplaceAll(operatorSSHConfig, "\n", "\r\n")
+	if err := os.WriteFile(paths.UserSSHConfig(), []byte(operator), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login(t.Context(), paths, hub.url, knownPassword(testPassword), time.Now(), noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	block, err := includeBlock(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, paths.UserSSHConfig()), strings.ReplaceAll(block+"\n", "\n", "\r\n")+operator; got != want {
+		t.Fatalf("~/.ssh/config after login:\n%q\nwant:\n%q", got, want)
+	}
+	if err := Logout(t.Context(), paths, noWarnings(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, paths.UserSSHConfig()); got != operator {
+		t.Fatalf("~/.ssh/config after logout:\n%q\nwant:\n%q", got, operator)
+	}
+}
+
 func TestLoginWithoutSSHConfigAndLogoutRemovesWhatItCreated(t *testing.T) {
 	t.Parallel()
 	hub := newTestHub(t)

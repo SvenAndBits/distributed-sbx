@@ -105,6 +105,10 @@ func addInclude(paths Paths) error {
 		return err
 	}
 	content := string(data)
+	// The block takes the file's line ending, so a CRLF file stays CRLF and
+	// logout restores it exactly.
+	nl := lineEnding(data)
+	block = strings.ReplaceAll(block, "\n", nl)
 	var updated string
 	if start, end, found := findBlock(content); found {
 		updated = content[:start] + block + content[end:]
@@ -113,7 +117,7 @@ func addInclude(paths Paths) error {
 	} else {
 		// One blank line between the block and the operator's first line,
 		// removed again with the block.
-		updated = block + "\n" + content
+		updated = block + nl + content
 	}
 	if updated == content {
 		return nil
@@ -122,7 +126,7 @@ func addInclude(paths Paths) error {
 }
 
 // findBlock locates the block's lines in content: the start of its first line
-// and the end of its last, newline included.
+// and the end of its last, line ending (LF or CRLF) included.
 func findBlock(content string) (int, int, bool) {
 	start := lineIndex(content, includeBegin)
 	if start < 0 {
@@ -133,17 +137,28 @@ func findBlock(content string) (int, int, bool) {
 		return 0, 0, false
 	}
 	end := start + rest + len(includeEnd)
-	if end < len(content) && content[end] == '\n' {
-		end++
-	}
+	end += lineBreak(content[end:])
 	return start, end, true
 }
 
-// lineIndex is the offset of the first line of content that equals line.
+// lineBreak is the length of the line ending that content starts with: 2
+// for CRLF, 1 for LF, else 0.
+func lineBreak(content string) int {
+	switch {
+	case strings.HasPrefix(content, "\r\n"):
+		return len("\r\n")
+	case strings.HasPrefix(content, "\n"):
+		return len("\n")
+	}
+	return 0
+}
+
+// lineIndex is the offset of the first line of content that equals line,
+// ending in LF or CRLF; an editor may have converted the file to CRLF.
 func lineIndex(content, line string) int {
 	offset := 0
 	for _, current := range strings.SplitAfter(content, "\n") {
-		if strings.TrimRight(current, "\n") == line {
+		if strings.TrimSuffix(strings.TrimSuffix(current, "\n"), "\r") == line {
 			return offset
 		}
 		offset += len(current)
@@ -173,9 +188,7 @@ func removeInclude(paths Paths) error {
 	content := string(data)
 	start, end, found := findBlock(content)
 	if found {
-		if end < len(content) && content[end] == '\n' {
-			end++
-		}
+		end += lineBreak(content[end:])
 		content = content[:start] + content[end:]
 	}
 	if content == "" && record.SSHConfig {
