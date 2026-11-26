@@ -98,18 +98,36 @@ if ! printf '%s' "$DISTRIBUTED_SSHD_CONFIG" | cmp -s - "$config"; then
   changed=1
 fi
 
+# sshd's log since this ensure began: its own file in tests, the unit's
+# journal otherwise.
+since=$(date '+%Y-%m-%d %H:%M:%S')
+sshd_log() {
+  if [ "${DISTRIBUTED_SSHD_DIRECT-}" = 1 ]; then cat "$run/sshd.log"; else journalctl -u distributed-sshd.service --since "$since" --no-pager; fi
+}
+# A process in the guest, such as one running as the login user, can bind the
+# reserved port before sshd does. sshd then cannot listen; the error says so.
+refused() {
+  log=$(sshd_log 2>&1 || true)
+  case "$log" in
+    *'Address already in use'*)
+      echo "sshd cannot listen on 127.0.0.1:$DISTRIBUTED_SSHD_PORT: another process in the sandbox holds the port" >&2 ;;
+    *) echo "$1" >&2 ;;
+  esac
+  printf '%s\n' "$log" >&2
+  exit 1
+}
 # sshd writes its pid file after it binds its listener, on the first start and
 # again after a SIGHUP re-exec: the file's presence means the port accepts.
+# sshd forks before it binds, so a failed bind shows only in its log.
 pidfile=$run/sshd.pid
 listening() {
   i=0
   until [ -s "$pidfile" ]; do
     i=$((i + 1))
-    if [ "$i" -gt 100 ]; then
-      echo 'sshd did not write its pid file within 10 seconds' >&2
-      if [ "${DISTRIBUTED_SSHD_DIRECT-}" = 1 ]; then cat "$run/sshd.log" >&2; else journalctl -u distributed-sshd.service -n 20 --no-pager >&2; fi
-      exit 1
-    fi
+    [ "$i" -le 100 ] || refused 'sshd did not write its pid file within 10 seconds'
+    case "$(sshd_log 2>/dev/null || true)" in
+      *'Cannot bind any address'*) refused 'sshd could not bind its listener' ;;
+    esac
     sleep 0.1
   done
 }
@@ -125,6 +143,7 @@ else
   if [ "${DISTRIBUTED_SSHD_DIRECT-}" = 1 ]; then
     # Tests only: no systemd, sshd daemonises itself.
     mkdir -p "$run"
+    : >"$run/sshd.log"
     "$sshd" -f "$config" -E "$run/sshd.log"
   else
     # The privilege separation directory sshd requires when it runs as root.

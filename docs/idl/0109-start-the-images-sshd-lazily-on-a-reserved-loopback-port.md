@@ -80,3 +80,8 @@ fixes the listen address, port, allowed user and authentication regardless of wh
   hand guest processes the operator's SSH agent; Unix socket forwarding, X11, tunnel devices,
   `GatewayPorts`, user rc files and user environment files. Which forwarding Claude Desktop's remote
   server needs is settled with the real client; a need beyond client-to-guest TCP is a new decision.
+- Port 29022 on the guest loopback is open to every guest process. A process of the sandbox's own
+  user can bind it before the first connect, so sshd cannot listen: a denial of service by the
+  sandbox's own user, which cannot impersonate the node's sshd because the helper checks the host
+  key. The connect then fails with an error that names the port and says another process in the
+  sandbox holds it.

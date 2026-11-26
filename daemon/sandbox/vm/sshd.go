@@ -237,6 +237,7 @@ func guestSSHDScriptEnv(dir, run, user string, port int, authorizedKey string, e
 		"DISTRIBUTED_SSHD_DIR":            dir,
 		"DISTRIBUTED_SSHD_RUN":            run,
 		"DISTRIBUTED_SSHD_USER":           user,
+		"DISTRIBUTED_SSHD_PORT":           strconv.Itoa(port),
 		"DISTRIBUTED_SSHD_KEY_LIMIT":      strconv.Itoa(GuestSSHDKeyLimit),
 		"DISTRIBUTED_SSHD_AUTHORIZED_KEY": key,
 		"DISTRIBUTED_SSHD_CONFIG":         guestSSHDConfig(dir, run, user, port),

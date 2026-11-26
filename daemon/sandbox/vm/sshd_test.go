@@ -214,6 +214,29 @@ func TestGuestSSHDEnsureWithALockedUserIsErrGuestSSHDUserLocked(t *testing.T) {
 	}
 }
 
+// A process that holds the reserved port before sshd starts makes the ensure
+// fail with an error naming the port and the cause.
+func TestGuestSSHDEnsureOnAHeldPortNamesThePort(t *testing.T) {
+	t.Parallel()
+	requireOpenSSH(t)
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = held.Close() })
+	port := held.Addr().(*net.TCPAddr).Port
+	dir := t.TempDir()
+	_, err = runEnsure(t, filepath.Join(dir, "sshd"), filepath.Join(dir, "run"), current.Username, port, "", nil, "", os.Getenv("PATH"), shadowFile(t, current.Username, "*"))
+	want := fmt.Sprintf("sshd cannot listen on 127.0.0.1:%d: another process in the sandbox holds the port", port)
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("err = %v, want it to contain %q", err, want)
+	}
+}
+
 // echoServer is a loopback TCP server that sends back what it reads, standing
 // in for a guest port.
 func echoServer(t *testing.T) string {
