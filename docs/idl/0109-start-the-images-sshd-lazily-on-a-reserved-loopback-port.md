@@ -49,7 +49,10 @@ fixes the listen address, port, allowed user and authentication regardless of wh
   the connect with its own named error (HTTP 424, like a missing sshd) and a topic notice that names
   the fix: build from `distributed-sandbox:2.3.0`, whose `agent` has `*` (no password, not locked),
   or run `usermod -p '*' <user>` in the image's Dockerfile. The node does not unlock the user
-  itself: that would change the image's account database on every guest disk.
+  itself: that would change the image's account database on every guest disk. The check reads only
+  the shadow field and misses two rare cases that sshd also refuses, where the connect succeeds, the
+  login fails and the node reports no cause: a user without a shadow entry whose passwd password
+  field starts with `!`, and an expired account.
 - The default image installs `openssh-server` and masks `ssh.service` and `ssh.socket`.
 - Existing topics get sshd only with the new image, through Destroy & recreate or a new topic.
 - Session environment: the node writes the terminal environment of the topic to a root-owned file in
