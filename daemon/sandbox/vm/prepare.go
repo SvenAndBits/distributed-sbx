@@ -258,11 +258,19 @@ func (g sdkSeedGuest) home(ctx context.Context) (string, error) {
 }
 
 func (g sdkSeedGuest) exists(ctx context.Context, resolved string) (bool, error) {
-	return g.sb.FS().Exists(ctx, resolved)
+	present, err := g.sb.FS().Exists(ctx, resolved)
+	if err != nil {
+		return false, fmt.Errorf("checking %s in the guest filesystem: %w", resolved, err)
+	}
+	return present, nil
 }
 
 func (g sdkSeedGuest) read(ctx context.Context, resolved string) ([]byte, error) {
-	return g.sb.FS().Read(ctx, resolved)
+	body, err := g.sb.FS().Read(ctx, resolved)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s from the guest filesystem: %w", resolved, err)
+	}
+	return body, nil
 }
 
 func (g sdkSeedGuest) shell(ctx context.Context, args []string, stdin []byte) (string, string, int, error) {
