@@ -1099,6 +1099,14 @@ type deleteStep struct {
 // Removing a snapshot out from under a running VM is safe, and the runtime is
 // where that is settled rather than here: a snapshot boot copies the captured
 // upper into the sandbox rather than referencing it.
+//
+// A topic with managed storage is the exception: delete stops its VM before
+// these steps, because managed data is not deleted after an unacknowledged
+// shutdown. A delete interrupted between that stop and the snapshot's removal
+// leaves a stopped VM and its snapshot, which Reconciliation reports as
+// archived, with no mark or fence check. Only the hub's generation and
+// pending-operation checks keep that topic from being offered back
+// (docs/idl/0112).
 func (m *Manager) deleteSteps() []deleteStep {
 	return []deleteStep{
 		{"removing the snapshot", m.discardSnapshots},

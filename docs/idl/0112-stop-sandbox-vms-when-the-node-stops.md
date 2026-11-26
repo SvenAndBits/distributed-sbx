@@ -61,10 +61,16 @@ the next Start; a stop and capture takes about two seconds per VM on the test ma
   prepared mark, is the generation lifecycle custody last accepted and has no deletion fence comes
   back archived, and the hub shows it Stopped; Start runs the soft reset, which captures the stopped
   VM's disk and boots it. Any other stopped VM without a snapshot is dropped and logged as before.
-  Every delete clears the mark or fences the generation before it removes anything, and a recreate
-  accepts a newer generation first, so an interrupted delete or rebuild never comes back:
-  `vm.Reconciliation` still reports such a VM only as `Stopped`, and
-  `TestEachHalfOfAnInterruptedDeleteRecoversOnTheNextStart` is unchanged.
+  A topic deletion fences the generation and a hard reset clears the mark before either removes
+  anything. A recreate's old-generation cleanup deletes the old VM before it clears that
+  generation's mark and sets no fence; it is safe because lifecycle custody already accepted the
+  newer generation, so the old one is not the generation custody last accepted. An interrupted
+  delete or rebuild therefore never comes back: `vm.Reconciliation` still reports such a VM only
+  as `Stopped`, and `TestEachHalfOfAnInterruptedDeleteRecoversOnTheNextStart` is unchanged.
+- Known limit, older than this change: `vm.Manager.delete` of a topic with managed storage stops
+  the VM before it removes the snapshot. Interrupted between the two, it leaves a stopped VM and its
+  snapshot, which `vm.Reconciliation` reports as archived without a mark or fence check. The hub's
+  generation and pending-operation checks keep such a topic from being offered back.
 - The hub's `stopped` evidence means a prepared record and no running VM, whether the disk is a
   snapshot, a stopped VM or both. Hubd applies a reconnect report's evidence even when the report
   also carries the last operation's cleanup proof, already checked when that operation completed, or
