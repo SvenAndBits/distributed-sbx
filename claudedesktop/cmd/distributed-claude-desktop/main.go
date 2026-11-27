@@ -45,6 +45,8 @@ func newCommand(stdin io.Reader, stdout, stderr io.Writer) *cobra.Command {
 		Short:        "List the hub's topics as SSH hosts in Claude Desktop",
 		SilenceUsage: true, SilenceErrors: true,
 	}
+	// The bare version, as the daemons print it: the doctor compares the lines.
+	root.SetVersionTemplate("{{.Version}}\n")
 	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)

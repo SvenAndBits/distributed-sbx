@@ -26,6 +26,7 @@ Install the doctor, then let it install the rest:
 
 ```
 brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
+brew trust svenandbits/distributed-sbx
 brew install distributed-doctor
 distributed-doctor install
 ```

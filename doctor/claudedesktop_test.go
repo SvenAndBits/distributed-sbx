@@ -214,6 +214,7 @@ func TestUpdateMovesAnInstalledHelperThroughBrew(t *testing.T) {
 	f := newFixture(t)
 	brewHelper(t, f, "7.1.0")
 	release(t, f, "7.2.0", "distributed-claude-desktop_7.2.0_darwin_arm64.tar.gz")
+	f.says("brew trust svenandbits/distributed-sbx", "")
 	f.says("brew upgrade distributed-claude-desktop", "")
 	helperService(f, true)
 	f.says("brew services restart distributed-claude-desktop", "")

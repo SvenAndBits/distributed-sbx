@@ -44,7 +44,9 @@ On macOS there are no units and no `.deb`. Both daemons install from the Homebre
 formulae download through `gh`:
 
 ```sh
+gh auth setup-git
 brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
+brew trust svenandbits/distributed-sbx
 brew install distributed-hubd distributed-node distributed-doctor
 ```
 
