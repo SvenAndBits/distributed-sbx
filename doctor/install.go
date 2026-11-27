@@ -308,6 +308,10 @@ func (m Machine) brewInstall(ctx context.Context, w wizard.Machine, pieces []wiz
 	if err := brew("tap", name, url); err != nil {
 		return err
 	}
+	// Homebrew loads no formula from a third-party tap until it is trusted.
+	if err := brew("trust", strings.ToLower(name)); err != nil {
+		return err
+	}
 
 	verb := func(piece wizard.Piece) string {
 		if w.Installed[piece] != "" {

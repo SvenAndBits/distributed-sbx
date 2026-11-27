@@ -45,6 +45,7 @@ formulae download through `gh`:
 
 ```sh
 brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
+brew trust svenandbits/distributed-sbx
 brew install distributed-hubd distributed-node distributed-doctor
 ```
 

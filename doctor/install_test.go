@@ -577,6 +577,7 @@ func onAMac(t *testing.T, f *fixture) (hubSetupLine, password, nodeSetup, enroll
 	dir := filepath.Join(f.home, "projects")
 
 	f.says("brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx", "")
+	f.says("brew trust svenandbits/distributed-sbx", "")
 	f.says("xattr -dr com.apple.quarantine "+filepath.Join(f.root, "Applications", "Distributed.app"), "")
 	hubSetupLine = bin(f, setup.Hub) + " setup --relay-host proxy.distributed.localhost:29300 --relay-scheme http"
 	macSetup(f, setup.Hub, hubSetupLine,
