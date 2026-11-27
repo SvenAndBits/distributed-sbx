@@ -64,8 +64,8 @@ release download`; on macOS it installs from the tap, which it derives from the 
 version. The formulae and the cask download their assets through `gh`
 (`packaging/homebrew/github_cli_download_strategy.rb`), because Homebrew's own downloader cannot
 authenticate to a private repository. So an operator needs `gh auth login` with access to the
-repository, `gh auth setup-git` so `brew tap` can clone the private tap, and `docker login ghcr.io`
-with a token that can read packages before pulling either image.
+repository, `gh auth setup-git` so `brew tap` can clone the private tap, `brew trust` for the tap,
+and `docker login ghcr.io` with a token that can read packages before pulling either image.
 
 ## Secrets and settings
 

@@ -402,6 +402,12 @@ func (m Machine) install(ctx context.Context, step Step, pkg, staging string) er
 		}
 
 	case Homebrew:
+		// Homebrew loads no formula from a third-party tap until it is trusted,
+		// and a tap added before Homebrew asked for that is not.
+		name, _ := tap()
+		if said, err := m.ask(ctx, installTimeout, "brew", "trust", strings.ToLower(name)); err != nil {
+			return fmt.Errorf("brew trust %s: %w: %s", strings.ToLower(name), err, said)
+		}
 		args := []string{"upgrade"}
 		if step.Component == App {
 			args = append(args, "--cask")
