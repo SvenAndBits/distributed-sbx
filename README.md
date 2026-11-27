@@ -73,8 +73,8 @@ sudo apt install ./distributed-doctor_*_amd64.deb
 ```
 
 On macOS, from the Homebrew tap. The tap is private too, and its formulae download through `gh`, so
-let git use the `gh` login first. Homebrew loads formulae from a third-party tap only after
-`brew trust`:
+let git use the `gh` login first. Homebrew loads formulae from a third-party tap only after `brew
+trust`:
 
 ```sh
 gh auth setup-git

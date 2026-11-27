@@ -568,6 +568,7 @@ func TestAFormulaIsMovedThroughBrew(t *testing.T) {
 	f.onPath = map[string]string{"distributed-node": path}
 	f.says(path+" --version", "7.1.0")
 	release(t, f, "7.2.0", "distributed-node_7.2.0_darwin_arm64.tar.gz")
+	f.says("brew trust svenandbits/distributed-sbx", "")
 	f.says("brew upgrade distributed-node", "")
 	f.says("brew services info distributed-node --json", `[{"name":"distributed-node","running":true}]`)
 	f.says("brew services restart distributed-node", "")
@@ -604,6 +605,7 @@ func TestABrewHubsDatabaseIsBackedUpBeforeItMoves(t *testing.T) {
 	f.write(db, "")
 	database(t, db, store.SchemaVersion())
 	release(t, f, "7.2.0", "distributed-hubd_7.2.0_darwin_amd64.tar.gz")
+	f.says("brew trust svenandbits/distributed-sbx", "")
 	f.says("brew upgrade distributed-hubd", "")
 	f.says("brew services info distributed-hubd --json", `[{"name":"distributed-hubd","running":true}]`)
 	f.says("brew services restart distributed-hubd", "")
