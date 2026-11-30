@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
@@ -52,7 +53,8 @@ func readGuestJSON(t *testing.T, s *smoke, path string) map[string]any {
 // stepGuestMCPConfig checks what a hand-started Claude Code or OpenCode finds:
 // after a preparation with MCP on, the hub MCP server and its pre-allow in the
 // guest-wide documents beside the keys that were there before; after a refresh
-// with MCP off, neither, and the other keys still there.
+// with MCP off, neither, and the other keys still there. Claude Code's agent
+// instruction hooks are there in both cases.
 func stepGuestMCPConfig(t *testing.T, s *smoke) {
 	requireGuestMCP(t, s, true)
 	if err := vm.RefreshGuestHarness(s.ctx, s.sandbox(t), s.cfg, vm.OpenCodeWork(s.cfg.Harnesses, nil), false, nil); err != nil {
@@ -81,6 +83,17 @@ func requireGuestMCP(t *testing.T, s *smoke, enabled bool) {
 	allow, _ := permissions["allow"].([]any)
 	if slices.Contains(allow, any("mcp__distributed-hub")) != enabled {
 		t.Errorf("~/.claude/settings.json permissions = %v, want mcp__distributed-hub allowed: %t", permissions, enabled)
+	}
+	// The agent instruction hooks are written whatever the MCP setting.
+	hooks, _ := documents["$HOME/.claude/settings.json"]["hooks"].(map[string]any)
+	for _, event := range []string{"SessionStart", "SubagentStart"} {
+		encoded, err := json.Marshal(hooks[event])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if groups, _ := hooks[event].([]any); len(groups) != 1 || !strings.Contains(string(encoded), vm.LayerFleet+" list") {
+			t.Errorf("~/.claude/settings.json hooks.%s = %s, want one hook naming %s list", event, encoded, vm.LayerFleet)
+		}
 	}
 
 	openCode := documents["$HOME/.config/opencode/opencode.json"]

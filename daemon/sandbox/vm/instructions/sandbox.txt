@@ -1,0 +1,1 @@
+You are running inside a distributed-sbx sandbox topic: an isolated Linux microVM on one of the operator's machines.

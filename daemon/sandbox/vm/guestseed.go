@@ -43,7 +43,7 @@ func seedGuestPath(ctx context.Context, g seedGuest, seedPath string) (string, e
 }
 
 // claudeSettingsPath is Claude Code's user settings document, which holds the
-// permission rules.
+// permission rules and the hooks.
 const claudeSettingsPath = "~/.claude/settings.json"
 
 // claudeConfigPath is where Claude Code keeps the answers to its first-run
@@ -66,39 +66,40 @@ func seedClaudeConfig(ctx context.Context, g seedGuest, workDir, apiKey string, 
 	})
 }
 
-// configureClaudeHubMCP registers the hub MCP server in ~/.claude.json and its
-// allow rule in ~/.claude/settings.json when hubMCP is true, and removes both
-// when it is false, so any Claude Code started in the guest finds the server
-// configured and pre-allowed (IDL 0102). A document that does not exist is not
-// created only to remove an entry from it.
-func configureClaudeHubMCP(ctx context.Context, g seedGuest, hubMCP bool, report ProgressFunc) error {
-	for _, document := range []struct {
-		path  string
-		merge func(map[string]any, bool)
-	}{
-		{claudeConfigPath, mergeClaudeHubMCPServer},
-		{claudeSettingsPath, mergeClaudeHubMCPAllow},
-	} {
-		resolved, err := seedGuestPath(ctx, g, document.path)
+// configureClaudeCode writes what any Claude Code started in the guest reads
+// from the guest-wide configuration. It registers the hub MCP server in
+// ~/.claude.json and its allow rule in ~/.claude/settings.json when hubMCP is
+// true, and removes both when it is false (IDL 0102). It writes the agent
+// instruction hooks into ~/.claude/settings.json in both cases (IDL 0113), so
+// that document is created when absent. ~/.claude.json is not created only to
+// remove an entry from it.
+func configureClaudeCode(ctx context.Context, g seedGuest, hubMCP bool, report ProgressFunc) error {
+	config, err := seedGuestPath(ctx, g, claudeConfigPath)
+	if err != nil {
+		return err
+	}
+	writeConfig := hubMCP
+	if !writeConfig {
+		writeConfig, err = g.exists(ctx, config)
 		if err != nil {
-			return err
+			return fmt.Errorf("looking for %s in the guest: %w", claudeConfigPath, err)
 		}
-		if !hubMCP {
-			present, err := g.exists(ctx, resolved)
-			if err != nil {
-				return fmt.Errorf("looking for %s in the guest: %w", document.path, err)
-			}
-			if !present {
-				continue
-			}
-		}
-		if err := seedJSON(ctx, g, resolved, document.path, report, func(content map[string]any) {
-			document.merge(content, hubMCP)
+	}
+	if writeConfig {
+		if err := seedJSON(ctx, g, config, claudeConfigPath, report, func(document map[string]any) {
+			mergeClaudeHubMCPServer(document, hubMCP)
 		}); err != nil {
 			return err
 		}
 	}
-	return nil
+	settings, err := seedGuestPath(ctx, g, claudeSettingsPath)
+	if err != nil {
+		return err
+	}
+	return seedJSON(ctx, g, settings, claudeSettingsPath, report, func(document map[string]any) {
+		mergeClaudeHubMCPAllow(document, hubMCP)
+		mergeClaudeInstructionHooks(document)
+	})
 }
 
 // seedJSON is the read-merge-write every seed does: whatever JSON document is

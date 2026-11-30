@@ -12,6 +12,10 @@ turning it on adds them at the next restart. An empty `~/.claude.json` or `~/.cl
 is written anew. One that is not valid JSON is moved to `<file>.malformed-<UTC time>` beside it and
 replaced, and the topic shows a notice naming the moved file.
 
+The node writes `~/.claude/settings.json` at every preparation and restart, with the setting on or
+off, because the file also holds Claude Code's
+[agent instructions](sandboxing.md#agent-instructions).
+
 ## Tool permissions
 
 The **MCP** page lists every tool, grouped by operation. Each tool has three levels:

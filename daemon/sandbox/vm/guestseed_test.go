@@ -129,10 +129,10 @@ func TestLargeClaudeConfigRoundTripsThroughPreparationAndRestart(t *testing.T) {
 			if err := seedClaudeConfig(t.Context(), guest, workDir, "", nil); err != nil {
 				t.Fatalf("preparation seed: %v", err)
 			}
-			if err := configureClaudeHubMCP(t.Context(), guest, true, nil); err != nil {
+			if err := configureClaudeCode(t.Context(), guest, true, nil); err != nil {
 				t.Fatalf("preparation MCP: %v", err)
 			}
-			if err := configureClaudeHubMCP(t.Context(), guest, true, nil); err != nil {
+			if err := configureClaudeCode(t.Context(), guest, true, nil); err != nil {
 				t.Fatalf("restart MCP: %v", err)
 			}
 
@@ -185,7 +185,7 @@ func TestEmptyClaudeSettingsIsSeeded(t *testing.T) {
 			}
 			notices := &recordedNotices{}
 
-			if err := configureClaudeHubMCP(t.Context(), guest, true, notices.report); err != nil {
+			if err := configureClaudeCode(t.Context(), guest, true, notices.report); err != nil {
 				t.Fatalf("restart MCP: %v", err)
 			}
 
@@ -220,7 +220,7 @@ func TestMalformedClaudeSettingsIsMovedAsideAndReported(t *testing.T) {
 	}
 	notices := &recordedNotices{}
 
-	if err := configureClaudeHubMCP(t.Context(), guest, true, notices.report); err != nil {
+	if err := configureClaudeCode(t.Context(), guest, true, notices.report); err != nil {
 		t.Fatalf("restart MCP: %v", err)
 	}
 
@@ -250,7 +250,7 @@ func TestMalformedClaudeSettingsIsMovedAsideAndReported(t *testing.T) {
 		t.Errorf("notice detail %q does not name %s", notice.Detail, moved[0])
 	}
 
-	if err := configureClaudeHubMCP(t.Context(), guest, true, notices.report); err != nil {
+	if err := configureClaudeCode(t.Context(), guest, true, notices.report); err != nil {
 		t.Fatalf("second restart MCP: %v", err)
 	}
 	if again, _ := filepath.Glob(settings + ".malformed-*"); len(again) != 1 || len(notices.progress) != 1 {
