@@ -136,6 +136,9 @@ The paths and aliases above are examples; copy the actual values from discovery.
 your `~/.ssh/config` and does not provide an SSH launcher. Its separate configuration pins the host
 key and excludes ambient identities, proxies and agent forwarding.
 
+Claude Code in the topic is told to run `distributed-fleet list` and to use `ssh -F` with its result
+([Agent instructions](sandboxing.md#agent-instructions)). OpenCode is not told.
+
 ## Approvals
 
 When a shared machine requires approval, open **Pending connections** above the topic's tabs, on the

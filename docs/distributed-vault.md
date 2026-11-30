@@ -24,8 +24,9 @@ expires them. Start a new `exec` after approval changes.
 
 For project configuration, **Configure profiles** in the hub opens its bundled **Vault configuration
 guide**. The same canonical reference ships with the `distributed` configuration skill and at
-`/opt/distributed/share/vault-configuration.md` in sandbox guest tools. Both Claude and OpenCode
-receive the guest reference path in their vault instructions.
+`/opt/distributed/share/vault-configuration.md` in sandbox guest tools. Claude Code in a sandbox is
+told the guest path and the `list` and `exec` commands at session start
+([Agent instructions](sandboxing.md#agent-instructions)); OpenCode is not.
 
 ## Node connection
 

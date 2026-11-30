@@ -161,7 +161,7 @@ func Fill(ctx context.Context, sb *microsandbox.Sandbox, cfg *sandbox.Config, sr
 	if err := seedClaudeConfig(ctx, sdkSeedGuest{sb}, src.WorkDir, src.Env["ANTHROPIC_API_KEY"], report); err != nil {
 		return err
 	}
-	if err := configureClaudeHubMCP(ctx, sdkSeedGuest{sb}, hubMCP, report); err != nil {
+	if err := configureClaudeCode(ctx, sdkSeedGuest{sb}, hubMCP, report); err != nil {
 		return err
 	}
 	if err := ConfigureGrantHelper(ctx, sb, src); err != nil {
@@ -399,7 +399,7 @@ func RefreshGuestHarness(ctx context.Context, sb *microsandbox.Sandbox, cfg *san
 	if err := refreshGuestTools(ctx, sb, cfg, report); err != nil {
 		return err
 	}
-	if err := configureClaudeHubMCP(ctx, sdkSeedGuest{sb}, hubMCP, report); err != nil {
+	if err := configureClaudeCode(ctx, sdkSeedGuest{sb}, hubMCP, report); err != nil {
 		return err
 	}
 	if !openCode {
