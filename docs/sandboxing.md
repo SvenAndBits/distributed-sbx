@@ -44,7 +44,9 @@ what to know before you trust one with something.
   Preparation says which login it withheld and which of your secrets took it, so it is a choice you
   can see rather than a login that quietly is not there.
 - **Claude Code and OpenCode run in the guest.** Both are in the default sandbox image. Open a
-  terminal on the topic and start one there; its conversations stay in the guest.
+  terminal on the topic and start one there; its conversations stay in the guest. Claude Code is
+  told about the sandbox's Fleet, Vault and build tools at session start
+  ([Agent instructions](#agent-instructions)).
 - **A topic never falls back to the host.** If the sandbox cannot be established, the topic fails
   and says so. Nothing runs on the host instead.
 
@@ -90,6 +92,35 @@ what to know before you trust one with something.
   `debug`; the level beside the switch changes it. A change is saved immediately and takes effect
   when each sandbox next starts or resets. Nothing in those logs is redacted, and what they saw
   should be rotated afterwards.
+
+## Agent instructions
+
+At preparation and restart the node writes a `SessionStart` hook and a `SubagentStart` hook into the
+guest's `~/.claude/settings.json`. Each hook prints a fixed text, and Claude Code adds it to the
+context of every session and every subagent, whether Claude Code was started in a topic terminal or
+by Claude Desktop. The text tells the agent:
+
+- It runs inside a distributed-sbx sandbox topic.
+- `/opt/distributed/bin/distributed-fleet list` lists the machines and SSH accounts shared with the
+  topic, and the regular `ssh -F` with the returned configuration path and target connects to one
+  ([Fleet](fleet.md)).
+- `/opt/distributed/bin/distributed-vault list` lists the granted cloud profiles, `distributed-vault
+  exec <profile> -- <command>` runs a command with a profile's credentials, and
+  `/opt/distributed/share/vault-configuration.md` is the configuration guide
+  ([distributed-vault](distributed-vault.md)).
+- The sandbox terminates TLS on the destinations a secret can travel to, and
+  `/opt/distributed/share/sandbox-builds.md` is the guide to read before changing a Dockerfile for a
+  certificate error ([Sandbox builds](sandbox-builds.md)).
+
+The text contains no list of machines or profiles; the agent runs the commands to get the current
+ones. A session started before the hooks were written, or before a restart changed them, keeps the
+context it has.
+
+The hooks are written whether or not the hub MCP server is enabled, and no setting turns them off.
+The node keeps every other hook and setting in the file. It replaces its own two hooks at each write
+and recognises them by the start of their command, `: distributed-sbx-agent-instructions;`. A hook
+deleted by hand is written again at the topic's next restart. An empty or malformed `settings.json`
+is handled as [Hub MCP server](mcp.md) describes. OpenCode receives no instructions.
 
 ## Topics without a project
 

@@ -233,6 +233,13 @@ paste, not an in-guest browser or loopback callback. See [Sandboxing](docs/sandb
   [Google connection](docs/google-connection.md),
   [IDL 0093](docs/idl/0093-generate-vault-terraform-in-hubd-from-the-composed-config.md),
   [IDL 0101](docs/idl/0101-check-vault-selections-against-the-composed-configuration.md)).
+- **Agent instructions:** at preparation and restart the node writes a `SessionStart` and a
+  `SubagentStart` hook into the guest's `~/.claude/settings.json`. They print a static text that
+  names the sandbox and the Fleet, Vault and build guides and commands; Claude Code adds it to every
+  session and subagent. The node replaces its own hooks, recognised by their command prefix, and
+  keeps the rest of the file. OpenCode gets no instructions
+  ([Agent instructions](docs/sandboxing.md#agent-instructions),
+  [IDL 0113](docs/idl/0113-tell-claude-code-about-the-sandbox-through-settings-hooks.md)).
 - **Guest sshd:** the node writes an SSH session's environment, the topic's Vault and MCP bearers
   included, to `/etc/distributed-sshd/session.env` on the guest disk, readable by the login user's
   group, and rewrites it on every connection. The bearers are on the guest disk and in its snapshots
