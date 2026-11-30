@@ -22,10 +22,9 @@ product owner asked for the instructions to reach every Claude Code session in a
   0057 removed.
 - Write the text into `~/.claude/CLAUDE.md`. Rejected: the file is the operator's own memory file
   and has no entry format the node could own and replace.
-- Have the hook run a guest command that prints live Fleet and Vault listings. Rejected: under
-  Claude Desktop the agent's login-shell environment lacks the image `PATH` and the `DISTRIBUTED_*`
-  variables the guest tools need, and a listing printed at session start is out of date after the
-  next grant change.
+- Have the hook run a guest command that prints live Fleet and Vault listings. Rejected: grants and
+  shares change while a session runs, so a listing printed at session start becomes wrong. The
+  static text tells the agent to list them when it needs them.
 
 ## Rationale
 
@@ -37,9 +36,12 @@ product owner asked for the instructions to reach every Claude Code session in a
 - Subagents do not inherit the session-start context. A `SubagentStart` hook prints the same text as
   `additionalContext`.
 - The text is static. It names the commands that list the current machines and profiles, so it is
-  correct for every topic and stays correct when grants change. The command is `printf '%s\n'` with
-  the shell-quoted text: a shell builtin that reads no file, `PATH` entry or environment variable of
-  the guest.
+  correct for every topic and stays correct when grants and shares change during a session.
+- The command is `printf '%s\n'` with the shell-quoted text, a shell builtin, and the texts name the
+  guest tools by absolute path. `PATH` cannot be relied on: a login shell, which Claude Desktop
+  starts the agent in, loses the image's `PATH` entries because the image's `/etc/profile` resets
+  `PATH`. The `DISTRIBUTED_*` variables are present in topic terminals and in SSH sessions
+  ([IDL 0109](0109-start-the-images-sshd-lazily-on-a-reserved-loopback-port.md)).
 - The guest home's `~/.claude/settings.json` is read by every Claude Code the image user starts, in
   any directory. The node already merges the hub MCP pre-allow into this document
   ([IDL 0102](0102-write-the-hub-mcp-server-and-its-permissions-into-guest-wide-harness-configuration.md)),
@@ -61,6 +63,16 @@ product owner asked for the instructions to reach every Claude Code session in a
   hook is removed with it.
 - The node writes `~/.claude/settings.json` at every preparation and restart, with the hub MCP
   server enabled or not; before this decision it wrote the document with MCP disabled only when the
-  document existed. No setting turns the hooks off.
+  document existed.
+- distributed-sbx has no setting that turns the hooks off. Claude Code's own `disableAllHooks` in
+  the same file is kept like every other setting and turns them off.
 - A session reads its hooks when it starts. A running session keeps its context across a restart
   that changes the text.
+- No end-to-end test starts a real Claude Code and checks its context: that needs a model login and
+  a paid API call per run, and the result depends on model output. Unit tests cover the merge, the
+  write of `~/.claude/settings.json` with MCP on and off through the real write script, and the
+  output of both commands run by `/bin/sh` with an empty environment. The sandbox smoke asserts that
+  a prepared guest holds both hooks with MCP on and off. That Claude Code adds a `SessionStart`
+  hook's standard output to the context was confirmed by hand under Claude Desktop with a plain
+  `printf` hook; the command with the `: distributed-sbx-agent-instructions;` prefix was not run
+  under Claude Desktop.

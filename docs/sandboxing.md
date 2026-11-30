@@ -116,11 +116,14 @@ The text contains no list of machines or profiles; the agent runs the commands t
 ones. A session started before the hooks were written, or before a restart changed them, keeps the
 context it has.
 
-The hooks are written whether or not the hub MCP server is enabled, and no setting turns them off.
-The node keeps every other hook and setting in the file. It replaces its own two hooks at each write
-and recognises them by the start of their command, `: distributed-sbx-agent-instructions;`. A hook
-deleted by hand is written again at the topic's next restart. An empty or malformed `settings.json`
-is handled as [Hub MCP server](mcp.md) describes. OpenCode receives no instructions.
+The hooks are written whether or not the hub MCP server is enabled. distributed-sbx has no setting
+that turns them off; Claude Code's own `disableAllHooks` in the same file is kept and turns them
+off. The node keeps every other hook and setting in the file. It replaces its own two hooks at each
+write and recognises them by the start of their command, `: distributed-sbx-agent-instructions;`. A
+hook deleted by hand is written again at the topic's next restart. A `~/.claude/settings.json` that
+is a symbolic link is followed: the hooks are written into the file it points to. An empty or
+malformed `settings.json` is handled as [Hub MCP server](mcp.md) describes. OpenCode receives no
+instructions.
 
 ## Topics without a project
 

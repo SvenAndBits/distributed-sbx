@@ -21,8 +21,9 @@ var (
 )
 
 // agentInstructions is what Claude Code in the guest is told about the sandbox,
-// Fleet, Vault and builds. The paths are absolute because Claude Desktop starts
-// the agent in a login shell without the image's PATH.
+// Fleet, Vault and builds. The texts name the tools by absolute path because
+// PATH cannot be relied on: a login shell, which Claude Desktop starts the
+// agent in, resets it and loses the image's entries.
 func agentInstructions() string {
 	parts := []string{
 		sandboxInstructions,
@@ -76,6 +77,9 @@ func mergeClaudeInstructionHooks(document map[string]any) {
 		document["hooks"] = hooks
 	}
 	for event, command := range claudeInstructionHooks() {
+		// Caller validation: an event value that is not a list holds no
+		// matcher group to keep and Claude Code cannot read it. It is
+		// replaced by a list, as mergeClaudeConfig replaces wrong shapes.
 		existing, _ := hooks[event].([]any)
 		groups := make([]any, 0, len(existing)+1)
 		for _, group := range existing {

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -16,7 +17,7 @@ func nodeHookGroup(event string) map[string]any {
 }
 
 // runHookCommand runs a hook command the way Claude Code does, through a real
-// shell, with an empty environment: no PATH and no DISTRIBUTED_* variable.
+// shell, with an empty environment, so the command cannot depend on PATH.
 func runHookCommand(t *testing.T, command string) string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", command)
@@ -190,4 +191,148 @@ func TestClaudeSettingsGetTheHooksWhateverTheMCPSetting(t *testing.T) {
 		t.Errorf("settings with MCP on = %v", document)
 	}
 	guest.requireSmallCommandLines(t)
+}
+
+// Handlers the node did not write are kept in the events it manages, in their
+// groups and order: a handler without a command, an entry that is not an
+// object, and a group of several operator handlers.
+func TestClaudeInstructionHooksKeepForeignHandlers(t *testing.T) {
+	groups := func() []any {
+		return []any{
+			map[string]any{"hooks": []any{map[string]any{"type": "prompt", "prompt": "own"}}},
+			map[string]any{"hooks": []any{"not an object", 7.0, nil}},
+			map[string]any{"matcher": "startup", "hooks": []any{
+				map[string]any{"type": "command", "command": "true"},
+				map[string]any{"type": "command", "command": "printf own", "timeout": 5.0},
+			}},
+		}
+	}
+	document := map[string]any{"hooks": map[string]any{"SessionStart": groups(), "SubagentStart": groups()}}
+	want := map[string]any{"hooks": map[string]any{
+		"SessionStart":  append(groups(), nodeHookGroup("SessionStart")),
+		"SubagentStart": append(groups(), nodeHookGroup("SubagentStart")),
+	}}
+	for write := range 2 {
+		mergeClaudeInstructionHooks(document)
+		if !reflect.DeepEqual(document, want) {
+			t.Fatalf("settings after write %d = %v", write+1, document)
+		}
+	}
+}
+
+// With MCP off, an existing settings file keeps the operator's content and
+// gets the hooks.
+func TestClaudeSettingsKeepOperatorContentWithMCPOff(t *testing.T) {
+	guest := &hostSeedGuest{dir: t.TempDir()}
+	settings := filepath.Join(guest.dir, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const existing = `{"model":"kept","disableAllHooks":true,"permissions":{"allow":["Bash(ls)"]},` +
+		`"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"true"}]}]}}`
+	if err := os.WriteFile(settings, []byte(existing), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := configureClaudeCode(t.Context(), guest, false, nil); err != nil {
+		t.Fatalf("MCP off: %v", err)
+	}
+
+	want := map[string]any{
+		"model":           "kept",
+		"disableAllHooks": true,
+		"permissions":     map[string]any{"allow": []any{"Bash(ls)"}},
+		"hooks": map[string]any{
+			"PreToolUse":    []any{map[string]any{"matcher": "Bash", "hooks": []any{map[string]any{"type": "command", "command": "true"}}}},
+			"SessionStart":  []any{nodeHookGroup("SessionStart")},
+			"SubagentStart": []any{nodeHookGroup("SubagentStart")},
+		},
+	}
+	if document := readJSON(t, settings); !reflect.DeepEqual(document, want) {
+		t.Errorf("settings = %v", document)
+	}
+}
+
+// With MCP off, an empty settings file is written anew without a notice, as
+// with MCP on.
+func TestEmptyClaudeSettingsGetTheHooksWithMCPOff(t *testing.T) {
+	for name, content := range map[string]string{"empty": "", "whitespace": " \n\t\n"} {
+		t.Run(name, func(t *testing.T) {
+			guest := &hostSeedGuest{dir: t.TempDir()}
+			settings := filepath.Join(guest.dir, ".claude", "settings.json")
+			if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(settings, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			notices := &recordedNotices{}
+
+			if err := configureClaudeCode(t.Context(), guest, false, notices.report); err != nil {
+				t.Fatalf("MCP off: %v", err)
+			}
+
+			want := map[string]any{"hooks": map[string]any{
+				"SessionStart":  []any{nodeHookGroup("SessionStart")},
+				"SubagentStart": []any{nodeHookGroup("SubagentStart")},
+			}}
+			if document := readJSON(t, settings); !reflect.DeepEqual(document, want) {
+				t.Errorf("settings = %v", document)
+			}
+			moved, err := filepath.Glob(settings + ".malformed-*")
+			if err != nil || len(moved) != 0 {
+				t.Errorf("an empty file was moved aside: %v (%v)", moved, err)
+			}
+			if len(notices.progress) != 0 {
+				t.Errorf("an empty file produced reports: %+v", notices.progress)
+			}
+		})
+	}
+}
+
+// With MCP off, a malformed settings file is moved aside and reported, and a
+// new one with the hooks is written, as with MCP on.
+func TestMalformedClaudeSettingsIsMovedAsideWithMCPOff(t *testing.T) {
+	guest := &hostSeedGuest{dir: t.TempDir()}
+	settings := filepath.Join(guest.dir, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const malformed = `{"hooks": {"SessionStart": [`
+	if err := os.WriteFile(settings, []byte(malformed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	notices := &recordedNotices{}
+
+	if err := configureClaudeCode(t.Context(), guest, false, notices.report); err != nil {
+		t.Fatalf("MCP off: %v", err)
+	}
+
+	moved, err := filepath.Glob(settings + ".malformed-*")
+	if err != nil || len(moved) != 1 {
+		t.Fatalf("moved-aside files: %v (%v), want one", moved, err)
+	}
+	if !regexp.MustCompile(`\.malformed-\d{8}T\d{6}Z$`).MatchString(moved[0]) {
+		t.Errorf("moved-aside name %s is not timestamped in UTC", moved[0])
+	}
+	if kept, err := os.ReadFile(moved[0]); err != nil || string(kept) != malformed {
+		t.Errorf("moved-aside file holds %q (%v), want the malformed original", kept, err)
+	}
+	want := map[string]any{"hooks": map[string]any{
+		"SessionStart":  []any{nodeHookGroup("SessionStart")},
+		"SubagentStart": []any{nodeHookGroup("SubagentStart")},
+	}}
+	if document := readJSON(t, settings); !reflect.DeepEqual(document, want) {
+		t.Errorf("settings = %v", document)
+	}
+	if len(notices.progress) != 1 || notices.progress[0].Notice == nil || notices.progress[0].Notice.Key != "malformed:"+claudeSettingsPath {
+		t.Fatalf("reports are %+v, want one notice for %s", notices.progress, claudeSettingsPath)
+	}
+
+	if err := configureClaudeCode(t.Context(), guest, false, notices.report); err != nil {
+		t.Fatalf("second write: %v", err)
+	}
+	if again, _ := filepath.Glob(settings + ".malformed-*"); len(again) != 1 || len(notices.progress) != 1 {
+		t.Errorf("a valid file was moved aside again: %v, reports %+v", again, notices.progress)
+	}
 }
