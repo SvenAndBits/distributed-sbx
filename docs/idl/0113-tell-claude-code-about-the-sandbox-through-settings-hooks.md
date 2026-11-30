@@ -1,6 +1,6 @@
 # Tell Claude Code about the sandbox through settings hooks
 
-Status: accepted 2026-11-27; supersedes in part
+Status: accepted 2026-11-30; supersedes in part
 [ADR 0057](../adr/0057-replace-agent-sessions-with-topic-scoped-operator-terminals.md)
 
 ## The Problem

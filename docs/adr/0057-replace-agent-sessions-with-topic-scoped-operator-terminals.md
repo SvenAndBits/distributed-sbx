@@ -7,7 +7,7 @@ accepted 2026-11-24, supersedes in part
 [ADR 0009](0009-pre-allow-distributed-mcp-tools-in-the-harness.md) and
 [IDL 0093](../idl/0093-generate-vault-terraform-in-hubd-from-the-composed-config.md); superseded in
 part by [IDL 0113](../idl/0113-tell-claude-code-about-the-sandbox-through-settings-hooks.md)
-2026-11-27: for Claude Code, that hand-started agents get no injected Vault or Fleet instructions
+2026-11-30: for Claude Code, that hand-started agents get no injected Vault or Fleet instructions
 
 ## Context
 
