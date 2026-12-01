@@ -1202,8 +1202,6 @@ export interface SandboxImages {
   current: string
   /** Every selectable version, sorted descending by semver. */
   versions: string[]
-  /** The verified harness inventory keyed by selectable version. */
-  harnesses: Record<string, Harness[]>
 }
 
 /**

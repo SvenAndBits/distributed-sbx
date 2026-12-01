@@ -98,11 +98,8 @@ async function hub(images: HubAnswers) {
     if (url.endsWith('/sandbox/images')) {
       if (images.refusal !== undefined) return json(502, { error: images.refusal })
 
-      const versions = images.versions ?? ['2.1.0', '2.0.0']
-      const harnesses = Object.fromEntries(
-        versions.map((tag) => [tag, ['claude-code', 'opencode']]),
-      )
-      return json(200, { current: '2.1.0', versions, harnesses })
+      const versions = images.versions ?? ['3.1.0', '3.0.0']
+      return json(200, { current: '3.1.0', versions })
     }
     if (url.includes('/sandbox-probes')) {
       if (images.probeFailure) return json(200, { failure: images.probeFailure })
@@ -366,23 +363,23 @@ it('offers the image versions on a sandboxed topic and pins the one chosen', asy
   await settle(() => page.button('Create')?.disabled === false)
   const trigger = page.named('Image')
   if (!trigger) throw new Error('no image picker')
-  expect(trigger.textContent).toContain('Current (2.1.0)')
+  expect(trigger.textContent).toContain('Current (3.1.0)')
   // A version number, not the repository path the field is sized for. jsdom
   // measures nothing, so the width is asserted as the rule that sets it.
   expect(trigger.className).toContain('w-1/2')
 
   await act(async () => trigger.click())
   const older = [...document.querySelectorAll('[role="option"]')].find(
-    (option) => option.textContent === '2.0.0',
+    (option) => option.textContent === '3.0.0',
   )
-  if (!(older instanceof HTMLElement)) throw new Error('no 2.0.0 option')
+  if (!(older instanceof HTMLElement)) throw new Error('no 3.0.0 option')
   await act(async () => older.click())
 
   const create = page.button('Create')
   if (!create) throw new Error('no create button')
   await act(async () => create.click())
   await settle(() => page.created.length === 1)
-  expect(page.created[0]).toMatchObject({ imageTag: '2.0.0' })
+  expect(page.created[0]).toMatchObject({ imageTag: '3.0.0' })
   expect(page.created[0]).toMatchObject({ mcp: false, mcpOverrides: {} })
 })
 
@@ -437,7 +434,7 @@ it('has no Placement field: every topic runs in a sandbox', async () => {
   await act(async () => page.button('Create')?.click())
   await settle(() => page.created.length === 1)
   expect(page.created[0]).not.toHaveProperty('sandboxed')
-  expect(page.created[0]).toMatchObject({ imageTag: '2.1.0', dir: '/home/op/projects/distributed' })
+  expect(page.created[0]).toMatchObject({ imageTag: '3.1.0', dir: '/home/op/projects/distributed' })
 })
 
 it.each([

@@ -42,7 +42,7 @@ const (
 
 // fixtureCurrentImage is the version the fixture registry's `latest` points
 // at, which is what a create with no version asked for is pinned to.
-const fixtureCurrentImage = "2.1.0"
+const fixtureCurrentImage = "3.1.0"
 
 // sandboxImageRegistry is a stand-in for ghcr.io serving one repository: a
 // tag list, and a manifest digest per tag. Tags are served in the order given,
@@ -200,21 +200,21 @@ func newSandboxImageRegistry(
 
 // fixtureSandboxImages is the repository every fixture hub sees: three
 // versions this release boots, the per-architecture tags beside them, one
-// version from before the contract floor, and a `latest` that points at 2.1.0.
+// version from before the contract floor, and a `latest` that points at 3.1.0.
 func fixtureSandboxImages() ([]string, map[string]string) {
 	tags := []string{
-		"1.9.0", "2.0.0", "2.0.1", "2.1.0",
-		"2.1.0-amd64", "2.1.0-arm64", "2.0.1-amd64", "latest",
+		"2.9.0", "3.0.0", "3.0.1", "3.1.0",
+		"3.1.0-amd64", "3.1.0-arm64", "3.0.1-amd64", "latest",
 	}
 	digests := map[string]string{
-		"1.9.0":       "sha256:0000000000000000000000000000000000000000000000000000000000000019",
-		"2.0.0":       "sha256:0000000000000000000000000000000000000000000000000000000000000200",
-		"2.0.1":       "sha256:0000000000000000000000000000000000000000000000000000000000000201",
-		"2.1.0":       "sha256:0000000000000000000000000000000000000000000000000000000000000210",
-		"2.1.0-amd64": "sha256:00000000000000000000000000000000000000000000000000000000000021a6",
-		"2.1.0-arm64": "sha256:00000000000000000000000000000000000000000000000000000000000021aa",
-		"2.0.1-amd64": "sha256:0000000000000000000000000000000000000000000000000000000000020106",
-		// The same bytes as 2.1.0, which is what makes 2.1.0 current.
+		"2.9.0":       "sha256:0000000000000000000000000000000000000000000000000000000000000019",
+		"3.0.0":       "sha256:0000000000000000000000000000000000000000000000000000000000000200",
+		"3.0.1":       "sha256:0000000000000000000000000000000000000000000000000000000000000201",
+		"3.1.0":       "sha256:0000000000000000000000000000000000000000000000000000000000000210",
+		"3.1.0-amd64": "sha256:00000000000000000000000000000000000000000000000000000000000021a6",
+		"3.1.0-arm64": "sha256:00000000000000000000000000000000000000000000000000000000000021aa",
+		"3.0.1-amd64": "sha256:0000000000000000000000000000000000000000000000000000000000020106",
+		// The same bytes as 3.1.0, which is what makes 3.1.0 current.
 		"latest": "sha256:0000000000000000000000000000000000000000000000000000000000000210",
 	}
 
@@ -243,15 +243,9 @@ func TestTheSandboxImageListingIsTheRepositorysVersionsNewestFirst(t *testing.T)
 	if answer.Current != fixtureCurrentImage {
 		t.Errorf("current = %q, want the version latest points at", answer.Current)
 	}
-	want := []string{"2.1.0", "2.0.1", "2.0.0"}
+	want := []string{"3.1.0", "3.0.1", "3.0.0"}
 	if strings.Join(answer.Versions, ",") != strings.Join(want, ",") {
 		t.Errorf("versions = %v, want %v", answer.Versions, want)
-	}
-	for _, tag := range want {
-		inventory := answer.Harnesses[tag]
-		if len(inventory) != 0 {
-			t.Errorf("image %s inventory = %v, want none: the default image carries no harness", tag, inventory)
-		}
 	}
 }
 
@@ -266,7 +260,7 @@ func TestTheSandboxImageListingFollowsTheRegistrysPaging(t *testing.T) {
 
 	var answer protocol.SandboxImages
 	h.call(http.MethodGet, "/api/sandbox/images", nil, http.StatusOK, &answer)
-	if answer.Current != "2.1.0" || len(answer.Versions) != 3 {
+	if answer.Current != "3.1.0" || len(answer.Versions) != 3 {
 		t.Fatalf("answer = %+v, want every page's versions", answer)
 	}
 	if registry.tagRequests.Load() < 2 {
@@ -402,7 +396,7 @@ func TestAStoredGHCRCredentialOpensTheSandboxImageListing(t *testing.T) {
 
 	var answer protocol.SandboxImages
 	h.call(http.MethodGet, "/api/sandbox/images", nil, http.StatusOK, &answer)
-	want := []string{"2.1.0", "2.0.1", "2.0.0"}
+	want := []string{"3.1.0", "3.0.1", "3.0.0"}
 	if answer.Current != fixtureCurrentImage || strings.Join(answer.Versions, ",") != strings.Join(want, ",") {
 		t.Errorf("answer = %+v, want current %s and versions %v", answer, fixtureCurrentImage, want)
 	}

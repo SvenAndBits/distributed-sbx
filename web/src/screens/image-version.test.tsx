@@ -31,7 +31,7 @@ const lifecycle = {
   state: 'ready',
   generation: 3,
   revision: 7,
-  imageTag: '2.1.0',
+  imageTag: '3.1.0',
   profile: {},
 }
 
@@ -44,9 +44,8 @@ async function open() {
       response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
     if (url.endsWith('/sandbox/images'))
       return json(200, {
-        current: '2.1.0',
-        versions: ['2.1.0', '2.0.0'],
-        harnesses: { '2.1.0': ['claude-code', 'opencode'], '2.0.0': ['claude-code', 'opencode'] },
+        current: '3.1.0',
+        versions: ['3.1.0', '3.0.0'],
       })
     if (url.endsWith('/reset')) {
       const chunks: Buffer[] = []
@@ -105,28 +104,28 @@ async function choose(version: string) {
 it('opens on the version the topic is pinned to and offers nothing until it moves', async () => {
   const page = await open()
   await settle(() => document.querySelector('[aria-label="Image"]') !== null)
-  expect(page.dialog()?.textContent).toContain('distributed · ready · image 2.1.0')
+  expect(page.dialog()?.textContent).toContain('distributed · ready · image 3.1.0')
   // Half the field, because the choice is a version number. jsdom measures
   // nothing, so the width is asserted as the rule that sets it.
   expect(document.querySelector('[aria-label="Image"]')?.className).toContain('w-1/2')
   expect(page.button('Continue')?.disabled).toBe(true)
 
-  await choose('2.0.0')
+  await choose('3.0.0')
   expect(page.button('Continue')?.disabled).toBe(false)
 })
 
 it('asks about the rebuild, names the move, and sends the chosen version with it', async () => {
   const page = await open()
   await settle(() => document.querySelector('[aria-label="Image"]') !== null)
-  await choose('2.0.0')
+  await choose('3.0.0')
 
   const advance = page.button('Continue')
   if (!advance) throw new Error('no Continue')
   await act(async () => advance.click())
   await settle(() => page.dialog()?.textContent?.includes('revision 7') === true)
   const question = page.dialog()
-  expect(question?.textContent).toContain('image 2.1.0 → 2.0.0')
-  expect(question?.textContent).toContain('rebuilt from image 2.0.0')
+  expect(question?.textContent).toContain('image 3.1.0 → 3.0.0')
+  expect(question?.textContent).toContain('rebuilt from image 3.0.0')
 
   // Back is the way to the picker, and it changes nothing on the hub.
   const back = page.button('Back')
@@ -139,5 +138,5 @@ it('asks about the rebuild, names the move, and sends the chosen version with it
   await settle(() => page.dialog()?.textContent?.includes('revision 7') === true)
   await act(async () => page.button('Destroy & recreate')?.click())
   await settle(() => page.accepted.length === 1)
-  expect(page.resets).toEqual([{ mode: 'hard', expectedRevision: 7, imageTag: '2.0.0' }])
+  expect(page.resets).toEqual([{ mode: 'hard', expectedRevision: 7, imageTag: '3.0.0' }])
 })

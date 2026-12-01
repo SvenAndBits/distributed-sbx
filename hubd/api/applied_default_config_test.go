@@ -15,7 +15,7 @@ import (
 )
 
 func TestDefaultImageAppliedBaselineSupportsRestartAndDrift(t *testing.T) {
-	const pin = "2.0.0"
+	const pin = "3.0.0"
 	for _, mode := range []string{"prepare-success", "recovered-prepare", "unknown-build-restart"} {
 		t.Run(mode, func(t *testing.T) {
 			h := newHub(t, "")

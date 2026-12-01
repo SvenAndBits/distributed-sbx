@@ -161,7 +161,7 @@ func mcpCatalog() ([]mcp.Tool, error) {
 				"Use grant.network.allow for a profile's network.allow or a secret's hosts. " +
 				"For a registry, include guest: false if the grant omits guest."
 		case "list_sandbox_images":
-			tool.Description = "List the selectable default sandbox image versions and the verified harness inventory for each version."
+			tool.Description = "List the selectable default sandbox image versions and the one `latest` currently resolves to."
 		case "set_topic_status":
 			tool.Description = "Archive, unarchive, stop or start a topic. stopped: false starts a stopped topic and restarts its sandbox. Omitted fields remain unchanged; topicId defaults to the calling topic."
 		case "get_overview":

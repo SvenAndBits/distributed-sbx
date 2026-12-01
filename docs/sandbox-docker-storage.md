@@ -10,7 +10,7 @@ points at — unless an older published one is chosen. The version is stored on 
 every lifecycle command, and shown on the topic's lifecycle beside the base version the guest itself
 reports. **Destroy & recreate keeps the version**; changing it is a Destroy & recreate that names
 another one, and a Restart never changes it, because it boots the disk it already has. Only versions
-at or above the contract floor — **2.0.0**, the first published against contract `2` — are offered,
+at or above the image floor — **3.0.0**, the first published without a bundled agent — are offered,
 and the per-architecture tags (`X.Y.Z-amd64`, `X.Y.Z-arm64`) are not: a topic boots the
 multi-architecture index. Listing the versions needs the operator's `ghcr.io` credential from Hub
 Settings, because the package is private; without it, or with a registry that will not answer, the

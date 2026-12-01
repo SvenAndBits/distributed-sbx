@@ -933,9 +933,9 @@ const (
 	// reaches it.
 	SandboxImageRepository = "ghcr.io/svenandbits/distributed-sandbox"
 	// SandboxImageFloor is the oldest image version this release will boot: the
-	// first one published against managed contract 2. It moves when the contract
-	// does, together with the node's contract check.
-	SandboxImageFloor = "2.0.0"
+	// first one published without a bundled agent (ADR 0062). It moves when the
+	// image's contract does, together with the node's contract check.
+	SandboxImageFloor = "3.0.0"
 )
 
 // SandboxImages is the hub's answer about which combined default image versions
@@ -947,8 +947,6 @@ type SandboxImages struct {
 	Current string `json:"current"`
 	// Versions is every selectable version, sorted descending by semver.
 	Versions []string `json:"versions"`
-	// Harnesses is the verified harness inventory keyed by selectable version.
-	Harnesses map[string][]Harness `json:"harnesses"`
 }
 
 // ExecutionProfile is what a sandboxed topic runs in. Harnesses is what the

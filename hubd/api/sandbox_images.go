@@ -206,12 +206,7 @@ func (a *API) querySandboxImages(
 			return protocol.SandboxImages{}, err
 		}
 		if digest == latest {
-			harnesses := make(map[string][]protocol.Harness, len(versions))
-			for _, v := range versions {
-				// The default image carries no harness.
-				harnesses[v] = []protocol.Harness{}
-			}
-			return protocol.SandboxImages{Current: version, Versions: versions, Harnesses: harnesses}, nil
+			return protocol.SandboxImages{Current: version, Versions: versions}, nil
 		}
 	}
 
