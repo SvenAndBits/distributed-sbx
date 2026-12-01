@@ -665,6 +665,17 @@ CREATE TABLE fleet_permits (
 );
 CREATE INDEX fleet_permits_by_machine ON fleet_permits(machine_id);`,
 	},
+	{
+		// IDL 0114. Existing topics keep Claude Desktop's destinations open:
+		// they had them through the default harness pair, so their last boot
+		// counts as one with the switch on and no restart is shown as owed.
+		name: "add the per-topic Claude Desktop switch",
+		up: `
+ALTER TABLE topics ADD COLUMN claude_desktop INTEGER NOT NULL DEFAULT 1 CHECK (claude_desktop IN (0, 1));
+ALTER TABLE topics ADD COLUMN create_claude_desktop INTEGER NOT NULL DEFAULT 1 CHECK (create_claude_desktop IN (0, 1));
+UPDATE topic_lifecycles SET applied_sandbox_config = json_set(applied_sandbox_config, '$.claudeDesktop', json('true'))
+ WHERE applied_sandbox_config IS NOT NULL;`,
+	},
 }
 
 // SchemaVersion is how far the schema goes, which is what a fresh database is

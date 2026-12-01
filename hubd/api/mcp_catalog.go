@@ -110,6 +110,8 @@ func mcpCatalog() ([]mcp.Tool, error) {
 		{"close_relay_lease", "DELETE /api/relay-leases/{id}", "approval", nil, ""},
 		{"reset_topic", "POST /api/topics/{topicId}/reset", "approval", reflect.TypeFor[ResetTopicRequest](), ""},
 		{"get_topic_lifecycle", "GET /api/topics/{topicId}/lifecycle", "allow", nil, ""},
+		{"get_topic_claude_desktop", "GET /api/topics/{topicId}/claude-desktop", "allow", nil, ""},
+		{"set_topic_claude_desktop", "PUT /api/topics/{topicId}/claude-desktop", "approval", reflect.TypeFor[setTopicClaudeDesktopRequest](), ""},
 		{"get_topic_storage", "GET /api/topics/{topicId}/sandbox-storage", "allow", nil, ""},
 		{"set_topic_storage", "PATCH /api/topics/{topicId}/sandbox-storage", "approval", reflect.TypeFor[store.SandboxStoragePatch](), ""},
 		{"list_sandbox_images", "GET /api/sandbox/images", "allow", nil, ""},
@@ -143,8 +145,9 @@ func mcpCatalog() ([]mcp.Tool, error) {
 				"When sending vault, include enabled, profiles, registries and secrets; use empty arrays for unselected lists. " +
 				"Use the Vault argument mapping in probe_sandbox. Provisioning fields such as the profile's gcp.create, gcp.bindings and terraform are ignored for approval. " +
 				"Registries and secrets require a connected Google account in the hub. " +
-				"fleet lists machine IDs from get_fleet that are linked to the selected node."
-			tool.Info = "Creates sandboxed topics. Creation can enable MCP and grant project Vault access. Fleet shares start with Require approval."
+				"fleet lists machine IDs from get_fleet that are linked to the selected node. " +
+				"claudeDesktop defaults to true and opens the destinations Claude Desktop's Claude Code reaches; false closes them."
+			tool.Info = "Creates sandboxed topics. Creation can enable MCP, open Claude Desktop's destinations and grant project Vault access. Fleet shares start with Require approval."
 		case "probe_sandbox":
 			tool.Description = "Probe a project's checkout and sandbox eligibility on the node selected by id. clone: true clones a missing checkout. " +
 				"Use the returned dir for create_topic. " +
@@ -160,6 +163,8 @@ func mcpCatalog() ([]mcp.Tool, error) {
 				"For carried-forward grants, use gcp with create: false and bindings: [], and terraform: {output: \"\"} for profiles and registries. " +
 				"Use grant.network.allow for a profile's network.allow or a secret's hosts. " +
 				"For a registry, include guest: false if the grant omits guest."
+		case "set_topic_claude_desktop":
+			tool.Description = "Open or close the destinations Claude Desktop's Claude Code reaches from the topic's sandbox. topicId defaults to the calling topic. A running sandbox applies the change at its next restart."
 		case "list_sandbox_images":
 			tool.Description = "List the selectable default sandbox image versions and the one `latest` currently resolves to."
 		case "set_topic_status":

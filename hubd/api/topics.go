@@ -59,6 +59,10 @@ type CreateTopicRequest struct {
 	Fleet []string `json:"fleet,omitempty"`
 	// MCP enables hub tools in this sandbox.
 	MCP bool `json:"mcp,omitempty"`
+	// ClaudeDesktop opens the destinations Claude Desktop's own Claude Code
+	// reaches, as ordinary egress with no credential (IDL 0114). Absent is
+	// on; false closes them for this topic.
+	ClaudeDesktop *bool `json:"claudeDesktop,omitempty"`
 	// MCPOverrides names explicit tool levels; only inherited-level differences
 	// become live override rows, while the exact request is retained for retries.
 	MCPOverrides map[string]string `json:"mcpOverrides,omitempty"`
@@ -265,6 +269,7 @@ func (a *API) createTopic(w http.ResponseWriter, r *http.Request) {
 		Dir:             strings.TrimSpace(req.Dir),
 		NameSource:      source,
 		Docker:          req.Docker,
+		ClaudeDesktop:   req.ClaudeDesktop == nil || *req.ClaudeDesktop,
 		Vault:           req.Vault,
 		ImageTag:        imageTag,
 		// Only recover the topic whose committed create let us skip validation.
@@ -1238,6 +1243,13 @@ func (a *API) topicDenials(w http.ResponseWriter, r *http.Request) {
 	}
 	// A recreated environment needs its own report, even with identical rules.
 	changesPending = changesPending || hasLifecycle && state.Generation != applied.EnvironmentGeneration
+	// The Claude Desktop switch is applied at boot like the rest of the policy.
+	claudeDesktopPending, err := a.Store.ClaudeDesktopRestartPending(r.Context(), topic.ID)
+	if err != nil {
+		a.fail(w, r, "could not read the topic's Claude Desktop switch", err)
+		return
+	}
+	changesPending = changesPending || claudeDesktopPending
 	silence, err := a.networkSilenceRules(r.Context(), topic.ProjectID)
 	if err != nil {
 		a.fail(w, r, "could not read silence rules", err)

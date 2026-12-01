@@ -18,6 +18,8 @@ type AppliedSandboxConfig struct {
 	OperationID        string                           `json:"operationId"`
 	ResourceGeneration uint64                           `json:"resourceGeneration"`
 	BuildKnown         bool                             `json:"buildKnown"`
+	// ClaudeDesktop is the Claude Desktop switch that boot's command carried.
+	ClaudeDesktop bool `json:"claudeDesktop"`
 }
 
 func (s *Store) AppliedSandboxConfig(ctx context.Context, topicID string) (*AppliedSandboxConfig, error) {
@@ -108,7 +110,7 @@ func promoteAppliedSandboxConfig(ctx context.Context, tx *sql.Tx, topicID string
 		}
 		known = previous != nil && previous.BuildKnown && previous.ResourceGeneration == resourceGeneration
 	}
-	applied := AppliedSandboxConfig{Stamp: command.EffectiveSandboxConfig, OperationID: op.ID, ResourceGeneration: resourceGeneration, BuildKnown: known}
+	applied := AppliedSandboxConfig{Stamp: command.EffectiveSandboxConfig, OperationID: op.ID, ResourceGeneration: resourceGeneration, BuildKnown: known, ClaudeDesktop: command.ClaudeDesktop}
 	encoded, err := json.Marshal(applied)
 	if err != nil {
 		return fmt.Errorf("encode applied sandbox configuration: %w", err)

@@ -274,12 +274,17 @@ func (a *API) lifecycleCommand(
 	var relay *protocol.RelayAuthority
 	var bootLeases []protocol.RelayLeaseBoot
 	mcp := false
+	claudeDesktop := false
 	if operation.Kind == lifecycle.KindPrepare || operation.Kind == lifecycle.KindRestart || operation.Kind == lifecycle.KindRecreate {
 		settings, err := a.Store.MCPSettings(ctx, topic.ID)
 		if err != nil {
 			return protocol.LifecycleCommand{}, fmt.Errorf("read topic %s MCP settings: %w", topic.ID, err)
 		}
 		mcp = settings.Enabled
+		claudeDesktop, err = a.Store.TopicClaudeDesktop(ctx, topic.ID)
+		if err != nil {
+			return protocol.LifecycleCommand{}, fmt.Errorf("read topic %s Claude Desktop switch: %w", topic.ID, err)
+		}
 		cfg, err := sandbox.Decode(effective.YAML)
 		if err != nil {
 			return protocol.LifecycleCommand{}, fmt.Errorf("decode effective sandbox config: %w", err)
@@ -319,6 +324,7 @@ func (a *API) lifecycleCommand(
 		ProfileHash:            profileHash(snap.Profile),
 		Cleanup:                snap.RecreateCleanup,
 		MCP:                    mcp,
+		ClaudeDesktop:          claudeDesktop,
 	}
 	pinnedCommand, err := a.Store.PinLifecycleCommand(ctx, command, leases)
 	if err != nil {

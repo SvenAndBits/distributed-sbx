@@ -136,6 +136,8 @@ built-in default levels. Each tool calls the hub API route of the same operation
 | `retry_relay`            | Needs approval |
 | `reset_topic`            | Needs approval |
 | `get_topic_lifecycle`    | Allow          |
+| `get_topic_claude_desktop` | Allow          |
+| `set_topic_claude_desktop` | Needs approval |
 | `get_topic_storage`      | Allow          |
 | `set_topic_storage`      | Needs approval |
 | `get_topic_config_drift` | Allow          |
@@ -246,6 +248,9 @@ and secrets as `{name, gcp, hosts}` without the probe's secret `terraform` field
 with `[]`, including `gcp.bindings`, `network.allow`, and secret `hosts`. Hubd checks grants against
 the composed project configuration. The node must be connected when creating a topic with Vault
 grants. Registries and secrets require a connected Google account in the hub.
+
+`claudeDesktop` is on unless the request sets it to `false`; see
+[Claude Desktop's destinations](claude-desktop.md#claude-desktops-destinations).
 
 Use `get_fleet` (Allow) to find the IDs of machines linked to the selected node. Machines shared at
 creation start with Require approval. To change grants later, `set_topic_vault` and
