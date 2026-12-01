@@ -30,8 +30,8 @@ notice naming that release's commit gives the same access as the download.
   actually linked into it, and fails when a component has no licence text or a licence outside an
   allowlist. `.deb`s, tarballs, Homebrew archives, the app and both images carry it.
 - Files copied in outside a dependency graph (fonts, icons, the PDF viewer's assets, the tools the
-  sandbox image downloads) are declared by hand with the licence their own file states. The build
-  fails on a copied file without a declaration; the allowlist does not apply to them.
+  sandbox image downloads) are declared by hand with the licence their own file states; the
+  allowlist does not apply to them.
 - Every package with the runtime carries the GPL-2.0 and LGPL-2.1 texts and a notice naming the
   runtime release, the fork commit of the kernel and its patches, and where to get them. The fork's
   runtime archive gains the same texts.
