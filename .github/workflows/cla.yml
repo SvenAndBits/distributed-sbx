@@ -2,13 +2,14 @@ name: CLA
 
 # Checks that every commit author of a pull request has signed CLA.md
 # (docs/idl/0116-require-a-signed-contributor-agreement-before-merging.md).
-# An unsigned author gets one comment with the agreement and the sentence to
-# post; posting it records the signature and reruns the failed check.
+# The result is the commit status `CLA` on the pull request's head commit, so a
+# run started by a signing comment can turn it green without re-running
+# anything. Branch protection requires that status, not this job.
 #
-# pull_request_target runs this file from the base branch with a write token,
-# also for pull requests from forks. The job therefore never checks out or runs
-# code from the pull request: the action reads commit authors and comments
-# through the API only, and no step here may add a checkout.
+# pull_request_target and issue_comment run with a write token, also for pull
+# requests from forks. The job therefore never checks out or runs code from the
+# pull request: it checks out only .github/cla from the default branch and reads
+# commits and comments through the API.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize]
@@ -17,41 +18,39 @@ on:
 
 permissions: {}
 
-# Serialises the runs of one pull request, so two signatures from it do not
-# race on the signatures file.
+# Serialises the runs of one pull request, so its signatures do not race.
 concurrency:
   group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
   cla:
-    # Comment events only for comments on pull requests that sign or ask for a
-    # recheck; the action reads every other comment itself.
+    # Comment events only for pull request comments that sign or ask for a
+    # recheck. `contains` and `==` ignore case.
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request &&
         (github.event.comment.body == 'recheck' ||
-          github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+          contains(github.event.comment.body, 'I have read the CLA Document and I hereby sign the CLA')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      # Rerun the failed pull_request_target run after a signature.
-      actions: write
-      # Commit to the signatures file on the cla-signatures branch.
+      # Check out .github/cla; read and commit signatures/cla.json on the
+      # cla-signatures branch.
       contents: write
-      # Read the pull request's commits, post and update the comment.
+      # Read the pull request and its commits; post and update the comment.
       pull-requests: write
+      # Set the CLA status on the head commit.
+      statuses: write
     steps:
-      - uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The default branch, never the pull request's ref.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path-to-document: https://github.com/SvenAndBits/distributed-sbx/blob/main/CLA.md
-          # Signatures live on their own branch: the action commits with the
-          # workflow token, which cannot push to a protected main.
-          branch: cla-signatures
-          path-to-signatures: signatures/cla.json
-          # The repository owner and GitHub App bots. Logins of people cannot
-          # contain "[bot]".
-          allowlist: SvenAndBits,*[bot]
-          lock-pullrequest-aftermerge: false
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/cla
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { run } = await import('${{ github.workspace }}/.github/cla/check.mjs')
+            await run({ github, context, core })

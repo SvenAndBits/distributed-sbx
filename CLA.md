@@ -77,5 +77,5 @@ from Your GitHub account:
 I have read the CLA Document and I hereby sign the CLA
 ```
 
-The signature is recorded with Your GitHub account name and ID, the comment and the time. Questions
-about this agreement go to [CONTACT].
+The signature is recorded with Your GitHub account name and ID, the pull request, the comment, the
+time and the version of this agreement. Questions about this agreement go to [CONTACT].
