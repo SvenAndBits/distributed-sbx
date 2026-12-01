@@ -251,7 +251,7 @@ func (n *Node) AcceptLifecycleCommand(command protocol.LifecycleCommand) error {
 				Project: command.Project, Source: command.Source,
 				Relay: command.Relay, RelayTLS: command.RelayTLS,
 				TopicID: command.TopicID, Generation: command.Generation, Mode: "soft", Dir: command.Dir,
-				EffectiveSandboxConfig: command.EffectiveSandboxConfig, MCP: command.MCP,
+				EffectiveSandboxConfig: command.EffectiveSandboxConfig, MCP: command.MCP, ClaudeDesktop: command.ClaudeDesktop,
 			}); err != nil {
 				n.refuseLifecycleCommand(command, err.Error())
 			} else {
@@ -264,7 +264,7 @@ func (n *Node) AcceptLifecycleCommand(command protocol.LifecycleCommand) error {
 				Relay: command.Relay, RelayTLS: command.RelayTLS,
 				TopicID: command.TopicID, Generation: command.Generation, Mode: "hard", Dir: command.Dir,
 				Cleanup: command.Cleanup, ImageTag: command.ImageTag,
-				EffectiveSandboxConfig: command.EffectiveSandboxConfig, MCP: command.MCP,
+				EffectiveSandboxConfig: command.EffectiveSandboxConfig, MCP: command.MCP, ClaudeDesktop: command.ClaudeDesktop,
 			}); err != nil {
 				n.refuseLifecycleCommand(command, err.Error())
 			} else {
@@ -388,6 +388,7 @@ func (n *Node) prepareLifecycle(command protocol.LifecycleCommand) {
 		generation:      command.Generation,
 		imageTag:        command.ImageTag,
 		hubMCP:          command.MCP,
+		claudeDesktop:   command.ClaudeDesktop,
 		managedStorage:  command.SandboxStorage,
 		managedRevision: command.Revision,
 		cancel:          cancel, done: make(chan struct{}),

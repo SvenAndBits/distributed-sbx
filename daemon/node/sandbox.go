@@ -1038,6 +1038,10 @@ type sandboxPrep struct {
 	// preparation registers the hub MCP server in the guest-wide harness
 	// configuration when it is true and removes it when it is false.
 	hubMCP bool
+	// claudeDesktop is the topic's Claude Desktop switch from the lifecycle
+	// command. The preparation opens the catalog's claude-desktop hosts in the
+	// VM's network policy when it is true.
+	claudeDesktop bool
 	// baseVersion is what the guest said its distributed-sbx base version is, read
 	// after the boot and carried on the success report. Empty on a snapshot
 	// restore and on a guest that would not say.
@@ -2253,6 +2257,18 @@ func (n *Node) composeGrants(ctx context.Context, topicID string, cfg *sandbox.C
 			return nil, nil, false
 		}
 	}
+	if preparation.claudeDesktop {
+		// The topic's Claude Desktop switch: ordinary egress with no
+		// credential, independent of any login a declared harness brings. A
+		// host a login also opens collapses into one rule in the policy, and
+		// the login's grant still substitutes toward it.
+		hosts, err := catalog.ClaudeDesktopHosts()
+		if err != nil {
+			n.failPrep(topicID, preparation, err.Error())
+			return nil, nil, false
+		}
+		cfg.Network.Allow = append(cfg.Network.Allow, hosts...)
+	}
 	grants := n.oauthGrantStore()
 	for _, name := range cfg.Secrets.Services {
 		// The config was validated against this catalog, so the name resolves
@@ -3147,6 +3163,7 @@ func (n *Node) startTopicReset(command protocol.TopicResetCommand, mode, first s
 		managedRevision:  managedRevision,
 		imageTag:         command.ImageTag,
 		hubMCP:           command.MCP,
+		claudeDesktop:    command.ClaudeDesktop,
 		vaultOperationID: operationID,
 		vaultIncarnation: newID("vmi"),
 		status:           prepPreparing,

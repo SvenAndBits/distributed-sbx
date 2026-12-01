@@ -31,6 +31,11 @@ const ClaudeDesktopService = "claude-desktop"
 
 // ClaudeDesktopHosts is the network allowlist of the Claude Desktop entry.
 func (c *Catalog) ClaudeDesktopHosts() ([]string, error) {
+	// Configuration integrity: a node without its loaded catalog has no
+	// hosts to open.
+	if c == nil {
+		return nil, errors.New("sandbox service catalog is not configured")
+	}
 	service, ok := c.Services[ClaudeDesktopService]
 	// Configuration integrity: a switch that is on must open hosts, not boot
 	// a guest whose Claude Desktop session is denied without a reason.

@@ -610,6 +610,11 @@ type TopicResetCommand struct {
 	// runs. The rebuilt guest's harness configuration registers the hub MCP
 	// server exactly when it is true.
 	MCP bool `json:"mcp"`
+
+	// ClaudeDesktop is the topic's Claude Desktop switch, from the lifecycle
+	// command this reset runs. The rebuilt VM's network policy opens the
+	// catalog's claude-desktop hosts exactly when it is true.
+	ClaudeDesktop bool `json:"claudeDesktop"`
 }
 
 // DeniedHost is one destination a topic's sandbox was blocked from reaching,
@@ -1066,6 +1071,12 @@ type LifecycleCommand struct {
 	// the guest-wide harness configuration when it is true and removes it when
 	// it is false.
 	MCP bool `json:"mcp"`
+
+	// ClaudeDesktop is the topic's Claude Desktop switch, stamped by the hub on
+	// a sandboxed prepare, restart and recreate. The node opens the catalog's
+	// claude-desktop hosts in the VM's network policy when it is true, as
+	// ordinary egress with no credential.
+	ClaudeDesktop bool `json:"claudeDesktop"`
 }
 
 // LifecycleCommandAccepted is the node's own 202: the command is durably

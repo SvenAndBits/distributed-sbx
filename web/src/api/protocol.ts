@@ -145,6 +145,8 @@ export interface TopicResetCommand {
   imageTag?: string
   /** The topic's MCP setting; the rebuilt guest registers the hub MCP server when true. */
   mcp: boolean
+  /** The topic's Claude Desktop switch; the rebuilt VM opens the catalog's claude-desktop hosts when true. */
+  claudeDesktop: boolean
 }
 
 /**
@@ -613,6 +615,7 @@ const topicResetCommandShape: Shape = {
   cleanup: isTopicResources,
   imageTag: optional(isString),
   mcp: isBoolean,
+  claudeDesktop: isBoolean,
 }
 
 const browserReportShape: Shape = {
@@ -1367,6 +1370,12 @@ export interface LifecycleCommand {
    * configuration when true and removes it when false.
    */
   mcp: boolean
+  /**
+   * The topic's Claude Desktop switch, stamped on a sandboxed prepare, restart
+   * and recreate. The node opens the catalog's claude-desktop hosts in the VM's
+   * network policy when true, as ordinary egress with no credential.
+   */
+  claudeDesktop: boolean
 }
 
 /** The node's own 202: the command is durably held. */
@@ -1749,6 +1758,7 @@ const lifecycleCommandShape: Shape = {
   cleanup: isTopicResources,
   imageTag: optional(isString),
   mcp: isBoolean,
+  claudeDesktop: isBoolean,
 }
 
 const lifecycleCommandAcceptedShape: Shape = {
