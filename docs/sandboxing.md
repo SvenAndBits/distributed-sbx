@@ -336,9 +336,9 @@ and `integrations.secrets` replace entries with the same path or name. An added 
 entries from the earlier layer. Saving is validated by hubd and conflicting edits must be resolved
 before retrying.
 
-To enable the hub Dockerfile, the hub YAML must explicitly declare `build.dockerfile` and the
-`harnesses` the image installs, and the recipe must not be empty. Each document is limited to 64 KiB
-of UTF-8 text. For example:
+To enable the hub Dockerfile, the hub YAML must explicitly declare `build.dockerfile`, and the
+recipe must not be empty. `harnesses` is optional and names the agents the recipe installs. Each
+document is limited to 64 KiB of UTF-8 text. For example:
 
 ```yaml
 build:

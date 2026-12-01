@@ -3,8 +3,8 @@
 Create a topic on the project. The node builds `.distributed/Dockerfile` with Docker, then boots a
 topic VM with 4 CPUs and 8 GiB of memory. The image extends the default sandbox image with the
 toolchain pinned in `devbox.json` and `devbox.lock`, native build dependencies, and Electron runtime
-libraries. The image installs no agent. Use Claude Desktop, or add an agent to the image and declare
-it in `harnesses`
+libraries. It also installs Claude Code and OpenCode, which `harnesses` declares, so topic terminals
+can run either agent with its brokered login
 ([Sandbox CI toolchains](sandbox-ci-toolchains.md#install-an-agent-in-a-project-image)).
 
 `build.args.BASE_IMAGE` in `.distributed/sandbox.yaml` pins the base image and passes it to the
