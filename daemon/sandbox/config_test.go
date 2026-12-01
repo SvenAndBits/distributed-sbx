@@ -134,9 +134,6 @@ func TestLoadAccepts(t *testing.T) {
 		{"an OAuth service beside a static one", "secrets:\n  services: [opencode, github]\n"},
 		// github-copilot is a login no harness carries, by the exclusion below,
 		// so it is a project's to select exactly as it was before the rule.
-		// A topic that declares no harness selects no login, so the project
-		// may select one itself like any other OAuth service.
-		{"a default-image topic selecting the anthropic login", "secrets:\n  services: [anthropic]\n"},
 		{"the excluded copilot login, selected by the project", "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\nsecrets:\n  services: [github-copilot]\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -169,6 +166,16 @@ func TestLoadRejects(t *testing.T) {
 			"an OpenCode login on a topic that does not declare opencode",
 			"image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [xai]\n",
 			`secrets.services[0]: "xai" is an OpenCode login — declare opencode in harnesses`,
+		},
+		{
+			"the Claude Code login on the default image",
+			"secrets:\n  services: [anthropic]\n",
+			`secrets.services[0]: "anthropic" is the Claude Code login — declare claude-code in harnesses`,
+		},
+		{
+			"the Claude Code login on a topic that declares only opencode",
+			"image: ghcr.io/acme/dev:1\nharnesses: [opencode]\nsecrets:\n  services: [anthropic]\n",
+			`secrets.services[0]: "anthropic" is the Claude Code login — declare claude-code in harnesses`,
 		},
 		{
 			"an OpenCode login on the default image",

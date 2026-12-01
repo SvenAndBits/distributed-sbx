@@ -649,6 +649,11 @@ func (c *Config) validateServices(catalog *Catalog) error {
 		if service.OAuth != nil && service.OAuth.OpenCode != nil && !slices.Contains(c.Harnesses, string(protocol.HarnessOpenCode)) {
 			return fmt.Errorf("secrets.services[%d]: %q is an OpenCode login — declare opencode in harnesses on the project image that installs it, or remove the line", i, name)
 		}
+		// The Claude login is brokered only for a topic that declares Claude
+		// Code (ADR 0062); a declared one already selects it above.
+		if name == "anthropic" {
+			return fmt.Errorf("secrets.services[%d]: %q is the Claude Code login — declare claude-code in harnesses on the project image that installs it, or remove the line", i, name)
+		}
 	}
 	return nil
 }
