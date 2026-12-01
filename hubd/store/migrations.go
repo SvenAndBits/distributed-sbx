@@ -3,8 +3,12 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // The hub's schema, as a list of steps rather than a shape.
@@ -40,6 +44,9 @@ type migration struct {
 	name string
 	// up is the statements, run as one transaction.
 	up string
+	// goUp runs after up in the same transaction, for a step SQL cannot
+	// express. Nil for most steps.
+	goUp func(context.Context, *sql.Tx) error
 }
 
 // migrations is data rather than state: it is written once, here, and only ever
@@ -666,15 +673,19 @@ CREATE TABLE fleet_permits (
 CREATE INDEX fleet_permits_by_machine ON fleet_permits(machine_id);`,
 	},
 	{
-		// IDL 0114. Existing topics keep Claude Desktop's destinations open:
-		// they had them through the default harness pair, so their last boot
-		// counts as one with the switch on and no restart is shown as owed.
+		// IDL 0114. The switch opens no destination a topic did not already
+		// have: an existing topic gets it on, and its last boot counts as
+		// one with it on, only when that boot's stamp composed the
+		// `anthropic` login among its services (a default-image topic that
+		// did not narrow away claude-code, or a custom image that declared
+		// claude-code). Every other booted topic gets it off with its last
+		// boot off, so no restart is shown as owed. A topic that never
+		// booted keeps its creation answer, on.
 		name: "add the per-topic Claude Desktop switch",
 		up: `
 ALTER TABLE topics ADD COLUMN claude_desktop INTEGER NOT NULL DEFAULT 1 CHECK (claude_desktop IN (0, 1));
-ALTER TABLE topics ADD COLUMN create_claude_desktop INTEGER NOT NULL DEFAULT 1 CHECK (create_claude_desktop IN (0, 1));
-UPDATE topic_lifecycles SET applied_sandbox_config = json_set(applied_sandbox_config, '$.claudeDesktop', json('true'))
- WHERE applied_sandbox_config IS NOT NULL;`,
+ALTER TABLE topics ADD COLUMN create_claude_desktop INTEGER NOT NULL DEFAULT 1 CHECK (create_claude_desktop IN (0, 1));`,
+		goUp: claudeDesktopFromAppliedLogins,
 	},
 }
 
@@ -764,6 +775,11 @@ func apply(ctx context.Context, db migrationDB, step int, m migration) error {
 	if _, err := tx.ExecContext(ctx, m.up); err != nil {
 		return fmt.Errorf("%w: migration %d (%s) failed: %w", ErrSchema, step+1, m.name, err)
 	}
+	if m.goUp != nil {
+		if err := m.goUp(ctx, tx); err != nil {
+			return fmt.Errorf("%w: migration %d (%s) failed: %w", ErrSchema, step+1, m.name, err)
+		}
+	}
 
 	// Not a parameter, because a pragma takes none. The value is this loop's
 	// own index into a literal list, so there is nothing here to inject.
@@ -787,4 +803,60 @@ func userVersion(ctx context.Context, db rowQuerier) (int, error) {
 	}
 
 	return version, nil
+}
+
+// claudeDesktopFromAppliedLogins sets the Claude Desktop switch of every booted
+// topic from its applied stamp. Go, not SQL: the stamp's YAML is stored as
+// base64 inside the JSON column, which SQLite cannot decode.
+func claudeDesktopFromAppliedLogins(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, "SELECT topic_id, applied_sandbox_config FROM topic_lifecycles WHERE applied_sandbox_config IS NOT NULL")
+	if err != nil {
+		return fmt.Errorf("read applied sandbox configurations: %w", err)
+	}
+	opened := map[string]bool{}
+	for rows.Next() {
+		var topicID, raw string
+		if err := rows.Scan(&topicID, &raw); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("read applied sandbox configuration: %w", err)
+		}
+		var applied AppliedSandboxConfig
+		if err := json.Unmarshal([]byte(raw), &applied); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("decode applied sandbox configuration of topic %s: %w", topicID, err)
+		}
+		// Disk integrity: a booted topic's applied configuration always
+		// carries its stamp; one without is not guessed at.
+		if applied.Stamp == nil {
+			_ = rows.Close()
+			return fmt.Errorf("applied sandbox configuration of topic %s has no stamp", topicID)
+		}
+		var stamp struct {
+			Secrets struct {
+				Services []string `yaml:"services"`
+			} `yaml:"secrets"`
+		}
+		if err := yaml.Unmarshal(applied.Stamp.YAML, &stamp); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("decode applied stamp of topic %s: %w", topicID, err)
+		}
+		opened[topicID] = slices.Contains(stamp.Secrets.Services, "anthropic")
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("read applied sandbox configurations: %w", err)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read applied sandbox configurations: %w", err)
+	}
+	for topicID, on := range opened {
+		if _, err := tx.ExecContext(ctx, "UPDATE topics SET claude_desktop = ? WHERE id = ?", on, topicID); err != nil {
+			return fmt.Errorf("set Claude Desktop switch of topic %s: %w", topicID, err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE topic_lifecycles SET applied_sandbox_config = json_set(applied_sandbox_config, '$.claudeDesktop', json(?)) WHERE topic_id = ?",
+			map[bool]string{true: "true", false: "false"}[on], topicID); err != nil {
+			return fmt.Errorf("stamp Claude Desktop switch of topic %s: %w", topicID, err)
+		}
+	}
+	return nil
 }

@@ -95,10 +95,11 @@ func TestClaudeDesktopRestartPendingComparesTheLastBoot(t *testing.T) {
 	pending(false)
 }
 
-// TestTheClaudeDesktopMigrationKeepsExistingTopicsOpen: topics from before the
-// switch had the destinations open through the default harness pair, so they
-// get the switch on and a last boot that counts as one with it on.
-func TestTheClaudeDesktopMigrationKeepsExistingTopicsOpen(t *testing.T) {
+// TestTheClaudeDesktopMigrationKeepsWhatEachTopicHadOpen: a booted topic gets
+// the switch on, and its last boot counted as on, only when that boot composed
+// the anthropic login; every other booted topic gets it off with its last boot
+// off. A topic that never booted keeps its creation answer, on.
+func TestTheClaudeDesktopMigrationKeepsWhatEachTopicHadOpen(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "hub.sqlite")
@@ -109,13 +110,42 @@ func TestTheClaudeDesktopMigrationKeepsExistingTopicsOpen(t *testing.T) {
 	if err := apply(ctx, raw, 0, migrations[0]); err != nil {
 		t.Fatal(err)
 	}
+	// Stamps as 1.1.0 composed them: the brokered logins go in front of the
+	// project's own services.
+	stamps := map[string]string{
+		"tpc_default":       "secrets:\n  services: [anthropic, opencode-anthropic, openai, xai, github-copilot]\n",
+		"tpc_opencode":      "harnesses: [opencode]\nsecrets:\n  services: [opencode-anthropic, openai, xai, github-copilot]\n",
+		"tpc_custom_claude": "image: {ref: example.com/claude:1}\nharnesses: [claude-code]\nsecrets:\n  services: [anthropic, github]\n",
+		"tpc_custom_other":  "image: {ref: example.com/other:1}\nharnesses: [opencode]\nsecrets:\n  services: [opencode-anthropic, github]\n",
+	}
+	want := map[string]bool{"tpc_default": true, "tpc_opencode": false, "tpc_custom_claude": true, "tpc_custom_other": false}
+	for id, yamlText := range stamps {
+		applied, err := json.Marshal(AppliedSandboxConfig{
+			Stamp:       &protocol.EffectiveSandboxConfig{YAML: []byte(yamlText)},
+			OperationID: "opn_" + id, ResourceGeneration: 1, BuildKnown: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The 1.1.0 stamp had no claudeDesktop key.
+		var fields map[string]any
+		if err := json.Unmarshal(applied, &fields); err != nil {
+			t.Fatal(err)
+		}
+		delete(fields, "claudeDesktop")
+		if applied, err = json.Marshal(fields); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := raw.ExecContext(ctx, `INSERT INTO topics (id, node_id, name, created_at, create_request_id) VALUES (?, 'nod_1', ?, '2026-11-01T00:00:00Z', ?)`, id, id, "req_"+id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := raw.ExecContext(ctx, `INSERT INTO topic_lifecycles (topic_id, state, generation, revision, applied_sandbox_config) VALUES (?, 'ready', 1, 1, ?)`, id, string(applied)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := raw.ExecContext(ctx, `
-INSERT INTO topics (id, node_id, name, created_at, create_request_id) VALUES
-  ('tpc_booted', 'nod_1', 'booted', '2026-11-01T00:00:00Z', 'req_booted'),
-  ('tpc_new', 'nod_1', 'new', '2026-11-01T00:00:00Z', '');
-INSERT INTO topic_lifecycles (topic_id, state, generation, revision, applied_sandbox_config) VALUES
-  ('tpc_booted', 'ready', 1, 1, '{"stamp":{"yaml":""},"operationId":"opn_1","resourceGeneration":1,"buildKnown":true}'),
-  ('tpc_new', 'preparing', 1, 1, NULL);`); err != nil {
+INSERT INTO topics (id, node_id, name, created_at, create_request_id) VALUES ('tpc_new', 'nod_1', 'new', '2026-11-01T00:00:00Z', '');
+INSERT INTO topic_lifecycles (topic_id, state, generation, revision, applied_sandbox_config) VALUES ('tpc_new', 'preparing', 1, 1, NULL);`); err != nil {
 		t.Fatal(err)
 	}
 	if err := raw.Close(); err != nil {
@@ -123,24 +153,31 @@ INSERT INTO topic_lifecycles (topic_id, state, generation, revision, applied_san
 	}
 
 	s := openAt(t, path)
-	for _, id := range []string{"tpc_booted", "tpc_new"} {
-		if on, err := s.TopicClaudeDesktop(ctx, id); err != nil || !on {
-			t.Fatalf("%s switch after the migration = %t, %v; want on", id, on, err)
+	for id, on := range want {
+		if got, err := s.TopicClaudeDesktop(ctx, id); err != nil || got != on {
+			t.Fatalf("%s switch after the migration = %t, %v; want %t", id, got, err, on)
 		}
 		if pending, err := s.ClaudeDesktopRestartPending(ctx, id); err != nil || pending {
 			t.Fatalf("%s restart pending after the migration = %t, %v; want none", id, pending, err)
 		}
+		applied, err := s.AppliedSandboxConfig(ctx, id)
+		if err != nil || applied == nil || applied.ClaudeDesktop != on || applied.OperationID != "opn_"+id || !applied.BuildKnown ||
+			string(applied.Stamp.YAML) != stamps[id] {
+			t.Fatalf("%s applied configuration after the migration = %+v, %v", id, applied, err)
+		}
 	}
-	applied, err := s.AppliedSandboxConfig(ctx, "tpc_booted")
-	if err != nil || applied == nil || !applied.ClaudeDesktop || applied.OperationID != "opn_1" || !applied.BuildKnown {
-		t.Fatalf("applied configuration after the migration = %+v, %v", applied, err)
+	if on, err := s.TopicClaudeDesktop(ctx, "tpc_new"); err != nil || !on {
+		t.Fatalf("never-booted switch after the migration = %t, %v; want on", on, err)
+	}
+	if pending, err := s.ClaudeDesktopRestartPending(ctx, "tpc_new"); err != nil || pending {
+		t.Fatalf("never-booted restart pending = %t, %v; want none", pending, err)
 	}
 	if applied, err := s.AppliedSandboxConfig(ctx, "tpc_new"); err != nil || applied != nil {
 		t.Fatalf("a topic that never booted gained an applied configuration: %+v, %v", applied, err)
 	}
 	// A creation request from before the switch omitted it, which reads as on.
 	var created bool
-	if err := s.readers.QueryRowContext(ctx, "SELECT create_claude_desktop FROM topics WHERE id='tpc_booted'").Scan(&created); err != nil || !created {
+	if err := s.readers.QueryRowContext(ctx, "SELECT create_claude_desktop FROM topics WHERE id='tpc_opencode'").Scan(&created); err != nil || !created {
 		t.Fatalf("recorded creation answer = %t, %v; want on", created, err)
 	}
 }
