@@ -643,6 +643,12 @@ func (c *Config) validateServices(catalog *Catalog) error {
 		if service.Refused != "" {
 			return fmt.Errorf("secrets.services[%d]: %q cannot be granted to a sandbox: %s", i, name, service.Refused)
 		}
+		// A grant with an OpenCode mapping is seeded into the guest's OpenCode
+		// store, and the node prepares OpenCode in the guest only for a topic
+		// that declares it (ADR 0062).
+		if service.OAuth != nil && service.OAuth.OpenCode != nil && !slices.Contains(c.Harnesses, string(protocol.HarnessOpenCode)) {
+			return fmt.Errorf("secrets.services[%d]: %q is an OpenCode login — declare opencode in harnesses on the project image that installs it, or remove the line", i, name)
+		}
 	}
 	return nil
 }

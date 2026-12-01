@@ -74,8 +74,7 @@ func checkRequirements(present func(tool string) bool) error {
 // harness the project's sandbox.yaml names must have its executable on the
 // guest's PATH, or the declaration is a lie an operator would only discover
 // when starting it. Same shape as checkRequirements — every absent one named at once —
-// and an empty declaration checks nothing, because the default image's
-// contents are the release's to guarantee, not this probe's.
+// and an empty declaration checks nothing: it declares no harness.
 func checkDeclaredHarnesses(
 	declared []string, binaryOf func(name string) (string, bool), present func(tool string) bool,
 ) error {

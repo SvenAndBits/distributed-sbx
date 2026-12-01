@@ -1100,9 +1100,8 @@ type SandboxProbe struct {
 	// words, on a probe that answers Capable false for an eligible project,
 	// which the dialog shows. Empty otherwise.
 	Reason string
-	// Harnesses is the project's declared execution profile: what its custom
-	// image names, or the subset of the default image it narrowed itself to.
-	// Empty means no narrowing of the selected default image's inventory.
+	// Harnesses is the project's declared execution profile: the harnesses its
+	// project image installs. Empty means none.
 	Harnesses []protocol.Harness
 	// Dockerfile is the project's declared Dockerfile path, empty when it
 	// declares none. The dialog needs it to say what creating this topic will
@@ -1584,7 +1583,7 @@ func forcedExclusions(cfg *sandbox.Config) buildctx.Exclusions {
 
 // declaredProfile is the execution profile stamped for this preparation.
 // Read the preparation in hand so a racing reset cannot replace it. An
-// empty list is the original default image inventory, not every known name.
+// empty list declares no harness.
 //
 // Nothing at all for a restart, which built nothing and verified nothing: what
 // it re-read describes the environment a Destroy & recreate would make, and the
@@ -1659,7 +1658,7 @@ func coarsePhase(fine string) string {
 }
 
 // defaultImageRef is the combined default Sandbox image this topic boots: one
-// private repository with every shipped harness installed, on ghcr.io, pulled
+// private repository with no harness installed (ADR 0062), on ghcr.io, pulled
 // with the operator's exact-host ghcr.io credential from Hub Settings. There
 // is no anonymous default pull.
 //
@@ -1746,7 +1745,8 @@ func (n *Node) prepareSandbox(ctx context.Context, topicID, checkout string, pre
 	}
 	// The profile as the project declared it, in its evaluated string form:
 	// what the hub persists is the declaration, and an empty image means the
-	// default (or the build's own product) with the declared harnesses.
+	// default (or the build's own product), and harnesses name what a project
+	// image installs.
 	preparation.declaredImage = image
 
 	// The hub selects approved cloud mappings before static credentials. A
@@ -2495,6 +2495,11 @@ func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64,
 	cfg, err := sandbox.Decode(effective.YAML)
 	if err != nil {
 		return fmt.Errorf("decode stamped sandbox config: %w", err)
+	}
+	// A topic that does not declare opencode has no OpenCode prepared in its
+	// guest (ADR 0062), so the operator's inline document is passed unchanged.
+	if !vm.OpenCodeWork(cfg.Harnesses) {
+		return nil
 	}
 	_, catalog, sentinels, _, _, _, _ := n.sandboxManager()
 	// Preparation mints sentinels for every grant it composes and for nothing

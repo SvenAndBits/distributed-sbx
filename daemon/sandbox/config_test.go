@@ -132,10 +132,6 @@ func TestLoadAccepts(t *testing.T) {
 		// One grant per OAuth service, so two of them is a topic with two
 		// grants rather than a config the runtime cannot express.
 		{"an OAuth service beside a static one", "secrets:\n  services: [opencode, github]\n"},
-		// The logins the harnesses carry are not written here, and a project
-		// that narrows its harnesses may still select what the narrowed-away
-		// one would have brought.
-		{"a narrowed topic selecting another harness's login", "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [xai]\n"},
 		// github-copilot is a login no harness carries, by the exclusion below,
 		// so it is a project's to select exactly as it was before the rule.
 		// A topic that declares no harness selects no login, so the project
@@ -168,6 +164,16 @@ func TestLoadRejects(t *testing.T) {
 			"a service that is not in the catalog",
 			"secrets:\n  services: [github, stripe]\n",
 			`secrets.services[1]: "stripe" is not in the service catalog`,
+		},
+		{
+			"an OpenCode login on a topic that does not declare opencode",
+			"image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [xai]\n",
+			`secrets.services[0]: "xai" is an OpenCode login — declare opencode in harnesses`,
+		},
+		{
+			"an OpenCode login on the default image",
+			"secrets:\n  services: [github-copilot]\n",
+			`secrets.services[0]: "github-copilot" is an OpenCode login — declare opencode in harnesses`,
 		},
 		{
 			"a service listed twice",

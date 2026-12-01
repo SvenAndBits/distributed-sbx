@@ -173,7 +173,7 @@ func TestGitLabSmoke(t *testing.T) {
 		}
 		return []byte(out.Stdout()), nil
 	}
-	if err := vm.Prepare(ctx, guest, cfg, src, nil, vm.OpenCodeWork(cfg.Harnesses, nil), false, progress.report); err != nil {
+	if err := vm.Prepare(ctx, guest, cfg, src, nil, vm.OpenCodeWork(cfg.Harnesses), false, progress.report); err != nil {
 		sandboxdiagnostics.Fail(t, err, observeFailure)
 	}
 	must(`test -f "$HOME/gitlab-topic/README.md"`)

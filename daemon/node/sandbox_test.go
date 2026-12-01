@@ -19,11 +19,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/opencodetest"
 
+	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
 	"github.com/SvenAndBits/distributed-sbx/daemon/node"
 	"github.com/SvenAndBits/distributed-sbx/daemon/oauthgrant"
 	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
@@ -1064,7 +1066,9 @@ func TestPreparationAllowsAHarnessLoginsSupportWithoutInjectingThere(t *testing.
 }
 
 // A default-image topic declares no harness, so neither its preparation nor
-// its Restart composes a login or opens a login's support host.
+// its Restart composes a login or opens a login's support host (ADR 0062). The
+// node host has an OpenCode store and, on macOS, no Claude Keychain item: the
+// topic prepares anyway, because neither is consulted.
 func TestADefaultImageTopicGrantsNoLoginOnPrepareAndRestart(t *testing.T) {
 	t.Parallel()
 	manager := newRecordingSandbox()
@@ -1079,7 +1083,22 @@ func TestADefaultImageTopicGrantsNoLoginOnPrepareAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	grants := opencodeGrantStore(t, "{}")
+	keychain := &missingClaudeKeychain{}
+	grants, err := oauthgrant.NewStore(services, t.TempDir(), keychain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(t.TempDir(), "opencode.db")
+	opencodetest.Store(t, database)
+	var resolved atomic.Int32
+	grants.ResolveOpenCodeDatabase = func(context.Context) (string, error) {
+		resolved.Add(1)
+		return database, nil
+	}
+	grants.ReadOpenCodeBinding = func(context.Context, string) (oauthgrant.OpenCodeBinding, bool, error) {
+		return oauthgrant.OpenCodeBinding{}, false, nil
+	}
+	grants.PersistOpenCodeBinding = func(string, oauthgrant.OpenCodeBinding) error { return nil }
 	n.UseSandbox(manager, services, tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
 	n.UseSandboxOAuth(sentinels, filepath.Join(state, "oauth.sock"), grants, mintStoreAt(t, state))
 
@@ -1104,6 +1123,25 @@ func TestADefaultImageTopicGrantsNoLoginOnPrepareAndRestart(t *testing.T) {
 	awaitCall(t, manager.softResets)
 	awaitPrep(t, n, topic, "ready")
 	assertGrants()
+	if got := resolved.Load(); got != 0 {
+		t.Errorf("the node host's OpenCode store was resolved %d times, want none", got)
+	}
+	if got := keychain.reads.Load(); got != 0 {
+		t.Errorf("the Claude Keychain was read %d times, want none", got)
+	}
+}
+
+// missingClaudeKeychain is a macOS node with no Claude Keychain item: every
+// read fails, and reads are counted.
+type missingClaudeKeychain struct{ reads atomic.Int32 }
+
+func (k *missingClaudeKeychain) ReadNative(claudecredentials.Profile) (claudecredentials.Item, error) {
+	k.reads.Add(1)
+	return claudecredentials.Item{}, errors.New("the Claude Keychain item could not be found")
+}
+
+func (k *missingClaudeKeychain) UpdateOAuth(claudecredentials.Item, map[string]json.RawMessage) error {
+	return errors.New("the Claude Keychain item could not be found")
 }
 
 // TestPreparationGrantsTheRepoServiceWhenListed: a project that explicitly
