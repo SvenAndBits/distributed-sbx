@@ -19,10 +19,22 @@ test('login plugin bundle holds only the guest login', async (t) => {
   })
   assert.ifError(result.error)
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual((await readdir(output)).sort(), ['index.js', 'package.json'])
+  assert.deepEqual((await readdir(output)).sort(), [
+    'THIRD_PARTY_NOTICES.txt',
+    'index.js',
+    'package.json',
+  ])
   const manifest = JSON.parse(await readFile(join(output, 'package.json'), 'utf8'))
   assert.equal(manifest.name, '@distributed/opencode-login')
   assert.deepEqual(manifest.exports, { '.': './index.js' })
+
+  // The notices name what esbuild inlined, with each package's licence text,
+  // and not the OpenCode runtime the guest supplies.
+  const notices = await readFile(join(output, 'THIRD_PARTY_NOTICES.txt'), 'utf8')
+  for (const name of ['@ex-machina/opencode-anthropic-auth', 'zod']) {
+    assert.match(notices, new RegExp(`^${name}@\\S+\\nLicense: MIT\\n\\n--- LICENSE ---\\n`, 'm'))
+  }
+  assert.doesNotMatch(notices, /^@opencode\/plugin@/m)
 
   const bundle = await readFile(join(output, 'index.js'), 'utf8')
   assert.match(bundle, /id: "distributed-login"/)

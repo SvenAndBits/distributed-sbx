@@ -7,6 +7,7 @@ import { defineConfig } from 'vitest/config'
 import manifest from './package.json' with { type: 'json' }
 import { pdfjsAssets } from './vite/pdfjs-assets.ts'
 import { terminalPalette } from './vite/terminal-palette.ts'
+import { thirdPartyNoticesFile } from './vite/third-party-notices.ts'
 
 /**
  * The hub's web app.
@@ -36,7 +37,45 @@ const version = process.env.VERSION || manifest.version
 export default defineConfig({
   base: './',
   define: { __VERSION__: JSON.stringify(version) },
-  plugins: [terminalPalette(), react(), tailwindcss(), pdfjsAssets()],
+  plugins: [
+    terminalPalette(),
+    react(),
+    tailwindcss(),
+    pdfjsAssets(),
+    thirdPartyNoticesFile({
+      title: 'the Distributed hub',
+      // json-schema-library's dependency; its package.json has no `license`
+      // field and its LICENSE file is the MIT licence.
+      declared: { 'valid-url': 'MIT' },
+      // The Tailwind plugin writes its preflight and utilities into the
+      // stylesheet without adding tailwindcss's files to the module graph.
+      packages: ['tailwindcss'],
+      // The fonts and icons are copied into the source tree, not imported from
+      // a package, so their licences are listed here.
+      assets: [
+        { name: 'Public Sans', licence: 'OFL-1.1', file: 'src/fonts/LICENSE-public-sans' },
+        { name: 'JetBrains Mono', licence: 'OFL-1.1', file: 'src/fonts/LICENSE-jetbrains-mono' },
+        {
+          name: 'CaskaydiaMono Nerd Font',
+          licence: 'OFL-1.1',
+          file: 'src/fonts/LICENSE-caskaydia-mono-nf',
+        },
+        {
+          name: 'Mononoki Nerd Font',
+          licence: 'OFL-1.1',
+          file: 'src/fonts/LICENSE-mononoki-nerd-font',
+        },
+        {
+          name: 'Nerd Fonts glyph sets in CaskaydiaMono Nerd Font and Mononoki Nerd Font',
+          licence: 'MIT, OFL-1.1, CC-BY-4.0, Apache-2.0, Unlicense',
+          file: 'src/fonts/LICENSE-nerd-fonts-glyphs',
+        },
+        { name: 'Lucide', licence: 'ISC AND MIT', file: 'src/ui/LICENSE.lucide' },
+        { name: 'Material Icon Theme', licence: 'MIT', file: 'src/ui/file-icons/LICENSE' },
+        { name: 'lucide-animated', licence: 'MIT', file: 'public/lucide-animated-LICENSE.txt' },
+      ],
+    }),
+  ],
   // The terminal palette is one file read by two languages, and it lives with
   // the other things the node and the hub have to agree on exactly. The bundler
   // reads it at build time wherever it is; the dev server refuses to serve
