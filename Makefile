@@ -494,7 +494,7 @@ plugins: $(LOGIN_PLUGIN_MODULES) ## Bundle the guest OpenCode login plugin into 
 # a suite that prepared a VM without the plugin would fail inside the guest,
 # minutes later, saying something else entirely.
 plugins-present:
-	@for bundle in opencode-login/index.js opencode-login/package.json; do \
+	@for bundle in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do \
 	  test -f "$(PLUGIN_DIR)/$$bundle" || { \
 	    echo "$(PLUGIN_DIR)/$$bundle is not there, and this target does not build it."; \
 	    echo "It is esbuild's output over"; \

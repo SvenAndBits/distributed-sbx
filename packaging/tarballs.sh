@@ -61,7 +61,7 @@ stage_node_support() {
 
 	mkdir -p "$into/share/distributed/opencode-login"
 	chmod 0755 "$into/share" "$into/share/distributed" "$into/share/distributed/opencode-login"
-	for bundle in opencode-login/index.js opencode-login/package.json; do
+	for bundle in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do
 		if [ ! -f "$plugins/$bundle" ]; then
 			echo "$plugins/$bundle is missing, and this script will not bundle one." >&2
 			echo "The guest OpenCode login plugin is esbuild's output over" >&2

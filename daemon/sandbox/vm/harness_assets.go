@@ -24,14 +24,15 @@ type OpenCodeLoginFile struct {
 }
 
 // OpenCodeLoginFiles reads the guest's login plugin package: the brokered
-// Anthropic login and nothing else (IDL 0103).
+// Anthropic login and nothing else (IDL 0103), with the notices of the
+// third-party code bundled into it (IDL 0115).
 func OpenCodeLoginFiles() ([]OpenCodeLoginFile, error) {
 	share, err := sharedir.Dir()
 	if err != nil {
 		return nil, fmt.Errorf("locate the OpenCode login plugin: %w", err)
 	}
-	files := make([]OpenCodeLoginFile, 0, 2)
-	for _, name := range []string{"index.js", "package.json"} {
+	files := make([]OpenCodeLoginFile, 0, 3)
+	for _, name := range []string{"index.js", "package.json", "THIRD_PARTY_NOTICES.txt"} {
 		content, err := os.ReadFile(filepath.Join(share, OpenCodeLoginDirectory, name))
 		if err != nil {
 			return nil, fmt.Errorf("read OpenCode login plugin %s: %w", name, err)
@@ -103,7 +104,7 @@ if [ -d "$target" ] && [ ! -L "$target" ]; then
   for entry in "$target"/* "$target"/.[!.]* "$target"/..?*; do
     [ -e "$entry" ] || [ -L "$entry" ] || continue
     case "$(basename "$entry")" in
-      index.js|package.json|oauth-routing.json) [ ! -d "$entry" ] || exit 1 ;;
+      index.js|package.json|THIRD_PARTY_NOTICES.txt|oauth-routing.json) [ ! -d "$entry" ] || exit 1 ;;
       *) printf 'OpenCode package contains an unowned file\n' >&2; exit 1 ;;
     esac
   done

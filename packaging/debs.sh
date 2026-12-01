@@ -118,7 +118,7 @@ for arch in "${architectures[@]}"; do
 	plugins="${PLUGIN_DIR:-bin/share/distributed}"
 	mkdir -p "$staged/share/distributed/opencode-login"
 	chmod 0755 "$staged/share" "$staged/share/distributed" "$staged/share/distributed/opencode-login"
-	for bundle in opencode-login/index.js opencode-login/package.json; do
+	for bundle in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do
 		if [ ! -f "$plugins/$bundle" ]; then
 			echo "$plugins/$bundle is missing, and this script will not bundle one." >&2
 			echo "The guest OpenCode login plugin is esbuild's output over" >&2
