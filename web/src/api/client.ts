@@ -235,6 +235,12 @@ export type Probe =
   /** `detail` is why nothing came back, in the fewest words that are true. */
   | { ok: false; ms: number; detail: string }
 
+/** A topic's Claude Desktop switch, and whether its running sandbox still owes the restart that applies it. */
+export interface TopicClaudeDesktop {
+  enabled: boolean
+  restartPending: boolean
+}
+
 /**
  * What creating a topic takes. An object rather than a parameter list: the
  * facts a create carries are not ordered, and several of them are optional.
@@ -256,6 +262,11 @@ export interface CreateTopic {
    * one the storage settings screen owns.
    */
   docker?: boolean
+  /**
+   * Whether the topic opens the destinations Claude Desktop's own Claude Code
+   * reaches. Absent is on.
+   */
+  claudeDesktop?: boolean
   /**
    * The combined default sandbox image version to pin this topic to, for the
    * whole of its life. Absent takes the current version, which the hub
@@ -520,6 +531,9 @@ export interface HubClient extends MCPClient {
    */
   topicLifecycle(topicId: string): Promise<TopicLifecycle | undefined>
   topicSandboxStorage(topicId: string): Promise<TopicSandboxStorage>
+  /** The topic's Claude Desktop switch; a running sandbox applies a change at its next restart. */
+  topicClaudeDesktop(topicId: string): Promise<TopicClaudeDesktop>
+  setTopicClaudeDesktop(topicId: string, enabled: boolean): Promise<void>
 
   retryGuestRelay(topicId: string, expectedRevision: number): Promise<TopicLifecycle>
   setTopicSandboxStorage(
@@ -1219,6 +1233,7 @@ export function createClient(origin: string, options: ClientOptions = {}): HubCl
       vault,
       fleet,
       docker,
+      claudeDesktop,
       imageTag,
       mcp,
       mcpOverrides,
@@ -1232,6 +1247,7 @@ export function createClient(origin: string, options: ClientOptions = {}): HubCl
         projectId,
         dir,
         docker,
+        claudeDesktop,
         vault,
         fleet,
         imageTag,
@@ -1281,6 +1297,10 @@ export function createClient(origin: string, options: ClientOptions = {}): HubCl
 
     topicSandboxStorage: (topicId) =>
       call<TopicSandboxStorage>(`/topics/${encodeURIComponent(topicId)}/sandbox-storage`),
+    topicClaudeDesktop: (topicId) =>
+      call<TopicClaudeDesktop>(`/topics/${encodeURIComponent(topicId)}/claude-desktop`),
+    setTopicClaudeDesktop: (topicId, enabled) =>
+      put<void>(`/topics/${encodeURIComponent(topicId)}/claude-desktop`, { enabled }),
 
     retryGuestRelay: (topicId, expectedRevision) =>
       post<TopicLifecycle>(`/topics/${encodeURIComponent(topicId)}/relay/retry`, {

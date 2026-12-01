@@ -508,6 +508,28 @@ it('sends the sandbox MCP selection with topic creation', async () => {
   expect(page.created[0]).toMatchObject({ mcp: true, mcpOverrides: {} })
 })
 
+it.each([
+  { turnOff: false, want: true },
+  { turnOff: true, want: false },
+])(
+  'creates with the Claude Desktop switch on by default (turned off: $turnOff)',
+  async ({ turnOff, want }) => {
+    const page = await open({})
+    await settle(() => page.button('Create')?.disabled === false)
+    const toggle = document.querySelector<HTMLElement>(
+      '[role="switch"][aria-labelledby="switch-claude-desktop-label"]',
+    )
+    if (!toggle) throw new Error('Missing Claude Desktop switch')
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    if (turnOff) await act(async () => toggle.click())
+    const create = page.button('Create')
+    if (!create) throw new Error('Missing create button')
+    await act(async () => create.click())
+    await settle(() => page.created.length === 1)
+    expect(page.created[0]).toMatchObject({ claudeDesktop: want })
+  },
+)
+
 it('says why the versions could not be read and creates nothing', async () => {
   const page = await open({ refusal: 'Add a ghcr.io registry credential' })
   // The probe answering is the precondition: Create being disabled then means

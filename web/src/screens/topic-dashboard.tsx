@@ -57,6 +57,7 @@ import { OpenPort } from './open-port.tsx'
 import { type PreparationView, preparationOf, storageOperation } from './operation-progress.tsx'
 import { SandboxHealthStatus } from './sandbox-health.tsx'
 import { type SidebarActions, topicStopped } from './sidebar.tsx'
+import { TopicClaudeDesktop } from './topic-claude-desktop.tsx'
 import { TopicFleet } from './topic-fleet.tsx'
 import { TopicDocker, TopicStorage, useTopicStorage } from './topic-storage.tsx'
 import {
@@ -522,6 +523,11 @@ export function TopicDashboard({
           restartPending={networkPending}
         />
         <TopicMCP key={`mcp/${api.origin}/${view.topic.id}`} api={api} topicId={view.topic.id} />
+        <TopicClaudeDesktop
+          key={`claude-desktop/${api.origin}/${view.topic.id}`}
+          api={api}
+          topicId={view.topic.id}
+        />
         <TopicDocker storage={storage} />
         <TopicStorage storage={storage} />
         {cloudIntegrations ? (

@@ -13,6 +13,9 @@ type topicClaudeDesktop struct {
 	// Enabled opens the destinations Claude Desktop's own Claude Code reaches
 	// at the topic's next boot.
 	Enabled bool `json:"enabled"`
+	// RestartPending is whether the switch differs from the one the topic's
+	// last successful boot applied.
+	RestartPending bool `json:"restartPending"`
 }
 
 // setTopicClaudeDesktopRequest is the body of PUT
@@ -22,17 +25,24 @@ type setTopicClaudeDesktopRequest struct {
 }
 
 func (a *API) showTopicClaudeDesktop(w http.ResponseWriter, r *http.Request) {
-	enabled, err := a.Store.TopicClaudeDesktop(r.Context(), r.PathValue("topicId"))
+	topicID := r.PathValue("topicId")
+	enabled, err := a.Store.TopicClaudeDesktop(r.Context(), topicID)
+	if err != nil {
+		a.claudeDesktopFailure(w, r, err)
+		return
+	}
+	pending, err := a.Store.ClaudeDesktopRestartPending(r.Context(), topicID)
 	if err != nil {
 		a.claudeDesktopFailure(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	auth.WriteJSON(w, http.StatusOK, topicClaudeDesktop{Enabled: enabled})
+	auth.WriteJSON(w, http.StatusOK, topicClaudeDesktop{Enabled: enabled, RestartPending: pending})
 }
 
 // setTopicClaudeDesktop saves the switch. A running sandbox applies it at its
-// next restart; the topic's denials answer reports the restart as owed.
+// next restart; the GET answer and the topic's denials answer report the
+// restart as owed until then.
 func (a *API) setTopicClaudeDesktop(w http.ResponseWriter, r *http.Request) {
 	var req setTopicClaudeDesktopRequest
 	if !readKnownFields(w, r, &req) {

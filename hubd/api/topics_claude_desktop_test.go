@@ -76,8 +76,13 @@ func TestTopicClaudeDesktopChangeIsOwedARestart(t *testing.T) {
 	h.settle(node.record.ID, topicID, accepted.Lifecycle.Operation.ID, accepted.Lifecycle.Operation.Generation)
 	pending := func(want bool) {
 		t.Helper()
-		if got, err := h.store.ClaudeDesktopRestartPending(t.Context(), topicID); err != nil || got != want {
-			t.Fatalf("restart pending = %t, %v; want %t", got, err, want)
+		var shown struct {
+			Enabled        bool `json:"enabled"`
+			RestartPending bool `json:"restartPending"`
+		}
+		h.call(http.MethodGet, "/api/topics/"+topicID+"/claude-desktop", nil, http.StatusOK, &shown)
+		if shown.RestartPending != want {
+			t.Fatalf("restart pending = %+v; want %t", shown, want)
 		}
 	}
 	pending(false)
