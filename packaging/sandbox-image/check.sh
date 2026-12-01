@@ -61,6 +61,14 @@ if [ -n "$duplicates" ]; then
   echo "versions file lists a component more than once: $duplicates" >&2
   exit 1
 fi
+# Every installed Debian package with its source package and version, which is
+# what the source of a published image is fetched by (README.md, Licences and
+# source).
+test "$(cut -f1 /etc/distributed-sandbox/packages)" = "$(dpkg-query -W -f='${binary:Package}\n')"
+if awk -F'\t' 'NF != 4 || $3 == "" || $4 == ""' /etc/distributed-sandbox/packages | grep -q .; then
+  echo 'packages manifest has a line without a source package and version' >&2
+  exit 1
+fi
 # The image's prompt: the file is there, starship 1.22 renders it without a
 # warning (a missing file is silently the stock prompt, so the file is asked
 # for by name), and a login shell of each kind draws it on a real PTY —
@@ -180,3 +188,7 @@ esac
 systemctl --root=/ unmask docker.service docker.socket containerd.service
 systemd-analyze verify docker.service docker.socket containerd.service distributed-docker-storage.service
 ROOT_CHECK
+# The licence and source labels (README.md, Licences and source).
+test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.source"}}' "$candidate")" = \
+  https://github.com/SvenAndBits/distributed-sbx
+test -n "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$candidate")"

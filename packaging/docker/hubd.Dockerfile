@@ -44,9 +44,15 @@ RUN packaging/third-party-notices.sh /out/THIRD_PARTY_NOTICES /out/distributed-h
 
 FROM debian:trixie-slim
 
+# Every installed Debian package with the source package and version it was
+# built from: what the source of a published image is fetched by
+# (docs/releasing.md, Licences and source of the images).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d /usr/share/doc/distributed-hubd \
+    && dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' \
+       > /usr/share/doc/distributed-hubd/packages
 
 # Keep the persisted volume's numeric owner unchanged across image upgrades.
 RUN groupadd --gid 65532 distributed-hub \
@@ -57,6 +63,13 @@ RUN groupadd --gid 65532 distributed-hub \
 # update: the tag it was pulled by can be `latest`.
 ARG VERSION=dev
 LABEL org.opencontainers.image.version=${VERSION}
+
+# The licence of distributed-hubd; the Go modules and Debian packages in the
+# image keep their own (docs/releasing.md, Licences and source of the images).
+# The repository's licence change edits this value and the same label in
+# packaging/sandbox-image/Dockerfile.
+LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary" \
+      org.opencontainers.image.source="https://github.com/SvenAndBits/distributed-sbx"
 
 COPY --from=build /out/distributed-hubd /distributed-hubd
 COPY --from=build /out/THIRD_PARTY_NOTICES /usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES

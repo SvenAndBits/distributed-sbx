@@ -117,3 +117,16 @@ amd64; Linux arm64 is built and statically verified only.
 
 Node updates do not rewrite existing guest roots. To move a topic to a rebuilt image, export the
 data you need and recreate the topic.
+
+## Licences and source
+
+The image carries the labels `org.opencontainers.image.source`, the repository, and
+`org.opencontainers.image.licenses`, the licence of distributed-sbx's own files in it. The Debian
+packages and downloaded tools keep their own licences; each Debian package's is in
+`/usr/share/doc/<package>/copyright`.
+
+The build records every installed Debian package with its version, source package and source version
+in `/etc/distributed-sandbox/packages`, and `check.sh` fails when that list differs from what is
+installed. The source of a package in a published image is fetched by its source package and source
+version from Debian, with `apt-get source` or from `snapshot.debian.org`
+([releasing](../../docs/releasing.md#licences-and-source-of-the-images)).

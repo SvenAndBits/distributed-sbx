@@ -391,8 +391,8 @@ io.github.svenandbits.distributed-sbx.managed=hubd`. `install` does not start hu
 the hubd image has no data-encryption key unless `DISTRIBUTED_HUB_DEK` names a key file, and the
 doctor installs hubd only where the TPM or the Keychain holds that key.
 
-The hub's image is the binary and nothing else — no shell, no package manager, and an unprivileged
-user. It listens on 29300 inside the container, and its password goes to the log on the first start.
+The hub's image is the binary on a Debian slim base, run as an unprivileged user. It listens on
+29300 inside the container, and its password goes to the log on the first start.
 
 ```sh
 docker run -d --name distributed-hubd -p 127.0.0.1:29300:29300 \
@@ -403,7 +403,7 @@ docker logs distributed-hubd | grep 'shown once'
 ```
 
 If that line has already scrolled away, set a new one against the same volume rather than starting
-over. The `ENTRYPOINT` takes a verb, so this works on an image with no shell in it:
+over. The `ENTRYPOINT` takes a verb:
 
 ```sh
 docker stop distributed-hubd

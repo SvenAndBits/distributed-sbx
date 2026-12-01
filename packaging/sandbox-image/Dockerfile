@@ -232,6 +232,12 @@ RUN mkdir -p /etc/distributed-sandbox \
   } > /etc/distributed-sandbox/versions \
   && cat /etc/distributed-sandbox/versions
 
+# Every installed Debian package with the source package and version it was
+# built from: what the source of a published image is fetched by
+# (packaging/sandbox-image/README.md, Licences and source).
+RUN dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' \
+  > /etc/distributed-sandbox/packages
+
 # The non-root user the contract's home-rooted preparation depends on. 1000,
 # because it is the uid the runtime's own images use and nothing about this
 # image should be the first to differ.
@@ -242,3 +248,10 @@ RUN mkdir -p /etc/distributed-sandbox \
 RUN useradd --create-home --uid 1000 --shell /bin/bash --groups docker --password '*' agent
 USER agent
 WORKDIR /home/agent
+
+# The licence of distributed-sbx's own files in this image. The Debian packages
+# and the tools installed above keep their own licences (README.md, Licences
+# and source). The repository's licence change edits this value and the same
+# label in packaging/docker/hubd.Dockerfile.
+LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary" \
+  org.opencontainers.image.source="https://github.com/SvenAndBits/distributed-sbx"
