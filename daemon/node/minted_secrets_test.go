@@ -594,6 +594,7 @@ func TestASecretApprovedAfterTheBootIsNotAddedToTheRunningVM(t *testing.T) {
 // composed: a name this topic will never hold takes nothing, so the login is
 // brokered as usual and there is no warning about a secret that is not there.
 const loginClaimingProject = `
+image: ghcr.io/acme/dev:1
 harnesses: [claude-code]
 secrets:
   allow:
