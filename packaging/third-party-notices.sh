@@ -50,8 +50,17 @@ classify() {
 	if [[ $text == *"permission is hereby granted, free of charge, to any person obtaining a copy"* ]]; then echo MIT; fi
 	if [[ $text =~ permission\ to\ use,\ copy,\ modify,\ and(/or)?\ distribute\ this\ software\ for\ any\ purpose\ with\ or\ without\ fee ]]; then echo ISC; fi
 	if [[ $text == *"redistribution and use in source and binary forms"* ]]; then
-		if [[ $text == *"endorse or promote"* ]]; then echo BSD-3-Clause; else echo BSD-2-Clause; fi
+		if [[ $text == *"advertising materials mentioning features or use of this software"* ]]; then
+			echo BSD-4-Clause
+		elif [[ $text == *"endorse or promote"* ]]; then
+			echo BSD-3-Clause
+		else
+			echo BSD-2-Clause
+		fi
 	fi
+	# Restrictions added to a permissive text, which the matches above do not see.
+	if [[ $text == *"commons clause"* ]]; then echo Commons-Clause; fi
+	if [[ $text == *"shall be used for good, not evil"* ]]; then echo JSON; fi
 	if [[ $text =~ mozilla\ public\ license,?\ (version\ )?2\.0 ]]; then echo MPL-2.0; fi
 	if [[ $text == *"gnu affero general public license"* ]]; then echo AGPL; fi
 	if [[ $text == *"gnu lesser general public license"* || $text == *"gnu library general public license"* ]]; then echo LGPL; fi
