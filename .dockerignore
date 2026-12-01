@@ -10,8 +10,6 @@
 packaging/*
 !packaging/devbox
 !packaging/devbox/**
-!packaging/opencode
-!packaging/opencode/install.sh
 !packaging/sandbox-image
 !packaging/sandbox-image/rootfs
 !packaging/sandbox-image/rootfs/**

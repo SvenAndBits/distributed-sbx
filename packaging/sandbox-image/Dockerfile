@@ -1,34 +1,25 @@
-# The combined default Sandbox image: a neutral pinned Debian base with the
-# supported installers for every shipped harness — Claude Code and OpenCode —
-# published privately to ghcr.io/svenandbits/distributed-sandbox and pulled
+# The default Sandbox image: a neutral pinned Debian base with the userland the
+# image contract names and no agent. Claude Code and OpenCode are not installed
+# here; a project image that wants one installs it and declares it in
+# `harnesses` (docs/adr/0062-ship-no-agent-in-the-default-sandbox-image.md).
+# Published privately to ghcr.io/svenandbits/distributed-sandbox and pulled
 # with the operator's exact-host ghcr.io credential.
 #
 # The strict image contract (daemon/sandbox/vm/layer.go, on the sandbox
 # branch until the feature lands on main) is the recipe's
-# checklist: `sh`, Git >=2.34, OpenSSH >=9.9 and `gh` on PATH, the `claude` and `opencode`
-# binaries on PATH, and a non-root user with a home — preparation roots the
-# clone and every seed in that home, and 5.x shipped a release whose only
-# tested images ran as root.
+# checklist: `sh`, Git >=2.34, OpenSSH >=9.9 and `gh` on PATH, and a non-root
+# user with a home — preparation roots the clone and every seed in that home,
+# and 5.x shipped a release whose only tested images ran as root.
 #
-# The base is pinned by digest, not by a tag somebody can move. The harness
-# Claude installer resolves its current version; OpenCode is pinned to the native
-# V2 baseline. Versions are recorded in the image at
-# /etc/distributed-sandbox/versions and again as OCI labels by the publish
-# workflow. An exact published tag is immutable; `latest` moves.
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS opencode
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
-  && rm -rf /var/lib/apt/lists/*
-COPY packaging/opencode/install.sh /tmp/install-opencode.sh
-RUN bash /tmp/install-opencode.sh /usr/local/bin/opencode
-
+# The base is pinned by digest, not by a tag somebody can move. Resolved
+# versions are recorded in the image at /etc/distributed-sandbox/versions.
+# An exact published tag is immutable; `latest` moves.
 FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
-COPY --from=opencode /usr/local/bin/opencode /usr/local/bin/opencode
-
 # distributed-sbx-owned tools arrive on the node's read-only guest layer. Project
 # images supply gcloud/Terraform themselves; neither is installed here.
 ENV PATH="/opt/distributed/bin:${PATH}"
 
-# The userland the contract names, plus what the installers themselves need:
+# The userland the contract names, plus what the downloads below need:
 # curl and certificates fetch them; unzip supports project archives. gh comes
 # from GitHub's own apt repository — the distribution's is years behind.
 #
@@ -144,14 +135,8 @@ RUN case "$(dpkg --print-architecture)" in \
   && install -m 0755 "/tmp/nu-$NU_VERSION-$triple/nu" /usr/local/bin/nu \
   && rm -rf "/tmp/$archive" "/tmp/nu-$NU_VERSION-$triple"
 
-# The harness binaries land on the system PATH, installed once as root, so
-# they are the image's and not any one user's — a home-relative install would
-# vanish under the non-root user preparation actually runs as.
+# bash with pipefail for the steps below, which read answers with `<<<`.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN curl -fsSL https://claude.ai/install.sh | bash \
-  && install -m 0755 /root/.local/bin/claude /usr/local/bin/claude \
-  && rm -rf /root/.local /root/.claude* \
-  && test "$(opencode --version)" = "opencode v2.2.6"
 
 # rootfs carries /etc/skel too, so it lands before the user below is created.
 COPY packaging/sandbox-image/rootfs/ /
@@ -175,19 +160,19 @@ RUN printf '\n# The distributed-sbx prompt and checkout environment.\nexport STA
 
 # What this build resolved, recorded where a shell inside the guest can read
 # it back. The publish workflow reads the same file into the OCI labels.
-# Each harness answers for itself here — a binary that installed but cannot
+# Each tool answers for itself here — a binary that installed but cannot
 # run fails the build now, not a guest terminal later — and an empty answer is
 # a failed build too.
 #
 # Each answer is captured whole and its first line read off it, rather than
 # piped into `head -1`. Under the pipefail SHELL above that pipeline reports
 # its own writer's death: head leaves as soon as it has the line and closes the
-# pipe, a harness still writing dies of SIGPIPE, and pipefail fails the image
-# build over a version string the harness printed perfectly well.
+# pipe, a tool still writing dies of SIGPIPE, and pipefail fails the image
+# build over a version string the tool printed perfectly well.
 #
 # `read` also trims whitespace around the line, which `head -1` did not. That
 # is wanted here rather than tolerated: this file becomes OCI labels, and a
-# label is not the place to carry a harness's padding.
+# label is not the place to carry a tool's padding.
 #
 # Hoisting gh out of the `echo` is the one behaviour change here. Inside
 # `echo "gh=$(gh --version | head -1)"` its exit status reached nothing, so a
@@ -195,8 +180,6 @@ RUN printf '\n# The distributed-sbx prompt and checkout environment.\nexport STA
 # comment above says this block exists to catch, in the one binary on the
 # contract it was not catching it for. In the chain it fails the build.
 RUN mkdir -p /etc/distributed-sandbox \
-  && claude_answer="$(claude --version)" \
-  && opencode_answer="$(opencode --version)" \
   && gh_answer="$(gh --version)" \
   && glab_answer="$(glab --version)" \
   && buildx_answer="$(docker buildx version)" \
@@ -206,17 +189,12 @@ RUN mkdir -p /etc/distributed-sandbox \
   && starship_answer="$(starship --version)" \
   && ssh_answer="$(ssh -V 2>&1)" \
   && bwrap_answer="$(bwrap --version)" \
-  && read -r claude_version <<<"$claude_answer" \
-  && read -r opencode_version <<<"$opencode_answer" \
   && read -r gh_version <<<"$gh_answer" \
   && read -r glab_version <<<"$glab_answer" \
   && read -r starship_version <<<"$starship_answer" \
-  && test -n "$claude_version" && test -n "$opencode_version" \
   && test -n "$glab_version" \
   && test -n "$fish_answer" && test -n "$zsh_answer" && test -n "$nu_answer" && test -n "$starship_version" \
   && { \
-    echo "claude-code=$claude_version"; \
-    echo "opencode=$opencode_version"; \
     echo "gh=$gh_version"; \
     echo "glab=$glab_version"; \
     echo "docker-buildx-plugin=$buildx_answer"; \

@@ -1,8 +1,3 @@
-FROM alpine:3.24.4 AS opencode
-RUN apk add --no-cache bash ca-certificates curl libstdc++
-COPY packaging/opencode/install.sh /tmp/install-opencode.sh
-RUN bash /tmp/install-opencode.sh /usr/local/bin/opencode
-
 FROM alpine/git:2.54.0
 RUN apk add --no-cache ca-certificates openssl curl busybox-extras python3 py3-requests nodejs libstdc++ github-cli
 # Real GitLab CLI traffic exercises HTTPS placeholder substitution in the VM.
@@ -17,7 +12,3 @@ RUN set -eu; \
     tar -xzf /tmp/glab.tar.gz -C /usr/local bin/glab; \
     rm /tmp/glab.tar.gz; \
     glab --version
-# Preparation checks the native version even when the project does not narrow
-# its harnesses. Carry the real musl CLI so the smoke exercises that contract.
-COPY --from=opencode /usr/local/bin/opencode /usr/local/bin/opencode
-RUN test "$(opencode --version)" = "opencode v2.2.6"
