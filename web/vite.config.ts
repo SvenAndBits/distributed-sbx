@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 import manifest from './package.json' with { type: 'json' }
-import { pdfjsAssets } from './vite/pdfjs-assets.ts'
+import { pdfjsAssetLicences, pdfjsAssets } from './vite/pdfjs-assets.ts'
 import { terminalPalette } from './vite/terminal-palette.ts'
 import { thirdPartyNoticesFile } from './vite/third-party-notices.ts'
 
@@ -73,6 +73,8 @@ export default defineConfig({
         { name: 'Lucide', licence: 'ISC AND MIT', file: 'src/ui/LICENSE.lucide' },
         { name: 'Material Icon Theme', licence: 'MIT', file: 'src/ui/file-icons/LICENSE' },
         { name: 'lucide-animated', licence: 'MIT', file: 'public/lucide-animated-LICENSE.txt' },
+        // pdfjsAssets copies these from pdfjs-dist beside the bundle.
+        ...pdfjsAssetLicences(),
       ],
     }),
   ],

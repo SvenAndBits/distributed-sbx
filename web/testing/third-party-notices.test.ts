@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import manifest from '../package.json' with { type: 'json' }
+import { PDFJS_ASSET_LICENCES, pdfjsAssetLicences } from '../vite/pdfjs-assets.ts'
 import {
   chooseLicence,
   NOTICES_FILE,
@@ -85,6 +86,48 @@ describe('the notices of a bundle', () => {
   })
 })
 
+describe('the pdf.js asset licences', () => {
+  const root = mkdtempSync(join(tmpdir(), 'distributed-pdfjs-'))
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '1.0.0' }))
+  for (const [directory, files] of Object.entries({
+    fonts: ['a.ttf', 'LICENSE_A', 'LICENSE_B'],
+    maps: ['b.bcmap'],
+    wasm: ['c.wasm', 'LICENSE_QUICKJS'],
+  })) {
+    mkdirSync(join(root, directory))
+    for (const file of files) writeFileSync(join(root, directory, file), '')
+  }
+
+  it('fails on a folder without an entry, a missing file and an undeclared licence file', () => {
+    const declared = {
+      fonts: [{ name: 'A', licence: 'MIT', file: 'LICENSE_A' }],
+      wasm: [{ name: 'C', licence: 'MIT', file: 'LICENSE_C' }],
+    }
+    expect(() => pdfjsAssetLicences(['fonts', 'maps', 'wasm'], declared, root)).toThrow(
+      [
+        'pdf.js asset licences:',
+        '  fonts/LICENSE_B: licence file without a declared entry',
+        '  maps: no declared licence',
+        '  wasm/LICENSE_C: missing',
+      ].join('\n'),
+    )
+  })
+
+  it('names each group with the pdf.js version and its folder', () => {
+    const declared = {
+      fonts: [
+        { name: 'A', licence: 'MIT', file: 'LICENSE_A' },
+        { name: 'B', licence: 'MIT', file: 'LICENSE_B' },
+      ],
+    }
+    expect(pdfjsAssetLicences(['fonts'], declared, root).map(({ name }) => name)).toEqual([
+      'pdf.js 1.0.0 fonts: A',
+      'pdf.js 1.0.0 fonts: B',
+    ])
+  })
+})
+
 describe('the built hub bundle', () => {
   const outDir = mkdtempSync(join(tmpdir(), 'distributed-web-build-'))
   let notices = ''
@@ -122,5 +165,25 @@ describe('the built hub bundle', () => {
       'src/ui/file-icons/LICENSE',
     ])
       expect(notices).toContain(readFileSync(join(web, file), 'utf8').trim())
+  })
+
+  it('carries the licence of every pdf.js asset folder it ships', () => {
+    const shipped = readdirSync(join(outDir, 'pdfjs'))
+    expect(shipped.sort()).toEqual(Object.keys(PDFJS_ASSET_LICENCES).sort())
+    for (const directory of shipped)
+      for (const { file, licence } of PDFJS_ASSET_LICENCES[directory] ?? []) {
+        expect(notices).toMatch(
+          new RegExp(
+            `^pdf\\.js \\S+ ${directory}: .*\nLicense: ${licence.replace(/[.()]/g, '\\$&')}$`,
+            'm',
+          ),
+        )
+        expect(notices).toContain(
+          readFileSync(join(outDir, 'pdfjs', directory, file), 'utf8').trim(),
+        )
+      }
+    expect(notices).toMatch(
+      /^pdf\.js \S+ standard_fonts: Liberation Sans\nLicense: GNU General Public License v\.2 with the exceptions/m,
+    )
   })
 })
