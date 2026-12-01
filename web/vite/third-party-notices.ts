@@ -151,8 +151,12 @@ export function thirdPartyNotices(options: NoticesOptions): string {
   }
 
   const fromBuild = createRequire(join(process.cwd(), 'package.json'))
-  for (const name of options.packages ?? [])
-    roots.add(dirname(fromBuild.resolve(`${name}/package.json`)))
+  // Through the package's entry point: not every package exports its package.json.
+  for (const name of options.packages ?? []) {
+    const root = packageRoot(fromBuild.resolve(name))
+    if (root === undefined) problems.push(`${name}: not resolved inside node_modules`)
+    else roots.add(root)
+  }
 
   const packages = new Map<string, BundledPackage>()
   for (const root of roots) {

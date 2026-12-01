@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { FuseState, getCurrentFuseWire } from '@electron/fuses'
-
+import manifest from '../package.json' with { type: 'json' }
 import { fuseConfig } from './fuses.mjs'
 import { verifyLinuxProtocol, verifyMacProtocol } from './protocol-metadata.mjs'
 
@@ -40,8 +40,9 @@ function verifySignature(app) {
 
 // The licence material the app has to carry: Electron's and Chromium's own,
 // which electron-builder copies from Electron's release, and the hub bundle's
-// third-party notices with the font and icon licences in them. `top` holds
-// Electron's files, `resources` the app's resources.
+// third-party notices with the font and icon licences in them, and the notices
+// of the npm packages in app.asar. `top` holds Electron's files, `resources` the
+// app's resources.
 function verifyLicences(top, resources) {
   for (const file of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) {
     if (!existsSync(path.join(top, file))) throw new Error(`the packaged app has no ${file}`)
@@ -51,6 +52,13 @@ function verifyLicences(top, resources) {
   const text = readFileSync(notices, 'utf8')
   for (const name of ['Public Sans', 'Nerd Fonts glyph sets', 'Lucide', 'Material Icon Theme']) {
     if (!text.includes(`\n${name}`)) throw new Error(`the packaged app's notices omit ${name}`)
+  }
+  const appNotices = path.join(resources, 'THIRD_PARTY_NOTICES.txt')
+  if (!existsSync(appNotices)) throw new Error('the packaged app has no THIRD_PARTY_NOTICES.txt')
+  const appText = readFileSync(appNotices, 'utf8')
+  for (const name of Object.keys(manifest.dependencies)) {
+    if (!appText.includes(`\n${name}@`))
+      throw new Error(`the packaged app's THIRD_PARTY_NOTICES.txt omits ${name}`)
   }
 }
 
