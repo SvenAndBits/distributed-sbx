@@ -1,7 +1,9 @@
 package sandbox
 
 import (
+	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -11,8 +13,8 @@ func TestDefaultCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the embedded catalog must load: %v", err)
 	}
-	if len(cat.Services) != 10 {
-		t.Errorf("the embedded catalog has %d services; want ten", len(cat.Services))
+	if len(cat.Services) != 11 {
+		t.Errorf("the embedded catalog has %d services; want eleven", len(cat.Services))
 	}
 	standard := Fields{Access: "access_token", Refresh: "refresh_token"}
 	for _, tc := range []struct {
@@ -191,6 +193,53 @@ func TestDefaultCatalog(t *testing.T) {
 	}
 }
 
+// TestClaudeDesktopIsNetworkOnlyAndOpensTheClaudeLoginsHosts pins the
+// provisional destination list (IDL 0114): the hosts the anthropic login opens
+// for a topic that declares claude-code, as ordinary egress with no credential.
+func TestClaudeDesktopIsNetworkOnlyAndOpensTheClaudeLoginsHosts(t *testing.T) {
+	cat, err := DefaultCatalog()
+	if err != nil {
+		t.Fatalf("the embedded catalog must load: %v", err)
+	}
+	svc, ok := cat.Services[ClaudeDesktopService]
+	if !ok {
+		t.Fatalf("%s is missing from the embedded catalog", ClaudeDesktopService)
+	}
+	if svc.Static != nil || svc.OAuth != nil || svc.Refused != "" {
+		t.Fatalf("%s must carry no credential: %+v", ClaudeDesktopService, svc)
+	}
+	anthropic := cat.Services["anthropic"]
+	want := slices.Clone(anthropic.Network.Allow)
+	for _, inject := range anthropic.OAuth.Inject {
+		want = append(want, inject.Domain)
+	}
+	for _, endpoint := range anthropic.OAuth.Endpoints() {
+		parsed, err := url.Parse(endpoint)
+		if err != nil {
+			t.Fatalf("anthropic endpoint %q: %v", endpoint, err)
+		}
+		want = append(want, parsed.Host)
+	}
+	slices.Sort(want)
+	want = slices.Compact(want)
+	got, err := cat.ClaudeDesktopHosts()
+	if err != nil {
+		t.Fatalf("ClaudeDesktopHosts: %v", err)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("claude-desktop hosts = %v; want the anthropic login's %v", got, want)
+	}
+}
+
+// TestClaudeDesktopHostsFailWithoutTheEntry: a switch that is on and finds no
+// hosts fails rather than booting a guest that silently lacks them.
+func TestClaudeDesktopHostsFailWithoutTheEntry(t *testing.T) {
+	if _, err := (&Catalog{Services: map[string]Service{}}).ClaudeDesktopHosts(); err == nil {
+		t.Fatal("a catalog without the claude-desktop entry must not answer hosts")
+	}
+}
+
 // TestGitHubCopilotIsTheNoRefreshFlavor: the catalog says "this provider issues
 // nothing to refresh with" by naming one response field in both roles, and the
 // only thing in Go that reads that is NoRefresh. Asserted here so the entry and
@@ -301,9 +350,9 @@ func TestCatalogDocumentRejects(t *testing.T) {
 			`scopes: "refresh" is the refresh key`,
 		},
 		{
-			"neither static, oauth nor refused",
+			"neither static, oauth, refused nor network-only",
 			"services:\n  acme: {}\n",
-			"services.acme: is neither static, oauth nor refused",
+			"services.acme: is neither static, oauth, refused nor network-only",
 		},
 		{
 			"a refused service that also carries a credential",

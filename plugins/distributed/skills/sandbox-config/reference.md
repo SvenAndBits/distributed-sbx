@@ -162,7 +162,8 @@ every collision.
   declared secret: its catalogued env name, valued from `sources`, substituted toward its catalogued
   domains. `github` is the exception: its value is the per-repository token the node holds. An oauth
   service a declared harness signs in through is refused here, and so is a login whose harness is
-  not declared. A refused catalog entry fails with its reason.
+  not declared. A refused catalog entry fails with its reason. `claude-desktop` grants no credential
+  and is refused here; the topic's Claude Desktop switch opens its hosts.
 - `secrets.allow`: map of placeholder name (`^[A-Za-z_][A-Za-z0-9_]*$`) to a non-empty list of
   hosts. The VM sees a placeholder; the node substitutes the value on requests to these hosts. A
   name a selected service also provides is refused: one name, one source.

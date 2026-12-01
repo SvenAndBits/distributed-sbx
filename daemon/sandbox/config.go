@@ -643,6 +643,11 @@ func (c *Config) validateServices(catalog *Catalog) error {
 		if service.Refused != "" {
 			return fmt.Errorf("secrets.services[%d]: %q cannot be granted to a sandbox: %s", i, name, service.Refused)
 		}
+		// A network-only entry grants no credential, and composeGrants composes
+		// only credentials; its hosts are opened by the topic's switch.
+		if service.Static == nil && service.OAuth == nil {
+			return fmt.Errorf("secrets.services[%d]: %q grants no credential — the topic's Claude Desktop switch opens its hosts; remove the line", i, name)
+		}
 		// A grant with an OpenCode mapping is seeded into the guest's OpenCode
 		// store, and the node prepares OpenCode in the guest only for a topic
 		// that declares it (ADR 0062).

@@ -193,6 +193,11 @@ func TestLoadRejects(t *testing.T) {
 			`secrets.services[0]: "amazon-bedrock" cannot be granted to a sandbox: Bedrock signs each request body with SigV4`,
 		},
 		{
+			"the network-only Claude Desktop entry",
+			"secrets:\n  services: [claude-desktop]\n",
+			`secrets.services[0]: "claude-desktop" grants no credential — the topic's Claude Desktop switch opens its hosts`,
+		},
+		{
 			"a secret allowed nowhere",
 			"secrets:\n  allow:\n    STRIPE_TEST_KEY: []\n",
 			"secrets.allow[STRIPE_TEST_KEY]: no hosts",
