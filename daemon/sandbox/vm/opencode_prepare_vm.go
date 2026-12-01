@@ -26,7 +26,8 @@ func RefreshOpenCodeGuestGrants(ctx context.Context, sb *microsandbox.Sandbox, g
 // seedOpenCodeGuest runs the guest initializer (opencode-seed), which has
 // OpenCode create or migrate its store, validates it and seeds grants'
 // credentials; configure also writes the guest configuration and routing.
-// Callers run it only for a topic with OpenCode work.
+// Callers run it only for a topic with OpenCode work, after the declared-harness
+// check found opencode on the guest's PATH.
 func seedOpenCodeGuest(ctx context.Context, sb *microsandbox.Sandbox, grants []sandbox.OAuthGrant, configure, hubMCP bool) error {
 	request := OpenCodeGuestRequest{Configure: configure, HubMCP: hubMCP, Seeds: []OpenCodeSeed{}}
 	for _, grant := range grants {
@@ -38,17 +39,6 @@ func seedOpenCodeGuest(ctx context.Context, sb *microsandbox.Sandbox, grants []s
 			return err
 		}
 		request.Seeds = append(request.Seeds, seed)
-	}
-	// A guest without OpenCode does not acquire its database during preparation.
-	present, err := sb.Shell(ctx, "command -v opencode >/dev/null 2>&1")
-	if err != nil {
-		return errors.New("probe guest OpenCode executable failed")
-	}
-	if present.ExitCode() != 0 {
-		if len(request.Seeds) != 0 {
-			return errors.New("OpenCode OAuth grant requires a guest OpenCode executable")
-		}
-		return nil
 	}
 	// Version handling: an unsupported OpenCode fails before any command opens
 	// or writes its store.
@@ -189,8 +179,8 @@ func guestOpenCodeCommandFailure(command string, code int, stdout, stderr string
 }
 
 // guestOpenCodeConfigDir answers the guest OpenCode's native configuration
-// directory, or "" when the guest has no opencode on its PATH. An unsupported
-// opencode is an error.
+// directory. A guest without opencode on its PATH, or with an unsupported
+// one, is an error.
 func guestOpenCodeConfigDir(ctx context.Context, sb *microsandbox.Sandbox) (string, error) {
 	out, err := sb.Exec(ctx, LayerBinary, []string{"opencode-seed", "--config-dir"})
 	if err != nil {
@@ -200,9 +190,6 @@ func guestOpenCodeConfigDir(ctx context.Context, sb *microsandbox.Sandbox) (stri
 		return "", guestOpenCodeCommandFailure("guest OpenCode initializer", out.ExitCode(), out.Stdout(), out.Stderr())
 	}
 	dir := out.Stdout()
-	if dir == "" {
-		return "", nil
-	}
 	if !strings.HasPrefix(dir, "/") || strings.ContainsAny(dir, "\n\x00") {
 		return "", errors.New("invalid guest OpenCode native configuration directory")
 	}

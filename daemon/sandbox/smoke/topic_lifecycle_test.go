@@ -526,7 +526,7 @@ func (m *snapshotManager) Prepare(ctx context.Context, topic string, generation 
 		src.WorkDir = path.Base(checkout)
 		src.Placeholder = secret.Placeholder()
 	}
-	return vm.Prepare(ctx, sb, cfg, src, oauth, vm.OpenCodeWork(cfg.Harnesses, oauth), hubMCP, report)
+	return vm.Prepare(ctx, sb, cfg, src, oauth, vm.OpenCodeWork(cfg.Harnesses), hubMCP, report)
 }
 
 func (m *snapshotManager) SoftReset(ctx context.Context, topic string, generation uint64, cfg *sandbox.Config, checkout, token string, before vm.BeforeSetup, oauth []sandbox.OAuthGrant, service *sandbox.StaticService, static []*vm.StaticSecret, level protocol.SandboxLogLevel, hubMCP bool, report vm.ProgressFunc) error {
@@ -547,7 +547,7 @@ func (m *snapshotManager) SoftReset(ctx context.Context, topic string, generatio
 	if err != nil {
 		return err
 	}
-	return vm.RefreshGuestHarness(ctx, sb, cfg, vm.OpenCodeWork(cfg.Harnesses, oauth), hubMCP, report, oauth...)
+	return vm.RefreshGuestHarness(ctx, sb, cfg, vm.OpenCodeWork(cfg.Harnesses), hubMCP, report, oauth...)
 }
 
 func (m *snapshotManager) Sandboxed(topic string, generation uint64) bool {

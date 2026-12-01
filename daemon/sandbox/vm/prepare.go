@@ -324,13 +324,11 @@ func pathProbe(ctx context.Context, sb *microsandbox.Sandbox) (func(tool string)
 	return present, &probeErr
 }
 
-// requireDeclaredHarnesses holds an image to the project's declaration at the
+// requireDeclaredHarnesses holds a project image to its declaration at the
 // same checking phase as the base contract: every harness the project named
 // has to have its executable on the guest's PATH before anything is filled in.
-// True of a custom image, which declares what is installed in it, and of a
-// default-image topic that narrowed the shipped set — the subset has to be
-// there too. A topic with OpenCode work (OpenCodeWork) also requires a guest
-// opencode, when present, to be the supported native OpenCode V2.
+// A topic with OpenCode work (OpenCodeWork) declares opencode, so its guest
+// has opencode, which also has to be the supported native OpenCode V2.
 func requireDeclaredHarnesses(
 	ctx context.Context, sb *microsandbox.Sandbox, declared []string, openCode bool,
 ) error {
@@ -346,15 +344,8 @@ func requireDeclaredHarnesses(
 	}
 	// Version handling: an unsupported opencode fails a topic with OpenCode
 	// work here, before any OpenCode command opens its store. A topic without
-	// OpenCode work, or a guest without opencode, skips OpenCode.
+	// OpenCode work skips OpenCode.
 	if !openCode {
-		return nil
-	}
-	hasOpenCode := present("opencode")
-	if *probeErr != nil {
-		return *probeErr
-	}
-	if !hasOpenCode {
 		return nil
 	}
 	return requireGuestOpenCodeVersion(ctx, sb)
@@ -423,11 +414,6 @@ func installGuestHarness(ctx context.Context, sb *microsandbox.Sandbox, report P
 	configDir, err := guestOpenCodeConfigDir(ctx, sb)
 	if err != nil {
 		return err
-	}
-	// A guest image without opencode, such as a project image that declares
-	// only claude-code, has no OpenCode to install the package for.
-	if configDir == "" {
-		return nil
 	}
 	install, err := guestHarnessInstallScripts(configDir)
 	if err != nil {

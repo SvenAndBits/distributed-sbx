@@ -207,7 +207,7 @@ func TestGuestDockerPullsWithAMintedRegistryToken(t *testing.T) {
 	// the way a restart does, and the same pull is refused — not served
 	// anonymously, and not served from anything the guest kept.
 	cfg.GuestRegistries = nil
-	if err := RefreshGuestHarness(ctx, sb, cfg, OpenCodeWork(cfg.Harnesses, nil), false, nil); err != nil {
+	if err := RefreshGuestHarness(ctx, sb, cfg, OpenCodeWork(cfg.Harnesses), false, nil); err != nil {
 		t.Fatalf("refreshing the guest after withdrawal: %v", err)
 	}
 	if config, err = sb.Exec(ctx, "/bin/sh", []string{"-c", "cat \"$HOME/.docker/config.json\""}); err != nil || strings.Contains(config.Stdout(), "credHelpers") {
