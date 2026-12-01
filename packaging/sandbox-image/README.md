@@ -3,8 +3,8 @@
 Base version `3.0.0` implements managed contract `2`. Supported derivatives retain
 `/etc/distributed-sandbox/contract`, `/etc/distributed-sandbox/base-version`, the managed
 executables and systemd units. Preparation rejects older roots rather than installing services into
-them. Resolved package versions are recorded in `/etc/distributed-sandbox/versions`; the
-publish workflow stamps service versions and the contract in OCI labels.
+them. Resolved package versions are recorded in `/etc/distributed-sandbox/versions`; the publish
+workflow stamps service versions and the contract in OCI labels.
 
 ## No agent
 
@@ -39,8 +39,8 @@ node's contract floor, and the version `latest` resolves to is the default for a
 The release workflow, `.github/workflows/release.yml`, builds and publishes the image with its own
 token when `VERSION` names a version that has not been published yet
 ([releasing](../../docs/releasing.md#the-sandbox-image)). The initial build bypasses Docker's layer
-cache so apt resolves current packages. The labelled rebuild reuses and verifies the
-tested filesystem layers.
+cache so apt resolves current packages. The labelled rebuild reuses and verifies the tested
+filesystem layers.
 
 `publication.sh` records publications as Git tags. `sandbox-image/vX.Y.Z` is pushed only after
 `X.Y.Z` and `latest` point at the multi-architecture index, so the tag means the version is on the
