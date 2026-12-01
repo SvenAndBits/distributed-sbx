@@ -3,7 +3,7 @@
 set -euo pipefail
 candidate="${1:?usage: check.sh <candidate-image>}"
 docker run --rm -i "$candidate" bash -seuo pipefail <<'CHECK'
-for tool in sh bash fish zsh nu starship direnv git gh glab ssh sshd bwrap ssh-keygen ssh-agent ssh-add claude opencode less file nano rg jq ip ss ping dig nslookup zip unzip; do
+for tool in sh bash fish zsh nu starship direnv git gh glab ssh sshd bwrap ssh-keygen ssh-agent ssh-add less file nano rg jq ip ss ping dig nslookup zip unzip; do
   command -v "$tool" >/dev/null
 done
 test "$(id -u)" != 0
@@ -25,13 +25,13 @@ if compgen -G '/etc/ssh/ssh_host_*' >/dev/null; then
   echo 'image carries an SSH host key' >&2
   exit 1
 fi
-for harness in claude opencode; do
-  answer="$("$harness" --version)"
-  test -n "$answer"
+# The default image ships no agent (ADR 0062): a project image installs its own.
+for agent in claude opencode; do
+  if command -v "$agent" >/dev/null; then
+    echo "image carries $agent on PATH" >&2
+    exit 1
+  fi
 done
-opencode_version="$(opencode --version)"
-# Version handling: this image ships the tested full native V2 baseline.
-test "$opencode_version" = "opencode v2.2.6"
 glab_version="$(glab --version)"
 # Version handling: GitLab preparation and placeholder proofs use this CLI baseline.
 [[ "$glab_version" == "glab 1.128.0 "* ]]
