@@ -1207,10 +1207,10 @@ export interface SandboxImages {
 }
 
 /**
- * What a sandboxed topic runs in. `harnesses` is the applied inventory (or the
- * original Claude Code/OpenCode pair when omitted for the default image).
- * `image` carries the evaluated reference; `dockerfile` is the build recipe
- * path. Expressions never cross the wire.
+ * What a sandboxed topic runs in. `harnesses` is what the project image
+ * declares it installs; omitted means none. `image` carries the evaluated
+ * reference; `dockerfile` is the build recipe path. Expressions never cross
+ * the wire.
  */
 export interface ExecutionProfile {
   image?: string

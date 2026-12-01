@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 
@@ -25,13 +26,15 @@ func RuntimeConfigHash(raw []byte) (string, error) {
 	config.Network.Silence = nil
 	encoded, err := yaml.Marshal(struct {
 		Config *Config `yaml:"config"`
-		// yaml.Marshal encodes nil and empty slices alike. Unlike the other
-		// collections, an empty harness list is refused while nil selects defaults.
-		// Effective stamps historically serialize implicit defaults as []; keep
-		// their hashes unchanged. DecodeAppliedConfig restores trusted semantics
-		// for composition without changing or reinterpreting the stamp's bytes.
+		// HarnessesDeclared is always true. It once told an absent harness
+		// list from an empty one; both now mean no harness. Every effective
+		// stamp hubd hashes is yaml.Marshal output, which writes
+		// `harnesses: []` for an absent list, so each recorded fingerprint was
+		// taken with true. A constant keeps those fingerprints valid, so a hub
+		// upgrade reports no configuration drift for topics whose
+		// configuration did not change.
 		HarnessesDeclared bool `yaml:"harnessesDeclared"`
-	}{Config: config, HarnessesDeclared: config.Harnesses != nil})
+	}{Config: config, HarnessesDeclared: true})
 	if err != nil {
 		return "", fmt.Errorf("encode runtime configuration: %w", err)
 	}
@@ -56,8 +59,8 @@ func EffectiveRuntimeConfigHash(raw []byte, recipe *protocol.SandboxDockerfile) 
 	return "v2:" + hex.EncodeToString(sum[:]), nil
 }
 
-// SameBuildDeclaration compares declared inputs, including source selection and
-// the distinction between default harnesses and an explicitly declared list.
+// SameBuildDeclaration compares declared inputs, including source selection.
+// An absent and an empty harness list are the same declaration.
 func SameBuildDeclaration(left, right *protocol.EffectiveSandboxConfig) (bool, error) {
 	a, err := Decode(left.YAML)
 	if err != nil {
@@ -67,5 +70,5 @@ func SameBuildDeclaration(left, right *protocol.EffectiveSandboxConfig) (bool, e
 	if err != nil {
 		return false, err
 	}
-	return reflect.DeepEqual(a.Image, b.Image) && reflect.DeepEqual(a.Build, b.Build) && reflect.DeepEqual(a.Harnesses, b.Harnesses) && reflect.DeepEqual(left.Dockerfile, right.Dockerfile), nil
+	return reflect.DeepEqual(a.Image, b.Image) && reflect.DeepEqual(a.Build, b.Build) && slices.Equal(a.Harnesses, b.Harnesses) && reflect.DeepEqual(left.Dockerfile, right.Dockerfile), nil
 }

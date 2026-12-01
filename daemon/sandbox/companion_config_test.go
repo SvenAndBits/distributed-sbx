@@ -30,7 +30,10 @@ func TestCompanionFingerprintPreservesOldHashAndIncludesPathBytes(t *testing.T) 
 	}
 }
 
-func TestAppliedDefaultHarnessSemanticsKeepCanonicalBytesAndHashes(t *testing.T) {
+// A default-image configuration declares no harness, composes no login, and
+// its effective stamp round-trips through Restart with the same bytes and
+// fingerprint. An absent and an empty list are the same declaration.
+func TestAppliedDefaultConfigKeepsNoHarnessCanonicalBytesAndHashes(t *testing.T) {
 	catalog, err := DefaultCatalog()
 	if err != nil {
 		t.Fatal(err)
@@ -39,27 +42,23 @@ func TestAppliedDefaultHarnessSemanticsKeepCanonicalBytesAndHashes(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if validated.Harnesses != nil {
-		t.Fatal("implicit default declaration was not nil")
+	if len(validated.Harnesses) != 0 || len(validated.Secrets.Services) != 0 {
+		t.Fatalf("default configuration harnesses = %v, services = %v; want none", validated.Harnesses, validated.Secrets.Services)
 	}
 	stamp, err := yaml.Marshal(validated)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Contains(stamp, []byte("harnesses: []")) {
-		t.Fatal("fixture does not reproduce canonical nil/list ambiguity")
+		t.Fatal("fixture does not reproduce the canonical empty harness list")
 	}
 	before, err := RuntimeConfigHash(stamp)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ordinary, err := Decode(stamp)
-	if err != nil || ordinary.Harnesses == nil {
-		t.Fatalf("ordinary decoding unexpectedly normalized empty list: %+v, %v", ordinary, err)
-	}
-	applied, err := DecodeAppliedConfig(stamp)
-	if err != nil || applied.Harnesses != nil {
-		t.Fatalf("applied semantics = %+v, %v", applied, err)
+	applied, err := Decode(stamp)
+	if err != nil {
+		t.Fatal(err)
 	}
 	reused, err := ComposeRetainingBuild(nil, []byte("network: {allow: [api.example.com]}"), catalog, applied)
 	if err != nil {
@@ -70,24 +69,22 @@ func TestAppliedDefaultHarnessSemanticsKeepCanonicalBytesAndHashes(t *testing.T)
 		t.Fatal(err)
 	}
 	if !bytes.Equal(stamp, encoded) {
-		t.Fatal("Applied reuse changed canonical configuration bytes")
+		t.Fatal("applied reuse changed canonical configuration bytes")
 	}
 	after, err := EffectiveRuntimeConfigHash(encoded, nil)
 	if err != nil || before != after {
-		t.Fatalf("prefeature fingerprint changed: %s -> %s, %v", before, after, err)
+		t.Fatalf("fingerprint changed: %s -> %s, %v", before, after, err)
 	}
-	if _, err := Compose(nil, []byte("harnesses: []"), catalog); err == nil {
-		t.Fatal("desired explicit empty harness list was accepted")
-	}
-	custom, err := DecodeAppliedConfig([]byte("image: custom:1\nharnesses: []"))
+	empty, err := Compose(nil, []byte("harnesses: []\nnetwork: {allow: [api.example.com]}"), catalog)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("explicit empty harness list: %v", err)
 	}
-	if custom.Harnesses == nil {
-		t.Fatal("custom-image empty list was normalized")
+	if len(empty.Secrets.Services) != 0 {
+		t.Fatalf("explicit empty harness list selected %v", empty.Secrets.Services)
 	}
-	if _, err := ComposeRetainingBuild(nil, []byte("network: {}"), catalog, custom); err == nil {
-		t.Fatal("invalid custom-image applied declaration was accepted")
+	same, err := SameBuildDeclaration(&protocol.EffectiveSandboxConfig{YAML: []byte("network: {}")}, &protocol.EffectiveSandboxConfig{YAML: []byte("harnesses: []")})
+	if err != nil || !same {
+		t.Fatalf("absent and empty harness lists differ as build declarations: %v", err)
 	}
 }
 

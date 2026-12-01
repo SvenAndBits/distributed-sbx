@@ -135,10 +135,13 @@ func TestLoadAccepts(t *testing.T) {
 		// The logins the harnesses carry are not written here, and a project
 		// that narrows its harnesses may still select what the narrowed-away
 		// one would have brought.
-		{"a narrowed topic selecting another harness's login", "harnesses: [claude-code]\nsecrets:\n  services: [xai]\n"},
+		{"a narrowed topic selecting another harness's login", "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [xai]\n"},
 		// github-copilot is a login no harness carries, by the exclusion below,
 		// so it is a project's to select exactly as it was before the rule.
-		{"the excluded copilot login, selected by the project", "harnesses: [opencode]\nsecrets:\n  services: [github-copilot]\n"},
+		// A topic that declares no harness selects no login, so the project
+		// may select one itself like any other OAuth service.
+		{"a default-image topic selecting the anthropic login", "secrets:\n  services: [anthropic]\n"},
+		{"the excluded copilot login, selected by the project", "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\nsecrets:\n  services: [github-copilot]\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := Load(write(t, tc.body), cat); err != nil {
@@ -449,12 +452,13 @@ func TestValidateNeedsACatalog(t *testing.T) {
 	}
 }
 
-// The execution-profile rule: a custom image declares exactly what is
-// installed in it, and a default-image topic may narrow the shipped set.
-func TestHarnessesDeclareACustomImageOrNarrowTheDefault(t *testing.T) {
+// The execution-profile rule: a harness is installed by a project image, so
+// harnesses is valid only beside image or build, and optional there.
+func TestHarnessesDeclareWhatAProjectImageInstalls(t *testing.T) {
 	t.Parallel()
 
 	catalog := testCatalog(t)
+	const needsImage = "a harness is installed by a project image"
 	cases := map[string]struct {
 		yaml string
 		want string
@@ -464,11 +468,12 @@ func TestHarnessesDeclareACustomImageOrNarrowTheDefault(t *testing.T) {
 		},
 		"custom image without harnesses": {
 			yaml: "image: ghcr.io/acme/dev:1\n",
-			want: "requires harnesses",
+		},
+		"custom image with an empty list": {
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: []\n",
 		},
 		"build without harnesses": {
 			yaml: "build:\n  dockerfile: .distributed/Dockerfile\n",
-			want: "requires harnesses",
 		},
 		"build with harnesses": {
 			yaml: "build:\n  dockerfile: .distributed/Dockerfile\nharnesses:\n  - claude-code\n",
@@ -480,16 +485,16 @@ func TestHarnessesDeclareACustomImageOrNarrowTheDefault(t *testing.T) {
 			yaml: "build:\n  dockerfile: ../elsewhere/Dockerfile\nharnesses:\n  - claude-code\n",
 			want: "has a .. segment",
 		},
-		"harnesses without an image narrow the default": {
+		"harnesses on the default image": {
 			yaml: "harnesses:\n  - claude-code\n",
+			want: needsImage,
 		},
-		"a narrowing the default image does not carry": {
+		"an unknown harness on the default image": {
 			yaml: "harnesses:\n  - cursor\n",
-			want: "not a harness this release ships",
+			want: needsImage,
 		},
-		"an empty narrowing": {
+		"an empty list on the default image": {
 			yaml: "harnesses: []\n",
-			want: "the list is empty",
 		},
 		"a harness this release does not ship": {
 			yaml: "image: ghcr.io/acme/dev:1\nharnesses:\n  - cursor\n",
@@ -500,7 +505,7 @@ func TestHarnessesDeclareACustomImageOrNarrowTheDefault(t *testing.T) {
 			want: "declared twice",
 		},
 		"no image and no harnesses": {
-			yaml: "# default image, default support\n",
+			yaml: "# default image, no harness\n",
 		},
 	}
 	for name, c := range cases {
@@ -517,6 +522,29 @@ func TestHarnessesDeclareACustomImageOrNarrowTheDefault(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, c.want)
 			}
 		})
+	}
+}
+
+// A hub layer validated alone may declare harnesses: the image or build that
+// installs them can come from the checkout's document.
+func TestCheckAcceptsHarnessesInALayerWithoutAnImage(t *testing.T) {
+	t.Parallel()
+
+	if err := Check([]byte("harnesses: [opencode]\n")); err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if err := Check([]byte("harnesses: [cursor]\n")); err == nil || !strings.Contains(err.Error(), "not a harness this release ships") {
+		t.Fatalf("Check of an unknown harness = %v", err)
+	}
+	cfg, err := Compose([]byte("image: ghcr.io/acme/dev:1\n"), []byte("harnesses: [opencode]\n"), testCatalog(t))
+	if err != nil {
+		t.Fatalf("Compose: %v", err)
+	}
+	if !slices.Equal(cfg.Harnesses, []string{"opencode"}) {
+		t.Fatalf("composed harnesses = %v", cfg.Harnesses)
+	}
+	if _, err := Compose(nil, []byte("harnesses: [opencode]\n"), testCatalog(t)); err == nil || !strings.Contains(err.Error(), "a harness is installed by a project image") {
+		t.Fatalf("Compose without an image = %v", err)
 	}
 }
 
@@ -544,52 +572,43 @@ func TestHarnessBinaryNamesEachShippedHarnessExecutable(t *testing.T) {
 	}
 }
 
-func TestFreshImageInventorySelectsLoginsAndRetainedProfileStaysNarrowed(t *testing.T) {
+func TestRetainedProfileKeepsItsHarnessesAndLogins(t *testing.T) {
 	t.Parallel()
 	catalog := testCatalog(t)
 	openCodeLogins := []string{"opencode-anthropic", "openai", "xai"}
-	for _, tc := range []struct {
-		name      string
-		yaml      string
-		inventory []string
-		want      string
-	}{
-		{name: "selected default uses its inventory", inventory: []string{"opencode"}},
-		{name: "custom declaration ignores default pin", yaml: "image: dev:1\nharnesses: [opencode]\n", inventory: []string{"claude-code"}},
-		{name: "known name is not an image capability", yaml: "harnesses: [opencode]\n", inventory: []string{"claude-code"}, want: "is not carried by the selected default image"},
-		{name: "missing inventory grants nothing", inventory: []string{}, want: "has no verified harnesses"},
-		{name: "default capability does not admit a new name", inventory: []string{"claude-code", "unlisted-harness"}, want: "names an unsupported harness"},
-		{name: "custom declaration does not admit a new name", yaml: "image: dev:1\nharnesses: [unlisted-harness]\n", inventory: []string{"claude-code"}, want: "not a harness this release ships"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg, err := ComposeForImage(nil, []byte(tc.yaml), catalog, tc.inventory)
-			if tc.want != "" {
-				if err == nil || !strings.Contains(err.Error(), tc.want) {
-					t.Fatalf("compose error = %v, want %q", err, tc.want)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(cfg.Harnesses, []string{"opencode"}) || !slices.Equal(cfg.Secrets.Services, openCodeLogins) {
-				t.Fatalf("fresh profile = %v, services = %v", cfg.Harnesses, cfg.Secrets.Services)
-			}
-			restart, err := ComposeRetainingBuild(nil, []byte("harnesses: [claude-code]"), catalog, cfg)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(restart.Harnesses, cfg.Harnesses) || !slices.Equal(restart.Secrets.Services, openCodeLogins) {
-				t.Fatalf("retained profile = %v, services = %v", restart.Harnesses, restart.Secrets.Services)
-			}
-		})
+	cfg, err := Compose(nil, []byte("image: dev:1\nharnesses: [opencode]\n"), catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.Harnesses, []string{"opencode"}) || !slices.Equal(cfg.Secrets.Services, openCodeLogins) {
+		t.Fatalf("fresh profile = %v, services = %v", cfg.Harnesses, cfg.Secrets.Services)
+	}
+	restart, err := ComposeRetainingBuild(nil, []byte("image: dev:2\nharnesses: [claude-code]"), catalog, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(restart.Harnesses, cfg.Harnesses) || !slices.Equal(restart.Secrets.Services, openCodeLogins) {
+		t.Fatalf("retained profile = %v, services = %v", restart.Harnesses, restart.Secrets.Services)
+	}
+}
+
+// A stored default-image topic that narrowed its harnesses is refused at
+// Restart: its applied declaration names a harness without a project image.
+func TestRetainedDefaultImageHarnessesAreRefused(t *testing.T) {
+	t.Parallel()
+	applied, err := Decode([]byte("harnesses: [claude-code]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = ComposeRetainingBuild(nil, []byte("network: {}"), testCatalog(t), applied)
+	if err == nil || !strings.Contains(err.Error(), "a harness is installed by a project image") {
+		t.Fatalf("restart of a narrowed default topic = %v", err)
 	}
 }
 
 // TestSelectingAHarnessSelectsItsLogins: a topic's logins come off its harness
-// list and nothing else. The baseline profile composes the original login
-// set; a narrowed list composes a smaller union; a custom image composes
-// what it declares.
+// list and nothing else. A configuration without the key declares no harness
+// and selects no login; a custom image composes what it declares.
 func TestSelectingAHarnessSelectsItsLogins(t *testing.T) {
 	t.Parallel()
 
@@ -598,9 +617,13 @@ func TestSelectingAHarnessSelectsItsLogins(t *testing.T) {
 		yaml string
 		want []string
 	}{
-		"the baseline image runs Claude Code and OpenCode": {
+		"the default image declares no harness": {
 			yaml: "",
-			want: []string{"anthropic", "opencode-anthropic", "openai", "xai"},
+			want: nil,
+		},
+		"a custom image without the key": {
+			yaml: "image: ghcr.io/acme/dev:1\n",
+			want: nil,
 		},
 		"a custom image declaring claude-code alone": {
 			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n",
@@ -610,12 +633,8 @@ func TestSelectingAHarnessSelectsItsLogins(t *testing.T) {
 			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\n",
 			want: []string{"opencode-anthropic", "openai", "xai"},
 		},
-		"the default image narrowed to claude-code": {
-			yaml: "harnesses: [claude-code]\n",
-			want: []string{"anthropic"},
-		},
 		"the project's own selections come after the logins": {
-			yaml: "harnesses: [claude-code]\nsecrets:\n  services: [github]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [github]\n",
 			want: []string{"anthropic", "github"},
 		},
 	} {
@@ -651,14 +670,14 @@ func TestTheProjectsOwnSecretOutranksAHarnessLogin(t *testing.T) {
 		withheld []WithheldLogin
 	}{
 		"a secret toward the login's inject host": {
-			yaml: "harnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n",
 			want: nil,
 			withheld: []WithheldLogin{
 				{Service: "anthropic", Host: "api.anthropic.com", Claim: "ANTHROPIC_API_KEY"},
 			},
 		},
 		"a suffix that covers it": {
-			yaml: "harnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [.anthropic.com]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [.anthropic.com]\n",
 			want: nil,
 			withheld: []WithheldLogin{
 				{Service: "anthropic", Host: "api.anthropic.com", Claim: "ANTHROPIC_API_KEY"},
@@ -667,7 +686,7 @@ func TestTheProjectsOwnSecretOutranksAHarnessLogin(t *testing.T) {
 		// The point of the rule being about the host and not about the
 		// service: a project secret going somewhere else takes nothing.
 		"a secret toward a different host": {
-			yaml: "harnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    STRIPE_KEY: [api.stripe.com]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    STRIPE_KEY: [api.stripe.com]\n",
 			want: []string{"anthropic"},
 		},
 		// A port the project wrote is not part of the claim. The runtime is
@@ -676,7 +695,7 @@ func TestTheProjectsOwnSecretOutranksAHarnessLogin(t *testing.T) {
 		// "port 8443, not 443, so not a claim" — would compose the login into a
 		// host the project is already substituting toward, silently.
 		"a claim carrying a port": {
-			yaml: "harnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com:8443]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com:8443]\n",
 			want: nil,
 			withheld: []WithheldLogin{
 				{Service: "anthropic", Host: "api.anthropic.com", Claim: "ANTHROPIC_API_KEY"},
@@ -685,13 +704,13 @@ func TestTheProjectsOwnSecretOutranksAHarnessLogin(t *testing.T) {
 		// The catalog's support host is not an inject domain, so a project
 		// claiming it takes no login: the grant never substitutes there.
 		"a secret toward the entry's support host": {
-			yaml: "harnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    DOWNLOADS: [downloads.claude.ai]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    DOWNLOADS: [downloads.claude.ai]\n",
 			want: []string{"anthropic"},
 		},
 		// One harness's login yields and the others do not: precedence is per
 		// login, not per topic.
 		"one login of several": {
-			yaml: "harnesses: [opencode]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n",
 			want: []string{"openai", "xai"},
 			withheld: []WithheldLogin{
 				{Service: "opencode-anthropic", Host: "api.anthropic.com", Claim: "ANTHROPIC_API_KEY"},
@@ -725,7 +744,7 @@ func TestPrecedenceDoesNotMakeAWithheldLoginSelectable(t *testing.T) {
 	t.Parallel()
 
 	_, err := Parse([]byte(
-		"harnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n  services: [anthropic]\n",
+		"image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n  services: [anthropic]\n",
 	), testCatalog(t))
 	want := `secrets.services[0]: "anthropic" is already selected by claude-code`
 	if err == nil || !strings.Contains(err.Error(), want) {
@@ -748,7 +767,7 @@ func TestAStaticServiceTheProjectSelectedOutranksALoginToo(t *testing.T) {
 		Inject: []Inject{{Domain: "api.anthropic.com", Scheme: SchemeBearer}},
 	}}
 	cfg, err := Parse([]byte(
-		"harnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  services: [acme-anthropic]\n",
+		"image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.env.secrets]\n  services: [acme-anthropic]\n",
 	), catalog)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -772,16 +791,12 @@ func TestAHarnessLoginIsNotTheProjectsToSelect(t *testing.T) {
 
 	catalog := testCatalog(t)
 	for name, c := range map[string]struct{ yaml, want string }{
-		"anthropic under the default image": {
-			yaml: "secrets:\n  services: [anthropic]\n",
-			want: `secrets.services[0]: "anthropic" is already selected by claude-code`,
-		},
 		"anthropic on a claude-code topic": {
 			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [anthropic]\n",
 			want: `secrets.services[0]: "anthropic" is already selected by claude-code`,
 		},
 		"a device-flow login opencode carries": {
-			yaml: "harnesses: [opencode]\nsecrets:\n  services: [github, xai]\n",
+			yaml: "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\nsecrets:\n  services: [github, xai]\n",
 			want: `secrets.services[1]: "xai" is already selected by opencode`,
 		},
 	} {
@@ -806,7 +821,7 @@ func TestAHarnessLoginHasToBeAnOAuthEntry(t *testing.T) {
 	catalog.Services["anthropic"] = Service{Static: &StaticService{
 		Env: "ANTHROPIC_API_KEY", Inject: []Inject{{Domain: "api.anthropic.com", Scheme: SchemeBearer}},
 	}}
-	_, err := Parse([]byte("harnesses: [claude-code]\n"), catalog)
+	_, err := Parse([]byte("image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"), catalog)
 	want := "anthropic is a login claude-code signs in through, so the catalog entry for it has to be an oauth entry"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %v, want %q", err, want)
@@ -1076,6 +1091,7 @@ func TestAMintedSecretStillOutranksALogin(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := Parse([]byte(`
+image: ghcr.io/acme/dev:1
 harnesses: [claude-code]
 secrets:
   allow:

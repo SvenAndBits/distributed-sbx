@@ -213,9 +213,6 @@ func validateProjectConfig(bundle ProjectConfig) error {
 		if cfg.Build == nil || strings.TrimSpace(cfg.Build.Dockerfile) == "" {
 			return errors.New("enabled Dockerfile requires explicit build.dockerfile")
 		}
-		if len(cfg.Harnesses) == 0 {
-			return errors.New("enabled Dockerfile requires explicit harnesses")
-		}
 	}
 	return nil
 }

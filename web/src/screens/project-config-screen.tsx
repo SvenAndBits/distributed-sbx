@@ -21,7 +21,6 @@ import { Tab } from './tabs.tsx'
 export type ConfigNavigation = { request: (action: () => void) => void }
 const DOCUMENT_LIMIT = 64 * 1024
 const YAML_PATH = '.distributed/sandbox.yaml'
-const HARNESSES = new Set(['claude-code', 'opencode'])
 
 function adhocConfig(config: AdhocSandboxConfig): ProjectConfig {
   return { ...config, dockerfile: '', dockerfileEnabled: false }
@@ -51,7 +50,6 @@ export function companionDeclaration(source: string): {
     typeof build === 'object' && build !== null
       ? (build as Record<string, unknown>).dockerfile
       : undefined
-  const harnesses = fields.harnesses
   const allowedPath =
     typeof path === 'string' &&
     path.trim() !== '' &&
@@ -59,14 +57,9 @@ export function companionDeclaration(source: string): {
     !path.startsWith('/') &&
     !path.startsWith('~') &&
     path.split('/').every((part) => part !== '..')
-  const allowedHarnesses =
-    Array.isArray(harnesses) &&
-    harnesses.length > 0 &&
-    new Set(harnesses).size === harnesses.length &&
-    harnesses.every((value: unknown) => typeof value === 'string' && HARNESSES.has(value))
   return {
     path: typeof path === 'string' ? path : 'Dockerfile',
-    valid: document.errors.length === 0 && allowedPath && allowedHarnesses,
+    valid: document.errors.length === 0 && allowedPath,
   }
 }
 
@@ -188,9 +181,7 @@ export function ProjectConfigEditor({
       ? ['Dockerfile exceeds 64 KiB UTF-8']
       : []),
     ...(enabled && !declaration.valid
-      ? [
-          'Hub Dockerfile requires an explicit checkout-relative build.dockerfile and a nonempty allowed harnesses list',
-        ]
+      ? ['Hub Dockerfile requires an explicit checkout-relative build.dockerfile']
       : []),
     ...(enabled && dockerfile.trim() === '' ? ['Hub Dockerfile must not be empty'] : []),
   ]

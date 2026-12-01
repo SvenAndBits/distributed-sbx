@@ -951,10 +951,10 @@ type SandboxImages struct {
 	Harnesses map[string][]Harness `json:"harnesses"`
 }
 
-// ExecutionProfile is what a sandboxed topic runs in. Harnesses is the
-// applied inventory (or the original Claude Code/OpenCode pair when omitted
-// for the default image). Image carries the evaluated reference; Dockerfile
-// is the build recipe path. Expressions never cross the wire.
+// ExecutionProfile is what a sandboxed topic runs in. Harnesses is what the
+// project image declares it installs; omitted means none. Image carries the
+// evaluated reference; Dockerfile is the build recipe path. Expressions never
+// cross the wire.
 type ExecutionProfile struct {
 	Image      string    `json:"image,omitempty"`
 	Dockerfile string    `json:"dockerfile,omitempty"`

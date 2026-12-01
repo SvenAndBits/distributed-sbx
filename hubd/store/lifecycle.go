@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
 	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 )
@@ -36,20 +35,11 @@ var (
 )
 
 // ExecutionProfile is what a sandbox was prepared to run, as reported by the
-// node. The original combined image could omit its harness list.
+// node. An empty harness list means the image carries no declared harness.
 type ExecutionProfile struct {
 	Image      string   `json:"image,omitempty"`
 	Dockerfile string   `json:"dockerfile,omitempty"`
 	Harnesses  []string `json:"harnesses,omitempty"`
-}
-
-// HarnessInventory reads the applied profile without consulting the registry
-// or any newer set of shipped adapters.
-func (p ExecutionProfile) HarnessInventory() []string {
-	if len(p.Harnesses) == 0 && p.Image == "" && p.Dockerfile == "" {
-		return sandbox.BaselineImageHarnesses()
-	}
-	return p.Harnesses
 }
 
 // LifecycleSnapshot is one topic's durable lifecycle as a client reads it.

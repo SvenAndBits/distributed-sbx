@@ -249,8 +249,8 @@ func TestTheSandboxImageListingIsTheRepositorysVersionsNewestFirst(t *testing.T)
 	}
 	for _, tag := range want {
 		inventory := answer.Harnesses[tag]
-		if len(inventory) != 2 || inventory[0] != protocol.HarnessClaudeCode || inventory[1] != protocol.HarnessOpenCode {
-			t.Errorf("image %s inventory = %v, want only Claude Code and OpenCode", tag, inventory)
+		if len(inventory) != 0 {
+			t.Errorf("image %s inventory = %v, want none: the default image carries no harness", tag, inventory)
 		}
 	}
 }

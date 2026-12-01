@@ -83,7 +83,7 @@ func promoteAppliedSandboxConfig(ctx context.Context, tx *sql.Tx, topicID string
 		// The pinned stamp proves harnesses and the recipe declaration. An
 		// evaluated image expression cannot be recovered from checkout inputs;
 		// keep its image reference unknown and retain the observed digest.
-		cfg, err := sandbox.DecodeAppliedConfig(command.EffectiveSandboxConfig.YAML)
+		cfg, err := sandbox.Decode(command.EffectiveSandboxConfig.YAML)
 		if err != nil {
 			return fmt.Errorf("decode recovered execution profile: %w", err)
 		}

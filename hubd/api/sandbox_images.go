@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
 	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 )
@@ -44,20 +43,6 @@ const sandboxTagPageLimit = 50
 // sandboxManifestBodyMaxBytes bounds what is read from a manifest response.
 // Nothing reads the body — the digest is a header — so this only drains it.
 const sandboxManifestBodyMaxBytes = 4 << 10
-
-// defaultImageHarnesses is the verified inventory for a pin in the combined
-// image repository. The native publication check requires both baseline
-// executables on each architecture. Extra programs require verification for
-// the specific version, not a new wire name, a newer tag, or a change to latest.
-func defaultImageHarnesses(version string) []string {
-	tag, valid := parseSandboxVersion(version)
-	floor, _ := parseSandboxVersion(protocol.SandboxImageFloor)
-	// Caller validation: only selectable exact versions identify an image.
-	if !valid || compareSandboxVersions(tag, floor) < 0 {
-		return []string{}
-	}
-	return sandbox.BaselineImageHarnesses()
-}
 
 // errNoSandboxImageCredential is the named cause an operator can act on: the
 // registry refused an anonymous read of the private repository, so without a
@@ -223,7 +208,8 @@ func (a *API) querySandboxImages(
 		if digest == latest {
 			harnesses := make(map[string][]protocol.Harness, len(versions))
 			for _, v := range versions {
-				harnesses[v] = harnessesOf(defaultImageHarnesses(v))
+				// The default image carries no harness.
+				harnesses[v] = []protocol.Harness{}
 			}
 			return protocol.SandboxImages{Current: version, Versions: versions, Harnesses: harnesses}, nil
 		}

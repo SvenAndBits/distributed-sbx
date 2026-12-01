@@ -83,13 +83,13 @@
     },
     "image": {
       "$ref": "#/$defs/expression",
-      "description": "OCI image for the VM — a string, or an expression the node evaluates over the checkout at preparation ($const, $concat, $hashFiles). Omit it to use the selected default image version and its installed harnesses. Beside build it is pulled first, with the build as the registry's not-found fallback. Requires harnesses."
+      "description": "OCI image for the VM — a string, or an expression the node evaluates over the checkout at preparation ($const, $concat, $hashFiles). Omit it to use the selected default image version, which carries no harness. Beside build it is pulled first, with the build as the registry's not-found fallback."
     },
     "build": {
       "type": "object",
       "additionalProperties": false,
       "required": ["dockerfile"],
-      "description": "A Dockerfile the node builds through host Docker before the VM exists — a weaker trust boundary the operator is warned about. Alone it always builds; beside image it is the fallback when the image's registry answers not-found. Requires harnesses.",
+      "description": "A Dockerfile the node builds through host Docker before the VM exists — a weaker trust boundary the operator is warned about. Alone it always builds; beside image it is the fallback when the image's registry answers not-found.",
       "properties": {
         "dockerfile": {
           "$ref": "#/$defs/relativePath",
@@ -115,8 +115,7 @@
         "enum": ["claude-code", "opencode"]
       },
       "uniqueItems": true,
-      "minItems": 1,
-      "description": "What the topic can run. Required with image or build to declare the installed harnesses. Otherwise, it narrows the selected default image version's installed harnesses. The topic exposes only the logins for its available harnesses."
+      "description": "The harnesses the project image installs. Valid only with image or build; absent or empty means none. Each declared harness selects its logins."
     },
     "cpus": {
       "type": "integer",

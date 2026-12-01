@@ -31,7 +31,6 @@ approval, resource IAM, registry mappings and Terraform ownership. The same guid
 
    ```yaml
    # yaml-language-server: $schema=https://raw.githubusercontent.com/SvenAndBits/distributed-sbx/main/daemon/sandbox/sandbox.schema.json
-   harnesses: [claude-code]
    setup:
      - make setup
    network:
