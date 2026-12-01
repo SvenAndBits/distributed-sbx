@@ -77,16 +77,17 @@ topic's name; renaming the topic renames the entry. A deleted topic's entry is r
 Connecting to a topic that is not running fails with `topic <id> is not running: start it in the
 hub`. Connecting does not start the topic.
 
-A Claude Code session that Claude Desktop starts in a topic receives the sandbox's
+Claude Desktop installs its own Claude Code in the topic's guest; the default image carries no agent
+and needs none. A Claude Code session that Claude Desktop starts in a topic receives the sandbox's
 [agent instructions](sandboxing.md#agent-instructions), as one started in a topic terminal does.
 
 The topic's sandbox image needs an OpenSSH server (`sshd`) and a login user that is not locked. The
-default image 2.3.0 has both. A project that builds its own image installs `openssh-server` and
-unlocks its login user with `usermod -p '*' <user>`; `useradd` locks a new user by default, and the
-images built from 2.2.0 or older have a locked `agent`. Connecting to a topic whose image lacks
-either fails with `the sandbox image of topic <id> cannot run the SSH server:` followed by the cause
-the node reports, `sandbox image has no sshd; install openssh-server in the image` or `the image's
-login user <user> is locked for SSH login; ...`, and the topic shows a notice.
+default image 3.0.0 has both. A project that builds its own image installs `openssh-server` and
+unlocks its login user with `usermod -p '*' <user>`; `useradd` locks a new user by default.
+Connecting to a topic whose image lacks either fails with `the sandbox image of topic <id> cannot
+run the SSH server:` followed by the cause the node reports, `sandbox image has no sshd; install
+openssh-server in the image` or `the image's login user <user> is locked for SSH login; ...`, and
+the topic shows a notice.
 
 The SSH user is the image's user. Until the helper has connected to a topic once, its configuration
 uses `agent`, the default image's user. A topic whose image has another user fails its first

@@ -3,7 +3,9 @@
 Create a topic on the project. The node builds `.distributed/Dockerfile` with Docker, then boots a
 topic VM with 4 CPUs and 8 GiB of memory. The image extends the default sandbox image with the
 toolchain pinned in `devbox.json` and `devbox.lock`, native build dependencies, and Electron runtime
-libraries. Both Claude Code and OpenCode are available.
+libraries. The image installs no agent. Use Claude Desktop, or add an agent to the image and declare
+it in `harnesses`
+([Sandbox CI toolchains](sandbox-ci-toolchains.md#install-an-agent-in-a-project-image)).
 
 `build.args.BASE_IMAGE` in `.distributed/sandbox.yaml` pins the base image and passes it to the
 Dockerfile's `BASE_IMAGE` argument.
@@ -18,10 +20,11 @@ build downloads the toolchain and can take several minutes and substantial disk 
 reuse the node's project build cache.
 
 The network allowlist covers npm, Go modules, Nix packages, GitHub releases, dprint plugins and
-container registries. Add other destinations only when required by the work. Harness authentication
-is brokered by the node. The GitHub service uses the project's clone token for Git and `gh`; its
-permissions remain those of the token provisioned in the hub. A classic token may reach other
-repositories. No host files, `.env.secrets`, cloud profiles or SSH keys are imported by this config.
+container registries. Add other destinations only when required by the work. A declared harness's
+authentication is brokered by the node. The GitHub service uses the project's clone token for Git
+and `gh`; its permissions remain those of the token provisioned in the hub. A classic token may
+reach other repositories. No host files, `.env.secrets`, cloud profiles or SSH keys are imported by
+this config.
 
 Run `make ci` for the ordinary checks. Browser tests use the browsers supplied by Devbox. Electron
 window tests need a display, such as `xvfb-run`. VM suites (`make sandbox-smoke`, `make

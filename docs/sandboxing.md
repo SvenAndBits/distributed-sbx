@@ -23,30 +23,33 @@ what to know before you trust one with something.
   on the host needs no login there first: sign in from a topic terminal, and the real tokens land on
   the node while the VM keeps placeholders. Every sandbox on a node shares the node's login: once
   the node holds one, signing in again inside a VM replaces it, the way a token refresh does.
-- **OpenCode logins are brokered only from a node with OpenCode.** A node without `opencode` on its
-  service's PATH prepares topics normally but brokers no OpenCode login and adds no Anthropic login
-  plugin to the guest's OpenCode. OpenCode in the guest signs in by itself, and its OpenAI and xAI
-  logins keep their real tokens in the VM. It offers an Anthropic login only when the project's own
-  OpenCode configuration adds a plugin for it. That login uses the token endpoint of Claude Code's
-  login, so in a topic that also has Claude Code the node can record it as the node's Claude Code
-  login, replacing the one it held, and the VM then holds placeholders; in a topic without Claude
-  Code its real tokens stay in the VM. A topic that held an OpenCode login before `opencode` left
-  the node keeps it until Destroy & recreate, which prepares the new environment without one.
-- **A harness brings its own login.** The project does not ask for it and cannot: which providers a
-  topic signs in to follows from the harnesses it can run, and the project names them nowhere. A
-  project that lists a harness's login under `secrets.services` is refused, saying so. Narrowing
-  `harnesses` in `.distributed/sandbox.yaml` is the way to have fewer of them. Without a custom
-  image, the list narrows the selected default image version's inventory and closes the logins and
-  hosts of the harnesses it leaves out. Without a list, the selected version supplies the inventory.
+- **OpenCode logins are brokered only for a topic that declares `opencode`, from a node with
+  OpenCode.** A topic that does not declare it gets no OpenCode login, no login plugin and no
+  rewritten OpenCode configuration. A node without `opencode` on its service's PATH prepares topics
+  normally but brokers no OpenCode login and adds no Anthropic login plugin to the guest's OpenCode.
+  OpenCode in the guest signs in by itself, and its OpenAI and xAI logins keep their real tokens in
+  the VM. It offers an Anthropic login only when the project's own OpenCode configuration adds a
+  plugin for it. That login uses the token endpoint of Claude Code's login, so in a topic that also
+  has Claude Code the node can record it as the node's Claude Code login, replacing the one it held,
+  and the VM then holds placeholders; in a topic without Claude Code its real tokens stay in the VM.
+  A topic that held an OpenCode login before `opencode` left the node keeps it until Destroy &
+  recreate, which prepares the new environment without one.
+- **A declared harness brings its own login.** The default image carries no agent, so a topic on it
+  has no harness and no brokered login. A project image that installs Claude Code or OpenCode lists
+  it under `harnesses` in `.distributed/sandbox.yaml`; the node checks the program on `PATH` and
+  selects its logins and hosts. `harnesses` is valid only beside `image` or `build`. A project that
+  lists a harness's login under `secrets.services` is refused, saying so; so is `anthropic` without
+  `claude-code` and an OpenCode login without `opencode` in `harnesses`.
 - **Your own key wins where you declared one.** If the project's `secrets` already send a value to
   the host a harness login authenticates against — `api.anthropic.com`, say — that login is not
   brokered and your secret keeps the host: one credential per host is what the runtime can enforce.
   Preparation says which login it withheld and which of your secrets took it, so it is a choice you
   can see rather than a login that quietly is not there.
-- **Claude Code and OpenCode run in the guest.** Both are in the default sandbox image. Open a
-  terminal on the topic and start one there; its conversations stay in the guest. Claude Code is
-  told about the sandbox's Fleet, Vault and build tools at session start
-  ([Agent instructions](#agent-instructions)).
+- **Agents run in the guest.** The default sandbox image carries no agent. Where a project image
+  installs Claude Code or OpenCode and declares it, open a terminal on the topic and start it there;
+  its conversations stay in the guest. Claude Code is told about the sandbox's Fleet, Vault and
+  build tools at session start ([Agent instructions](#agent-instructions)). Claude Desktop installs
+  its own Claude Code in the guest ([Claude Desktop](claude-desktop.md)).
 - **A topic never falls back to the host.** If the sandbox cannot be established, the topic fails
   and says so. Nothing runs on the host instead.
 
@@ -332,7 +335,7 @@ entries from the earlier layer. Saving is validated by hubd and conflicting edit
 before retrying.
 
 To enable the hub Dockerfile, the hub YAML must explicitly declare `build.dockerfile` and the
-`harnesses` the image provides, and the recipe must not be empty. Each document is limited to 64 KiB
+`harnesses` the image installs, and the recipe must not be empty. Each document is limited to 64 KiB
 of UTF-8 text. For example:
 
 ```yaml

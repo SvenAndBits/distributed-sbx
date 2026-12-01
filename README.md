@@ -8,9 +8,10 @@ distributed-sbx runs isolated Linux microVM sandboxes, called topics, on your ow
 you one desktop app to create, open and manage them.
 
 A topic is created on a node, with a project (a repository the sandbox clones) or without one. You
-open shell terminals on it and start Claude Code or OpenCode by hand in one: both are in the default
-sandbox image, and their sign-ins are brokered into the guest without the token values entering it.
-A topic can have:
+open shell terminals on it. The default sandbox image carries no agent: a project image installs
+Claude Code or OpenCode and declares it, and its sign-ins are then brokered into the guest without
+the token values entering it. Claude Desktop installs its own Claude Code in a topic over SSH. A
+topic can have:
 
 - **Managed Docker** — a Docker engine inside the sandbox with retained volumes.
 - **Vault** — short-lived Google Cloud credentials for the profiles the project declares.

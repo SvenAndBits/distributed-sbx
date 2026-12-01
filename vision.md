@@ -2,8 +2,9 @@
 
 distributed-sbx gives one operator isolated places to run code and coding agents on their own
 machines. Each topic is a Linux microVM on a node the operator chose. The operator works in it
-through ordinary shell terminals and starts Claude Code or OpenCode there by hand; the harness keeps
-its own models, tools and conversation history inside the guest.
+through ordinary shell terminals and, where the project's image installs Claude Code or OpenCode,
+starts it there by hand; the harness keeps its own models, tools and conversation history inside the
+guest.
 
 ## Keep the terminal at the center
 

@@ -42,7 +42,7 @@ approval, resource IAM, registry mappings and Terraform ownership. The same guid
    command. The output is shown while the topic is prepared.
 3. Read the denied destinations the hub reports for the topic, and add the hosts the project truly
    needs to `network.allow`. The network is closed by default; only listed hosts, the support hosts
-   of selected services, and what the selected harnesses need to sign in and reach their model are
+   of selected services, and what the declared harnesses need to sign in and reach their model are
    reachable.
 4. Add `env`, then `secrets`, then a custom `image` or `build`, in that order and only when needed.
 5. For cloud commands, add named `integrations.profiles` with `gcp.serviceAccount` and only the
@@ -73,18 +73,19 @@ apply a changed network policy.
 
 - **Unknown keys fail the file.** The decoder is strict. `host.expose` takes plain paths, not
   `{path, mode}` entries; there is no writable exposure.
-- **Harness logins are derived, never declared.** Listing `claude-code` under `harnesses` selects
-  the Anthropic login the node brokers from the host's own credential. Naming `anthropic` under
-  `secrets.services` is refused. To have fewer logins, narrow `harnesses`.
+- **Harness logins are derived, never declared.** The default image carries no agent, so a topic on
+  it has no harness and no brokered login. Listing `claude-code` under `harnesses` selects the
+  Anthropic login the node brokers from the host's own credential. Naming `anthropic` under
+  `secrets.services` is refused, and so is an OpenCode login unless `opencode` is declared.
 - **`relay.leases` declares stable URLs for use inside the guest.** It requires a relay configured
   on the hub, but the hub does not route the declared names for external browsers. Give each port a
   unique lowercase DNS-label `key`; `subdomain` defaults to that key. An omitted `env` generates
   `DISTRIBUTED_RELAY_<KEY>`. For an app that expects a different name, set `env: [PUBLIC_URL]`. A
   declared port must differ from the relay's public port. See [reference.md](reference.md) for
   address, name-collision and reserved-variable rules.
-- **`harnesses` is required with `image` or `build`**, which must say what is installed in them.
-  Without either it narrows the default image's set, which is `claude-code` and `opencode`. An empty
-  list is refused.
+- **`harnesses` names what a project `image` or `build` installs.** It is valid only beside `image`
+  or `build` and optional there; absent or empty means no harness. The image must install the
+  program (`claude` or `opencode`) on `PATH`; preparation fails when it is missing.
 - **Use a `BASE_IMAGE` build argument for the sandbox base image.** In `.distributed/Dockerfile`,
   declare `ARG BASE_IMAGE` before the first `FROM` and use `FROM ${BASE_IMAGE}`. Supply the selected
   reference through `build.args.BASE_IMAGE` in `sandbox.yaml`; a Dockerfile default may also be
@@ -140,7 +141,7 @@ names shipped in every release:
 | Name                                              | Kind    | What naming it does                                                                                                                                                                                             |
 | ------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `github`                                          | static  | `GITHUB_TOKEN` in the VM, valued from the per-repository token the hub holds for the clone. No source needed.                                                                                                   |
-| `anthropic`, `openai`, `xai`                      | oauth   | Harness logins. Selected by `harnesses`, never written here: refused when a listed harness signs in through them.                                                                                               |
+| `anthropic`, `openai`, `xai`                      | oauth   | Harness logins. Selected by `harnesses`, never written here: refused when a declared harness signs in through them, and refused when their harness is not declared.                                             |
 | `github-copilot`                                  | oauth   | Selectable, but not a harness's automatic login: its endpoints are on `github.com`, the clone's host, and two claims on one host break the guest's `git clone`. Do not name it on a project cloned from GitHub. |
 | `opencode`                                        | oauth   | Catalogued without a credential source. Naming it passes the decoder and fails preparation with `has no authoritative source`.                                                                                  |
 | `amazon-bedrock`, `google-vertex`, `digitalocean` | refused | Cannot be granted to a sandbox; the error carries the reason.                                                                                                                                                   |
