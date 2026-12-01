@@ -20,9 +20,9 @@ carry GPL programs from their Debian base.
 
 ## Rationale
 
-A generated file cannot fall behind `go.sum` or the lockfiles; a hand-maintained one will. The
-fork that builds the runtime is public, and the packages already pin the runtime release they
-carry, so a notice naming that release's commit gives the same access as the download.
+A generated file cannot fall behind `go.sum` or the lockfiles; a hand-maintained one will. The fork
+that builds the runtime is public, and the packages already pin the runtime release they carry, so a
+notice naming that release's commit gives the same access as the download.
 
 ## Consequences
 

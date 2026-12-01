@@ -11,9 +11,10 @@ The default sandbox image carries Claude Code and OpenCode. The code assumes tha
 that pair, an empty list is refused, and a project image must declare at least one of them. The
 logins and the network destinations of a harness are selected by its name in that list.
 
-Claude Code's licence grants no right to redistribute it, so nobody may pass the image on, under
-any licence of this repository ([ADR 0063](0063-license-under-agpl-3-0-and-grant-other-licences-individually.md)).
-Claude Desktop installs its own Claude Code into the guest over SSH
+Claude Code's licence grants no right to redistribute it, so nobody may pass the image on, under any
+licence of this repository
+([ADR 0063](0063-license-under-agpl-3-0-and-grant-other-licences-individually.md)). Claude Desktop
+installs its own Claude Code into the guest over SSH
 ([ADR 0060](0060-reach-a-topics-guest-sshd-through-hubd-and-the-node-tunnel.md)) and does not use
 the one in the image.
 
@@ -40,9 +41,9 @@ the one in the image.
   OpenCode installed no longer makes a default topic fail for want of a guest OpenCode.
 - The network destinations Claude Desktop needs are no longer opened as a side effect of a harness
   ([IDL 0114](../idl/0114-open-claude-desktops-destinations-through-a-per-topic-switch.md)).
-- A stored topic with no declared harnesses used to mean both; after this change it means none.
-  Such a topic keeps the binaries on its disk but gets no brokered login until its project image
-  declares a harness. Image versions below 3.0.0 can no longer be selected.
+- A stored topic with no declared harnesses used to mean both; after this change it means none. Such
+  a topic keeps the binaries on its disk but gets no brokered login until its project image declares
+  a harness. Image versions below 3.0.0 can no longer be selected.
 - This replaces the statement in
   [IDL 0103](../idl/0103-ship-a-login-only-opencode-plugin-in-the-guest.md) that the harness
   programs stay in the default guest image.

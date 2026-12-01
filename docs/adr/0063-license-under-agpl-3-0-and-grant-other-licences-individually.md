@@ -16,20 +16,19 @@ for bundled third-party components
 
 ## Decision
 
-- The repository's own code is licensed under the GNU Affero General Public License, version 3
-  only (`AGPL-3.0-only`).
-- The copyright holder grants other licences individually. The README says so and names the
-  contact.
-- A contribution from anyone else is merged only after its author has signed a contributor
-  agreement that lets the copyright holder license the contribution under other terms
+- The repository's own code is licensed under the GNU Affero General Public License, version 3 only
+  (`AGPL-3.0-only`).
+- The copyright holder grants other licences individually. The README says so and names the contact.
+- A contribution from anyone else is merged only after its author has signed a contributor agreement
+  that lets the copyright holder license the contribution under other terms
   ([IDL 0116](../idl/0116-require-a-signed-contributor-agreement-before-merging.md)).
-- Third-party components keep their own licences. Where a component offers a choice, the
-  permissive one is taken (`dompurify`: Apache-2.0).
+- Third-party components keep their own licences. Where a component offers a choice, the permissive
+  one is taken (`dompurify`: Apache-2.0).
 
 ## Consequences
 
-- Anyone may use, change and redistribute the product under the AGPL; running a changed version as
-  a network service obliges them to offer its source to its users.
+- Anyone may use, change and redistribute the product under the AGPL; running a changed version as a
+  network service obliges them to offer its source to its users.
 - "Version 3 only" keeps later licence versions a decision of the copyright holder.
 - The right to grant other licences depends on every merged contribution being covered by the
   agreement; one uncovered contribution removes it for that code.

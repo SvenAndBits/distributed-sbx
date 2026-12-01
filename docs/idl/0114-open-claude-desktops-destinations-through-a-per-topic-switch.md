@@ -20,9 +20,9 @@ brings its own login; it needs destinations, not a brokered credential.
 ## Rationale
 
 Claude Desktop is the supported way to run an agent in a default topic, so it has to work without
-configuration. An API host that is always reachable is also a way for data to leave a sandbox, so
-an operator must be able to close it for one topic. The topic already carries switches of this kind
-for Docker and the hub MCP server.
+configuration. An API host that is always reachable is also a way for data to leave a sandbox, so an
+operator must be able to close it for one topic. The topic already carries switches of this kind for
+Docker and the hub MCP server.
 
 ## Consequences
 
@@ -30,5 +30,5 @@ for Docker and the hub MCP server.
   Claude Code uses. Which destinations those are is measured in a sandbox, not assumed.
 - The topic stores the switch; creating a topic sets it on unless the operator turns it off.
   Changing it takes effect at the next restart, like other network changes.
-- A topic that declares `claude-code` still gets its destinations from that harness's login
-  service; the two do not depend on each other.
+- A topic that declares `claude-code` still gets its destinations from that harness's login service;
+  the two do not depend on each other.
