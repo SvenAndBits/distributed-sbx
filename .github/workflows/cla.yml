@@ -1,0 +1,57 @@
+name: CLA
+
+# Checks that every commit author of a pull request has signed CLA.md
+# (docs/idl/0116-require-a-signed-contributor-agreement-before-merging.md).
+# An unsigned author gets one comment with the agreement and the sentence to
+# post; posting it records the signature and reruns the failed check.
+#
+# pull_request_target runs this file from the base branch with a write token,
+# also for pull requests from forks. The job therefore never checks out or runs
+# code from the pull request: the action reads commit authors and comments
+# through the API only, and no step here may add a checkout.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+# Serialises the runs of one pull request, so two signatures from it do not
+# race on the signatures file.
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  cla:
+    # Comment events only for comments on pull requests that sign or ask for a
+    # recheck; the action reads every other comment itself.
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request &&
+        (github.event.comment.body == 'recheck' ||
+          github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Rerun the failed pull_request_target run after a signature.
+      actions: write
+      # Commit to the signatures file on the cla-signatures branch.
+      contents: write
+      # Read the pull request's commits, post and update the comment.
+      pull-requests: write
+    steps:
+      - uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-document: https://github.com/SvenAndBits/distributed-sbx/blob/main/CLA.md
+          # Signatures live on their own branch: the action commits with the
+          # workflow token, which cannot push to a protected main.
+          branch: cla-signatures
+          path-to-signatures: signatures/cla.json
+          # The repository owner and GitHub App bots. Logins of people cannot
+          # contain "[bot]".
+          allowlist: SvenAndBits,*[bot]
+          lock-pullrequest-aftermerge: false
