@@ -445,15 +445,15 @@ export async function serveGithub(
  *
  * It answers ghcr.io's shape: a `/v2/` ping behind a token challenge whose
  * realm is the registry's own `/token` endpoint, a tag list, and a manifest
- * digest per tag. `latest` shares 2.1.0's
- * digest, which is what makes 2.1.0 the current version.
+ * digest per tag. `latest` shares 3.1.0's
+ * digest, which is what makes 3.1.0 the current version.
  */
 async function serveRegistry(): Promise<{ server: Server; url: string }> {
   const repository = 'svenandbits/distributed-sandbox'
   const digests: Record<string, string> = {
-    '2.0.0': 'sha256:00000000000000000000000000000000000000000000000000000000000000200',
-    '2.1.0': 'sha256:00000000000000000000000000000000000000000000000000000000000000210',
-    latest: 'sha256:00000000000000000000000000000000000000000000000000000000000000210',
+    '3.0.0': 'sha256:0000000000000000000000000000000000000000000000000000000000000300',
+    '3.1.0': 'sha256:0000000000000000000000000000000000000000000000000000000000000310',
+    latest: 'sha256:0000000000000000000000000000000000000000000000000000000000000310',
   }
   let url = ''
 
