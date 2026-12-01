@@ -66,7 +66,7 @@ type CreateTopicRequest struct {
 	// MCPOverrides names explicit tool levels; only inherited-level differences
 	// become live override rows, while the exact request is retained for retries.
 	MCPOverrides map[string]string `json:"mcpOverrides,omitempty"`
-	// ImageTag is the combined default sandbox image version this topic is
+	// ImageTag is the default sandbox image version this topic is
 	// pinned to for the whole of its life. Absent takes the current version,
 	// which the hub resolves here from the registry; a named one has to be a
 	// version the registry publishes. Every topic carries one, even one whose
@@ -397,14 +397,14 @@ type ResetTopicRequest struct {
 	// ExpectedRevision fences the reset to the lifecycle snapshot the operator
 	// acted on. A stale dialog receives the current snapshot and starts no work.
 	ExpectedRevision uint64 `json:"expectedRevision"`
-	// ImageTag moves the topic's combined default image pin as part of the
+	// ImageTag moves the topic's default image pin as part of the
 	// rebuild, which only a hard reset can do: a soft reset boots the disk it
 	// kept, from the image that disk was already built from. Absent keeps the
 	// pin — Destroy & recreate never changes the version on its own.
 	ImageTag string `json:"imageTag,omitempty"`
 }
 
-// topicImageTag settles which combined default image version a create pins a
+// topicImageTag settles which default image version a create pins a
 // topic to, and writes the refusal itself when it cannot. A topic that names
 // none takes the current version.
 func (a *API) topicImageTag(

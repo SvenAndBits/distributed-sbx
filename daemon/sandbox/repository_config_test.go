@@ -99,7 +99,7 @@ func TestRepositorySandboxBuildContext(t *testing.T) {
 	}
 }
 
-// pinnedDefaultImage is whether ref names the combined default image at an
+// pinnedDefaultImage is whether ref names the default image at an
 // exact X.Y.Z version or a digest, never a moving tag.
 func pinnedDefaultImage(ref string) bool {
 	rest, ok := strings.CutPrefix(ref, "ghcr.io/svenandbits/distributed-sandbox")

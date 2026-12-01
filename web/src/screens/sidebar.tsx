@@ -304,7 +304,7 @@ export interface SidebarActions {
   restart: (view: TopicView, opener?: RefObject<HTMLElement | null>) => void
   recreate: (view: TopicView, opener?: RefObject<HTMLElement | null>) => void
   /**
-   * Pin a topic to another version of the combined default image,
+   * Pin a topic to another version of the default image,
    * which the hard reset that follows applies. The only way a topic's version
    * moves.
    */

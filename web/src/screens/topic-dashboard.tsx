@@ -495,7 +495,7 @@ export function TopicDashboard({
             </Fact>
             <Fact name="starts in">{view.topic.dir || '—'}</Fact>
             {/*
-              The version of the combined default image this topic is
+              The version of the default image this topic is
               pinned to, and the one way it moves.
             */}
             <Fact name="image">

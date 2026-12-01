@@ -17,7 +17,7 @@ import (
 	"github.com/SvenAndBits/distributed-sbx/protocol"
 )
 
-// Which versions of the combined default sandbox image a topic may be pinned
+// Which versions of the default sandbox image a topic may be pinned
 // to. The tag is the operator's choice at creation and the hub's to validate,
 // so the list comes from the registry itself: every plain X.Y.Z tag of
 // protocol.SandboxImageRepository at or above protocol.SandboxImageFloor, and

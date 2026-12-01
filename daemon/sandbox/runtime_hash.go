@@ -30,9 +30,11 @@ func RuntimeConfigHash(raw []byte) (string, error) {
 		// list from an empty one; both now mean no harness. Every effective
 		// stamp hubd hashes is yaml.Marshal output, which writes
 		// `harnesses: []` for an absent list, so each recorded fingerprint was
-		// taken with true. A constant keeps those fingerprints valid, so a hub
-		// upgrade reports no configuration drift for topics whose
-		// configuration did not change.
+		// taken with true, and a constant keeps the field out of any drift.
+		// A default-image topic from before the agentless image still shows
+		// drift until it restarts: its stamp lists the brokered logins of
+		// both harnesses under secrets.services, and the composition no longer
+		// adds them.
 		HarnessesDeclared bool `yaml:"harnessesDeclared"`
 	}{Config: config, HarnessesDeclared: true})
 	if err != nil {

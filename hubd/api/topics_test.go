@@ -1205,7 +1205,7 @@ func TestLostBootAcknowledgementRedeliversEntirePinnedCommandAfterInvalidConfig(
 }
 
 // TestHardResetIsForwardedWithTheTopicsDir pins the whole command since the
-// combined default image retired its harness: topic id, mode and the hub's
+// default image retired its harness: topic id, mode and the hub's
 // own checkout directory, and nothing else.
 func TestHardResetIsForwardedWithTheTopicsDir(t *testing.T) {
 	t.Parallel()

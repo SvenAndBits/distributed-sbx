@@ -138,7 +138,7 @@ type API struct {
 	// one.
 	Now func() time.Time
 
-	// images is the cached answer about which combined default sandbox image
+	// images is the cached answer about which default sandbox image
 	// versions a topic may be pinned to, and the immutable per-tag digests
 	// behind it.
 	images sandboxImageCache

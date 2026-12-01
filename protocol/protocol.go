@@ -601,7 +601,7 @@ type TopicResetCommand struct {
 	// itself is always on the wire.
 	Cleanup TopicResources `json:"cleanup"`
 
-	// ImageTag is the combined default image version the rebuilt VM boots,
+	// ImageTag is the default image version the rebuilt VM boots,
 	// from the hub's topic row. A soft reset carries none: it boots the
 	// snapshot of the disk it kept, from the image that disk was built from.
 	ImageTag string `json:"imageTag,omitempty"`
@@ -927,13 +927,13 @@ type LifecycleOperation struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// The combined default sandbox image, split so that nothing composes a moving
+// The default sandbox image, split so that nothing composes a moving
 // reference: the repository is where every managed sandbox image lives, and the
 // tag is per topic — chosen by the hub at creation, stored on the topic row and
 // carried on every lifecycle command.
 const (
 	// SandboxImageRepository is the GitHub Container Registry repository
-	// holding the combined default image. The package is private, so the
+	// holding the default image. The package is private, so the
 	// operator's exact-host ghcr.io credential from Hub Settings is what
 	// reaches it.
 	SandboxImageRepository = "ghcr.io/svenandbits/distributed-sandbox"
@@ -943,7 +943,7 @@ const (
 	SandboxImageFloor = "3.0.0"
 )
 
-// SandboxImages is the hub's answer about which combined default image versions
+// SandboxImages is the hub's answer about which default image versions
 // an operator may pin a topic to: every plain X.Y.Z tag in the repository at or
 // above SandboxImageFloor, newest first, and which of them `latest` currently
 // resolves to.
@@ -997,7 +997,7 @@ type TopicLifecycle struct {
 	Revision   uint64         `json:"revision"`
 	// Digest is the resolved image digest of the last Sandbox preparation.
 	Digest string `json:"digest,omitempty"`
-	// ImageTag is the exact combined-default-image version this sandboxed topic
+	// ImageTag is the exact default-image version this sandboxed topic
 	// is pinned to, under SandboxImageRepository. Every topic carries one from
 	// creation. It is what boots when the
 	// project declares no image and no build, and the pin a Destroy & recreate
@@ -1059,7 +1059,7 @@ type LifecycleCommand struct {
 	// restart, activate and force-stop have empty manifests.
 	Cleanup        TopicResources         `json:"cleanup"`
 	SandboxStorage *SandboxStorageCommand `json:"sandboxStorage,omitempty"`
-	// ImageTag is the combined default image version this topic is pinned to,
+	// ImageTag is the default image version this topic is pinned to,
 	// from the hub's topic row. The node composes
 	// SandboxImageRepository + ":" + ImageTag and boots exactly that when the
 	// project declares no image and no build. Every command for a sandboxed

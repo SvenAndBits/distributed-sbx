@@ -1029,7 +1029,7 @@ type sandboxPrep struct {
 	// config is read so the success report can carry it to the hub.
 	declaredImage     string
 	declaredHarnesses []string
-	// imageTag is the combined default image version the hub pinned this topic
+	// imageTag is the default image version the hub pinned this topic
 	// to, from the lifecycle command. It is what boots when the project
 	// declares neither an image nor a build; a project that declares one of
 	// those boots that instead and this is unused.
@@ -1252,7 +1252,7 @@ func (n *Node) buildCapability() protocol.Capability {
 }
 
 // imageCapability says whether the image the project selects — the one it
-// names, or the combined default when it names none — is already in this
+// names, or the default image when it names none — is already in this
 // node's runtime cache.
 //
 // Cached, and preparation boots it; not cached, and preparation pulls it
@@ -1661,7 +1661,7 @@ func coarsePhase(fine string) string {
 	}
 }
 
-// defaultImageRef is the combined default Sandbox image this topic boots: one
+// defaultImageRef is the default Sandbox image this topic boots: one
 // private repository with no harness installed (ADR 0062), on ghcr.io, pulled
 // with the operator's exact-host ghcr.io credential from Hub Settings. There
 // is no anonymous default pull.

@@ -268,7 +268,7 @@ export interface CreateTopic {
    */
   claudeDesktop?: boolean
   /**
-   * The combined default sandbox image version to pin this topic to, for the
+   * The default sandbox image version to pin this topic to, for the
    * whole of its life. Absent takes the current version, which the hub
    * resolves from the registry.
    */
@@ -491,7 +491,7 @@ export interface HubClient extends MCPClient {
    */
   createTopic(topic: CreateTopic): Promise<Topic>
   /**
-   * Which versions of the combined default sandbox image a topic may be pinned
+   * Which versions of the default sandbox image a topic may be pinned
    * to, newest first, and which of them is current. Read from the hub, which
    * asks the registry with the operator's stored ghcr.io credential; without
    * one it refuses, and there is no list to fall back on.
@@ -562,11 +562,11 @@ export interface HubClient extends MCPClient {
    * reset; completion is watched through the topic's durable lifecycle, the
    * same state machine a first creation shows. The caller also sends the
    * revision of the snapshot it acted on, so a stale confirmation starts no
-   * work. The combined default image retired the reset's harness word.
+   * work. The default image retired the reset's harness word.
    */
   /**
    * Restarts or rebuilds a sandboxed topic's environment. `imageTag` moves the
-   * topic's combined default image version, which only a hard reset can do and
+   * topic's default image version, which only a hard reset can do and
    * only for a topic that boots that image; absent keeps the version it is
    * pinned to.
    */

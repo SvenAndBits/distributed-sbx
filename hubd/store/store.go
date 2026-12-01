@@ -544,7 +544,7 @@ type Topic struct {
 	// MCP is the initial request and its normalized differences. Current settings
 	// are read through MCPSettings and MCPTopicOverrides, not this field.
 	MCP MCPInitialSettings `json:"-"`
-	// ImageTag is the exact combined default sandbox image version this topic
+	// ImageTag is the exact default sandbox image version this topic
 	// boots, under protocol.SandboxImageRepository. Chosen at creation, kept by
 	// Destroy & recreate unless the operator names another.
 	ImageTag string `json:"imageTag"`

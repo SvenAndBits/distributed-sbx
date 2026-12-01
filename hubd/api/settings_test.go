@@ -1097,7 +1097,7 @@ func TestAGenericRegistryHostIsValidatedByAnAuthenticatedPing(t *testing.T) {
 // API answers on registry-1.docker.io and the token realm on auth.docker.io,
 // both pinned by name — the bare host answers the ping with a redirect the
 // validation refuses to follow, which used to make the credential the
-// combined default image depends on unsaveable.
+// default image depends on unsaveable.
 func TestADockerHubCredentialValidatesAgainstItsRealTopology(t *testing.T) {
 	t.Parallel()
 

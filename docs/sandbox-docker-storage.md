@@ -4,7 +4,7 @@ Every topic has the Docker and Storage cards and can run managed Docker.
 
 ## Image and settings
 
-Every topic is pinned to an exact version of the combined default image,
+Every topic is pinned to an exact version of the default image,
 `ghcr.io/svenandbits/distributed-sandbox`, at creation: the current version — the one `latest`
 points at — unless an older published one is chosen. The version is stored on the topic, carried on
 every lifecycle command, and shown on the topic's lifecycle beside the base version the guest itself

@@ -438,7 +438,7 @@ export async function serveGithub(
 }
 
 /**
- * The registry the hub asks which versions of the combined default sandbox
+ * The registry the hub asks which versions of the default image sandbox
  * image exist. Every sandboxed topic is pinned to one at creation and there is
  * no fallback, so a fleet that cannot reach a registry cannot make one — and
  * this suite makes several.

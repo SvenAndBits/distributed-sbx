@@ -965,9 +965,7 @@ func TestAStaticServiceComposesItsValueAndGrantsNoOAuth(t *testing.T) {
 		Env: "ACME_TOKEN", Inject: []sandbox.Inject{{Domain: "api.acme.dev", Scheme: sandbox.SchemeBearer}},
 	}}
 	// A second entry nothing selects, so the "support hosts follow selection"
-	// half below has something to be false about. It cannot be a harness's own
-	// login any more: every shipped harness signs in through anthropic, so
-	// every sandboxed topic opens that entry's support host.
+	// half below has something to be false about.
 	cat.Services["unpicked"] = sandbox.Service{
 		Network: sandbox.ServiceNetwork{Allow: []string{"support.unpicked.dev"}},
 		Static:  &sandbox.StaticService{Env: "UNPICKED_TOKEN"},
@@ -1869,10 +1867,10 @@ func TestCloneTokenNeverReachesTheLog(t *testing.T) {
 	}
 }
 
-// TestTheCombinedDefaultImageIsBooted: a config with no image of its own boots
-// the one combined default image — the exact reference, nothing resolved — and
+// TestTheDefaultImageIsBooted: a config with no image of its own boots
+// the one default image — the exact reference, nothing resolved — and
 // carries the operator's ghcr.io credential into Prepare beside it.
-func TestTheCombinedDefaultImageIsBooted(t *testing.T) {
+func TestTheDefaultImageIsBooted(t *testing.T) {
 	t.Parallel()
 
 	fake := newRecordingSandbox()
@@ -3181,7 +3179,7 @@ func TestHardResetDeletesThenPrepares(t *testing.T) {
 	// the release default image, pulled with the hub's registry credential,
 	// and the clone token is fetched again.
 	if got := <-fake.images; got != testDefaultImage {
-		t.Fatalf("reset prepared image %q, want the combined default", got)
+		t.Fatalf("reset prepared image %q, want the default image", got)
 	}
 	if got := <-fake.auths; got == nil || got.Password != "dckr_pat_test" {
 		t.Fatalf("reset prepared without the registry credential: %+v", got)
@@ -3269,7 +3267,7 @@ func TestHardResetOfATopicWithNoVMStillPrepares(t *testing.T) {
 		t.Fatalf("prepared %q, want tpc_reset_cold", got)
 	}
 	if got := <-fake.images; got != testDefaultImage {
-		t.Fatalf("prepared image %q, want the combined default", got)
+		t.Fatalf("prepared image %q, want the default image", got)
 	}
 	awaitPrep(t, n, "tpc_reset_cold", "ready")
 }
@@ -3343,11 +3341,10 @@ func TestGenerationOneHardResetRefusesMissingOrIncorrectLegacyCustody(t *testing
 	assertQuiet(t, fake.prepared)
 }
 
-// TestHardResetWithoutAHarnessBootsTheCombinedDefault: a topic arrives with no
-// harness, and that no longer matters — the
-// combined default image carries every shipped harness, so the preparation
-// runs rather than failing over a word only image selection ever used.
-func TestHardResetWithoutAHarnessBootsTheCombinedDefault(t *testing.T) {
+// TestHardResetWithoutAHarnessBootsTheDefaultImage: a hard reset of a topic
+// that declares no harness prepares and boots the default image, which
+// carries no agent.
+func TestHardResetWithoutAHarnessBootsTheDefaultImage(t *testing.T) {
 	t.Parallel()
 
 	fake := newRecordingSandbox()
@@ -3363,7 +3360,7 @@ func TestHardResetWithoutAHarnessBootsTheCombinedDefault(t *testing.T) {
 
 	awaitPrep(t, n, "tpc_reset_noharness", "ready")
 	if image := <-fake.images; image != testDefaultImage {
-		t.Fatalf("the reset booted %q, want the combined default image", image)
+		t.Fatalf("the reset booted %q, want the default image", image)
 	}
 }
 

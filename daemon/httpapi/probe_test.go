@@ -622,7 +622,7 @@ func TestProbeSaysWhenTheSelectedImageIsNotOnThisNodeYet(t *testing.T) {
 	}
 }
 
-// The combined default is what a project selects when it names no image, so
+// The default is what a project selects when it names no image, so
 // that is the repository the dimension asks about — the repository alone,
 // because which version the hub will pin a topic to is not known before the
 // topic exists. The answer also says outright that this project boots the
@@ -639,7 +639,7 @@ func TestProbeAsksAboutTheDefaultImageWhenTheProjectNamesNone(t *testing.T) {
 	}
 	if reply.Image == nil || reply.Image.Available ||
 		!strings.Contains(reply.Image.Reason, protocol.SandboxImageRepository) {
-		t.Fatalf("image = %+v, want the combined default named", reply.Image)
+		t.Fatalf("image = %+v, want the default image named", reply.Image)
 	}
 	if strings.Contains(reply.Image.Reason, ":latest") {
 		t.Errorf("image reason = %q, want no moving tag", reply.Image.Reason)

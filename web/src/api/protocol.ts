@@ -138,7 +138,7 @@ export interface TopicResetCommand {
   /** Exact old-generation resources a hard reset removes first; every category empty for soft. */
   cleanup: TopicResources
   /**
-   * The combined default image version the rebuilt VM boots, from the hub's
+   * The default image version the rebuilt VM boots, from the hub's
    * topic row. A soft reset carries none: it boots the snapshot of the disk it
    * kept, from the image that disk was built from.
    */
@@ -1194,7 +1194,7 @@ export interface LifecycleOperation {
 }
 
 /**
- * Which combined default image versions a topic may be pinned to: every plain
+ * Which default image versions a topic may be pinned to: every plain
  * `X.Y.Z` tag of the private `ghcr.io/svenandbits/distributed-sandbox` repository at or
  * above the contract floor, newest first, and which of them `latest` currently
  * resolves to. The repository and the floor are hubd's (`protocol` in Go);
@@ -1232,7 +1232,7 @@ export interface TopicLifecycle {
   /** Resolved image digest of the last Sandbox preparation. */
   digest?: string
   /**
-   * The exact combined-default-image version this topic is pinned to. Every
+   * The exact default-image version this topic is pinned to. Every
    * topic carries one from creation.
    * It is what boots when the project declares no image and no build, and the
    * pin a Destroy & recreate keeps.
@@ -1359,7 +1359,7 @@ export interface LifecycleCommand {
   /** Exact older-generation resources a recreate must remove first; every category empty otherwise. */
   cleanup: TopicResources
   /**
-   * The combined default image version this topic is pinned to, from the hub's
+   * The default image version this topic is pinned to, from the hub's
    * topic row. The node composes the reference from it when the project
    * declares no image and no build; every command carries it, and an empty one is refused.
    */
