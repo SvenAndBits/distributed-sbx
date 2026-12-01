@@ -50,10 +50,17 @@ import (
 	"github.com/SvenAndBits/distributed-sbx/setup"
 )
 
-// smokeImage is loaded from this tree's Docker fixture: Alpine Git with the
-// real distro trust updater and OpenSSL. Its local-cache prefix prevents pulls.
-// It has no gh; preparation is handed the existing provideGH fixture.
+// smokeImage is loaded from this tree's Docker fixture project image: Alpine
+// Git with the real distro trust updater, OpenSSL and the pinned native
+// OpenCode, which the smoke declares (smokeHarnesses). Its local-cache prefix
+// prevents pulls. It has no gh; preparation is handed the existing provideGH
+// fixture.
 const smokeImage = sandbox.BuiltImagePrefix + "smoke:latest"
+
+// smokeHarnesses is what the smoke's project image installs and declares, so
+// the topic has OpenCode work: the version check, the login plugin and the
+// guest store run against the real CLI.
+var smokeHarnesses = []string{string(protocol.HarnessOpenCode)}
 
 // smokeTopic is the one topic the smoke boots. A fixed name, so a run killed
 // half-way leaves something the next run's opening Delete takes away.
@@ -284,7 +291,7 @@ func (s *smoke) begin(t *testing.T) {
 	})
 
 	cpus, memory := smokeCPUs, smokeMemory
-	s.cfg = &sandbox.Config{ResolvedImage: smokeImage, CPUs: &cpus, Memory: &memory}
+	s.cfg = &sandbox.Config{ResolvedImage: smokeImage, Harnesses: smokeHarnesses, CPUs: &cpus, Memory: &memory}
 	s.cfg.Host.Expose = []string{"compose.override.yaml", "compose.link.yaml", "scripts", "empty"}
 	s.cfg.Setup = []string{
 		"cp " + vm.HostMount + "/compose.override.yaml ./staged.yaml",

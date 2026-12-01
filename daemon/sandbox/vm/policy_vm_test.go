@@ -97,7 +97,7 @@ func TestOneDestinationIsOneRuleWhicheverWayItIsSpelled(t *testing.T) {
 }
 
 // TestAClaudeCodeTopicOpensAnthropicWithoutAskingForIt is the Mac incident at
-// the firewall. A project that declares its harness and says nothing at all
+// the firewall. A project image that declares its harness and says nothing at all
 // about secrets used to reach here with no grant, and every request the guest
 // made to Anthropic was denied until the operator allowed the host by hand.
 //
@@ -112,7 +112,7 @@ func TestAClaudeCodeTopicOpensAnthropicWithoutAskingForIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("default catalog: %v", err)
 	}
-	cfg, err := sandbox.Parse([]byte("harnesses: [claude-code]\n"), catalog)
+	cfg, err := sandbox.Parse([]byte("image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"), catalog)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}

@@ -58,8 +58,8 @@ func TestHubCompanionProductionLifecycle(t *testing.T) {
 	}
 	key := hub.Import(t, pem.EncodeToMemory(block), "companion signing")
 	hub.Settings(t, sshkeys.Settings{AuthenticationKeyID: key.ID, SigningKeyID: key.ID, CommitterName: "Companion proof", CommitterEmail: "proof@example.test"})
-	// The minimum version can contain older harnesses. Resolve the operator's
-	// current published default once, then keep that immutable tag across resets.
+	// Resolve the operator's current published default once, then keep that
+	// immutable tag across resets.
 	images, err := hub.API.SandboxImageVersions(ctx)
 	if err != nil {
 		t.Fatal(err)

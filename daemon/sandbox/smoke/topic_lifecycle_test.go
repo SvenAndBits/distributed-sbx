@@ -180,14 +180,15 @@ func runSandboxRealLifecycle(t *testing.T, root setup.DataRoot, adhoc bool) {
 	if err := os.Mkdir(filepath.Join(main, ".distributed"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// A project-owned fixture key withholds automatic host-login brokering.
-	// No model endpoint is called, and no operator provider account is read.
+	// A project-owned fixture key on the default image, which declares no
+	// harness and so brokers no login. No model endpoint is called, and no
+	// operator provider account is read.
 	if err := os.WriteFile(filepath.Join(main, ".distributed", "proof.env"), []byte("ANTHROPIC_API_KEY=snapshot-proof-no-model-service\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	config := fmt.Sprintf("image: %s\nharnesses: [claude-code]\ncpus: 2\nmemory: 1024\nsecrets:\n  sources: [.distributed/proof.env]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\nnetwork:\n  allow:\n    - %s\n    - %s\n    - %s\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
+	config := fmt.Sprintf("image: %s\ncpus: 2\nmemory: 1024\nsecrets:\n  sources: [.distributed/proof.env]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\nnetwork:\n  allow:\n    - %s\n    - %s\n    - %s\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
 	if adhoc {
-		config = fmt.Sprintf("image: %s\nharnesses: [claude-code]\ncpus: 2\nmemory: 1024\nenv:\n  vars: {ADHOC_CONFIG_REVISION: first}\nnetwork:\n  allow: [%s, %s, %s]\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
+		config = fmt.Sprintf("image: %s\ncpus: 2\nmemory: 1024\nenv:\n  vars: {ADHOC_CONFIG_REVISION: first}\nnetwork:\n  allow: [%s, %s, %s]\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
 		if _, err := hub.Store.PutAdhocSandboxConfig(ctx, store.AdhocSandboxConfig{YAML: config}); err != nil {
 			t.Fatal(err)
 		}

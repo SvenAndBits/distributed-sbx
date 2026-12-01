@@ -35,8 +35,11 @@ func stepPrepare(t *testing.T, s *smoke) {
 		t.Fatalf("the working directory already holds %q before preparation", out)
 	}
 	provideGH(t, s)
+	if !vm.OpenCodeWork(s.cfg.Harnesses) {
+		t.Fatalf("the smoke declares %q, want opencode so preparation does OpenCode work", s.cfg.Harnesses)
+	}
 	if got := strings.TrimSpace(s.must(t, "opencode --version")); got != "opencode v2.2.6" {
-		t.Fatalf("the smoke image must carry the pinned native OpenCode CLI, got %q", got)
+		t.Fatalf("the smoke's project image must carry the pinned native OpenCode CLI, got %q", got)
 	}
 
 	// Settings identity is provisioned before project setup even without keys

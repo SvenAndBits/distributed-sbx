@@ -14,8 +14,7 @@ func productionSandboxYAML(project *Project) ([]byte, error) {
 		Build *struct {
 			Dockerfile string `yaml:"dockerfile"`
 		} `yaml:"build,omitempty"`
-		Harnesses []string `yaml:"harnesses"`
-		Secrets   struct {
+		Secrets struct {
 			Services []string `yaml:"services"`
 		} `yaml:"secrets"`
 		Network struct {
@@ -28,7 +27,7 @@ func productionSandboxYAML(project *Project) ([]byte, error) {
 			Vars map[string]string `yaml:"vars,omitempty"`
 		} `yaml:"env,omitempty"`
 		Setup []string `yaml:"setup"`
-	}{Image: stagedDefaultImage, Harnesses: []string{"claude-code", "opencode"}}
+	}{Image: stagedDefaultImage}
 	configuration.Secrets.Services = []string{"github"}
 	configuration.Setup = []string{`test "$SSH_AUTH_SOCK" = /run/distributed-ssh/agent.sock`}
 	if project != nil {

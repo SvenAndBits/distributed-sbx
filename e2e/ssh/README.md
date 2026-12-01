@@ -60,9 +60,10 @@ fresh directory when CI executes the test, matching production's layout. The chi
 validated share directory, guest image, runtime paths and isolated `DISTRIBUTED_DATA_DIR`; test
 credentials are stripped and enrollment is supplied explicitly. The hub's operator API accepts
 preparation and delivers it through the real enrollment/tunnel/lifecycle path. Setup commits must
-already be SSH-signed before any terminal opens. The fixture's explicit image declaration names its
-supported harnesses as required by the production config contract. Initial clone, subsequent host
-fetch, and guest GitHub access retain the HTTPS/PAT/granted-placeholder paths.
+already be SSH-signed before any terminal opens. The fixture's explicit image declaration names no
+harness: the default image installs none, and the terminal's `claude` is a test program on the
+project's `PATH`. Initial clone, subsequent host fetch, and guest GitHub access retain the
+HTTPS/PAT/granted-placeholder paths.
 
 Terraform runs **inside the production VM during project setup**. The test copies the statically
 checked tool into the host checkout and supplies it through the real project's `host.expose`
