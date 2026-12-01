@@ -1,8 +1,8 @@
 # Hub MCP server
 
-Enable **Distributed MCP server** in New topic or on a topic's MCP card. Claude Code and OpenCode
-receive the `distributed-hub` MCP server automatically. Tools can act on any topic and on the
-instance's nodes, projects and settings.
+Enable **Distributed MCP server** in New topic or on a topic's MCP card. Claude Code (including
+Claude Desktop's) and OpenCode receive the `distributed-hub` MCP server automatically. Tools can act
+on any topic and on the instance's nodes, projects and settings.
 
 At preparation and restart the node also writes the server into the guest's `~/.claude.json` and
 global `opencode.json`, and pre-allows its tools in `~/.claude/settings.json` and `opencode.json`,

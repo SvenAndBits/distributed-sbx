@@ -8,9 +8,9 @@ document is valid.
 
 | Key            | Type                 | Default                          | Rules                                                                                                                  |
 | -------------- | -------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `image`        | string or expression | the topic's pinned default image | OCI reference. Requires `harnesses`. A `distributed-build/` reference is refused: declare a `build` instead.           |
-| `build`        | object               | none                             | Builds an image from the checkout through Docker on the node. Requires `harnesses`.                                    |
-| `harnesses`    | list of string       | the default image's inventory    | Required with `image` or `build`. Otherwise narrows the selected image version's inventory. No duplicates, not empty.  |
+| `image`        | string or expression | the topic's pinned default image | OCI reference. A `distributed-build/` reference is refused: declare a `build` instead.                                 |
+| `build`        | object               | none                             | Builds an image from the checkout through Docker on the node.                                                          |
+| `harnesses`    | list of string       | none                             | What the project `image` or `build` installs. Valid only with `image` or `build`. No duplicates.                       |
 | `cpus`         | integer              | node default                     | Positive. A VM takes at most 255, checked when it is created.                                                          |
 | `memory`       | integer, MiB         | node default                     | Positive.                                                                                                              |
 | `host`         | object               | nothing exposed                  | `expose`: checkout-relative paths mounted read-only under `/mnt/host`.                                                 |
@@ -95,7 +95,7 @@ Entries of `network.allow` and of each `secrets.allow` list:
   a bare label as a destination group (host, public, private, loopback, link-local, metadata,
   multicast), so such an entry is refused when the config loads.
 
-The selected harnesses' login and model hosts are opened by the node; they need no entry.
+The declared harnesses' login and model hosts are opened by the node; they need no entry.
 
 ## Paths
 
@@ -161,8 +161,8 @@ every collision.
 - `secrets.services`: catalog names, `^[a-z0-9_-]+$`, each once. A static service becomes one more
   declared secret: its catalogued env name, valued from `sources`, substituted toward its catalogued
   domains. `github` is the exception: its value is the per-repository token the node holds. An oauth
-  service a listed harness signs in through is refused here. A refused catalog entry fails with its
-  reason.
+  service a declared harness signs in through is refused here, and so is a login whose harness is
+  not declared. A refused catalog entry fails with its reason.
 - `secrets.allow`: map of placeholder name (`^[A-Za-z_][A-Za-z0-9_]*$`) to a non-empty list of
   hosts. The VM sees a placeholder; the node substitutes the value on requests to these hosts. A
   name a selected service also provides is refused: one name, one source.
@@ -172,10 +172,11 @@ A value present in a source that nothing declares is warned about and not inject
 ## Harness logins
 
 Selecting a harness selects its logins: `claude-code` signs in through `anthropic`; `opencode`
-through `anthropic`, `openai` and `xai`. The node brokers each from the credential the host's own
-user holds, opens the egress it needs, and keeps the token out of the VM. The host does not have to
-be logged in first: a login done inside the sandbox lands its tokens on the node, where the broker
-creates the credential document, and the VM keeps placeholders.
+through `opencode-anthropic`, `openai` and `xai`. A harness that is not declared selects none. The
+node brokers each from the credential the host's own user holds, opens the egress it needs, and
+keeps the token out of the VM. The host does not have to be logged in first: a login done inside the
+sandbox lands its tokens on the node, where the broker creates the credential document, and the VM
+keeps placeholders.
 
 When a `secrets.allow` entry already sends a value to a domain a login injects into, such as
 `api.anthropic.com`, that login is withheld and preparation reports which secret took the host.
@@ -249,8 +250,7 @@ catalog services or enable the refused `google-vertex` harness login.
 | Message contains                                           | Fix                                                                                                     |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `parse:` and a field name                                  | Remove or rename the unknown key. `host.expose` entries are plain strings.                              |
-| `a custom image or build requires harnesses`               | Add `harnesses` naming what the image carries.                                                          |
-| `harnesses: the list is empty`                             | Remove the key, or list a harness.                                                                      |
+| `a harness is installed by a project image`                | Set `image` or `build` to the image that installs the harness, or remove `harnesses`.                   |
 | `is not a harness this release ships`                      | Use `claude-code` or `opencode`.                                                                        |
 | `is a single label` or `is an IP address`                  | Write the domain name.                                                                                  |
 | `a leading-dot suffix needs a domain`                      | `.example.com`, not `.com`.                                                                             |
