@@ -25,6 +25,7 @@ work="$tmp/root"
 mkdir -p "$work/setup" "$work/packaging" "$tmp/release/$tag"
 cp "$root/setup/microsandbox.go" "$work/setup/"
 ln -s "$root/packaging/runtime-verify.sh" "$work/packaging/runtime-verify.sh"
+ln -s "$root/packaging/runtime-notices" "$work/packaging/runtime-notices"
 dest="$work/dist/runtime/linux_amd64"
 
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$tmp/stub" "$root/packaging/testdata/binary"
@@ -70,6 +71,13 @@ if [ "$(cat "$dest/distributed-runtime.commit")" != "$pin" ] || [ ! -x "$dest/bi
 	echo "runtime-fetch did not put the released tree in $dest" >&2
 	exit 1
 fi
+# With the licence texts and notices the release archive lacks.
+for notice in "$root"/packaging/runtime-notices/*; do
+	if ! cmp -s "$notice" "$dest/$(basename "$notice")"; then
+		echo "runtime-fetch did not add $(basename "$notice") to the tree in $dest" >&2
+		exit 1
+	fi
+done
 before=$(cd "$dest" && find . -type f -exec sha256sum {} + | sort)
 
 # Bytes that are not the pinned ones — a tampered or truncated download — are

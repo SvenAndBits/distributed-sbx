@@ -416,6 +416,7 @@ test: plugins test-names browser-fixture-test ## Run all tests (two cores overni
 	packaging/node-verify_test.sh
 	packaging/runtime-verify_test.sh
 	packaging/runtime-fetch_test.sh
+	packaging/runtime-notices_test.sh
 	packaging/third-party-notices_test.sh
 	packaging/ci-cores_test.sh
 	bash packaging/clean-worktree_test.sh
