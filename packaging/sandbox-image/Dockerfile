@@ -238,6 +238,19 @@ RUN mkdir -p /etc/distributed-sandbox \
 RUN dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' \
   > /etc/distributed-sandbox/packages
 
+# The licence texts of the tools downloaded above outside apt, at their pinned
+# versions, from packaging/sandbox-image/third-party-notices/: one file and one
+# line per tool. check.sh fails when one of them has no entry.
+COPY packaging/sandbox-image/third-party-notices/ /tmp/third-party-notices/
+RUN { \
+    echo 'Third-party software downloaded into the distributed-sandbox image outside apt'; \
+    cat /tmp/third-party-notices/opencode; \
+    cat /tmp/third-party-notices/glab; \
+    cat /tmp/third-party-notices/docker-buildx; \
+    cat /tmp/third-party-notices/nushell; \
+  } > /etc/distributed-sandbox/THIRD_PARTY_NOTICES \
+  && rm -r /tmp/third-party-notices
+
 # The non-root user the contract's home-rooted preparation depends on. 1000,
 # because it is the uid the runtime's own images use and nothing about this
 # image should be the first to differ.
@@ -250,8 +263,9 @@ USER agent
 WORKDIR /home/agent
 
 # The licence of distributed-sbx's own files in this image. The Debian packages
-# and the tools installed above keep their own licences (README.md, Licences
-# and source). The repository's licence change edits this value and the same
+# and the tools installed above keep their own licences, the downloaded tools'
+# texts in /etc/distributed-sandbox/THIRD_PARTY_NOTICES (README.md, Licences and
+# source). The repository's licence change edits this value and the same
 # label in packaging/docker/hubd.Dockerfile.
 LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary" \
   org.opencontainers.image.source="https://github.com/SvenAndBits/distributed-sbx"

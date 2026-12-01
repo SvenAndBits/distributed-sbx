@@ -121,9 +121,10 @@ data you need and recreate the topic.
 ## Licences and source
 
 The image carries the labels `org.opencontainers.image.source`, the repository, and
-`org.opencontainers.image.licenses`, the licence of distributed-sbx's own files in it. The Debian
-packages and downloaded tools keep their own licences; each Debian package's is in
-`/usr/share/doc/<package>/copyright`.
+`org.opencontainers.image.licenses`, the licence of distributed-sbx's own files in it. Each Debian
+package's licence is in `/usr/share/doc/<package>/copyright`. The licence texts of the tools the
+build downloads outside apt at a pinned version are in `/etc/distributed-sandbox/THIRD_PARTY_NOTICES`,
+one file per tool in `third-party-notices/`, and `check.sh` fails when one of them has no entry.
 
 The build records every installed Debian package with its version, source package and source version
 in `/etc/distributed-sandbox/packages`, and `check.sh` fails when that list differs from what is

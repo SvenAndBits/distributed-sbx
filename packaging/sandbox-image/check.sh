@@ -69,6 +69,18 @@ if awk -F'\t' 'NF != 4 || $3 == "" || $4 == ""' /etc/distributed-sandbox/package
   echo 'packages manifest has a line without a source package and version' >&2
   exit 1
 fi
+# The licence text of every tool downloaded outside apt, at the version this
+# check expects above (README.md, Licences and source).
+notice() {
+  if ! grep -qxF "$1" /etc/distributed-sandbox/THIRD_PARTY_NOTICES; then
+    echo "/etc/distributed-sandbox/THIRD_PARTY_NOTICES has no entry for $1" >&2
+    exit 1
+  fi
+}
+notice 'opencode 2.2.6'
+notice 'glab 1.128.0'
+notice 'docker-buildx 0.38.2'
+notice 'nushell 0.116.1'
 # The image's prompt: the file is there, starship 1.22 renders it without a
 # warning (a missing file is silently the stock prompt, so the file is asked
 # for by name), and a login shell of each kind draws it on a real PTY —
