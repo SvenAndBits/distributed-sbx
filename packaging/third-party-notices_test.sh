@@ -8,6 +8,9 @@
 # - gpl, bare and unknown each add a module with a GPL licence, no licence file,
 #   or a licence text the check does not recognise: the script refuses each,
 #   names the module, and writes no notices file.
+#
+# The fixture is copied to a directory whose path has a space, which the
+# script's handling of module directories has to survive.
 
 set -euo pipefail
 
@@ -17,7 +20,8 @@ notices="$root/packaging/third-party-notices.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-cd "$fixture"
+cp -R "$fixture" "$tmp/fixture with space"
+cd "$tmp/fixture with space"
 export GOWORK=off GOFLAGS=-mod=mod
 for command in ok gpl bare unknown; do
 	CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$tmp/$command" "./cmd/$command"

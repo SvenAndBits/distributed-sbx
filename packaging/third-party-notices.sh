@@ -109,7 +109,7 @@ rule='==========================================================================
 # version of the binaries; $2 names them.
 render() {
 	local go_version="$1" programs="$2" path version replacement dir file name base primary go_licences entry
-	local modules=() summary=() sections=()
+	local modules=() summary=() sections=() files=()
 
 	while IFS=$'\t' read -r path version replacement dir; do
 		modules+=("$path"$'\t'"$version"$'\t'"$replacement"$'\t'"$dir")
@@ -130,7 +130,8 @@ render() {
 		fi
 
 		primary=""
-		for file in $(notice_files "$dir"); do
+		mapfile -t files < <(notice_files "$dir")
+		for file in "${files[@]}"; do
 			base="${file##*/}"
 			if [[ ${base,,} =~ $primary_pattern ]]; then
 				primary="$file"
@@ -174,7 +175,8 @@ render() {
 		echo "$rule"
 		echo "$name"
 		echo "Licence: $licences"
-		for file in $(notice_files "$dir"); do
+		mapfile -t files < <(notice_files "$dir")
+		for file in "${files[@]}"; do
 			echo
 			echo "--- $(basename "$file") ---"
 			cat "$file"
