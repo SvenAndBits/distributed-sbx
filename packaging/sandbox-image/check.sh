@@ -64,7 +64,10 @@ fi
 # Every installed Debian package with its source package and version, which is
 # what the source of a published image is fetched by (README.md, Licences and
 # source).
-test "$(cut -f1 /etc/distributed-sandbox/packages)" = "$(dpkg-query -W -f='${binary:Package}\n')"
+if [ "$(cut -f1 /etc/distributed-sandbox/packages)" != "$(dpkg-query -W -f='${binary:Package}\n')" ]; then
+  echo '/etc/distributed-sandbox/packages differs from the installed Debian packages' >&2
+  exit 1
+fi
 if awk -F'\t' 'NF != 4 || $3 == "" || $4 == ""' /etc/distributed-sandbox/packages | grep -q .; then
   echo 'packages manifest has a line without a source package and version' >&2
   exit 1
