@@ -108,6 +108,11 @@ The switch is on for a new topic. Turn it off in **New topic** under Integration
 **Claude Desktop** card, to keep the sandbox from reaching these hosts. MCP's `create_topic` takes
 `claudeDesktop: false`, and `set_topic_claude_desktop` changes it on a topic.
 
+The switch is the only control for these hosts. A denied request to one of them shows `Claude
+Desktop switch off` in the topic's Network tab while the switch is off, and `pending restart` after
+it is turned on until the next boot. Neither the topic's nor the project's denied destinations offer
+an Allow rule for them.
+
 A change on a running topic applies at its next **Restart**. Until then the card shows `Network
 changes pending · restart to apply` and the topic's status reads `Ready · network changes pending`.
 

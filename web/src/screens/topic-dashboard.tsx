@@ -1113,6 +1113,8 @@ export function NetworkPanel({
             action = <span className="font-mono text-2xs text-waiting-ink">pending restart</span>
           } else if (denial.state === 'denied-again') {
             action = <span className="font-mono text-2xs text-bad">denied again</span>
+          } else if (denial.state === 'claude-desktop-off') {
+            action = <span className="font-mono text-2xs text-dim">Claude Desktop switch off</span>
           } else if (denial.allow) {
             const entry = denial.allow
             const button = (

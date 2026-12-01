@@ -1244,12 +1244,32 @@ func (a *API) topicDenials(w http.ResponseWriter, r *http.Request) {
 	// A recreated environment needs its own report, even with identical rules.
 	changesPending = changesPending || hasLifecycle && state.Generation != applied.EnvironmentGeneration
 	// The Claude Desktop switch is applied at boot like the rest of the policy.
+	// The node adds its hosts, so they are never in the composed allowlist.
 	claudeDesktopPending, err := a.Store.ClaudeDesktopRestartPending(r.Context(), topic.ID)
 	if err != nil {
 		a.fail(w, r, "could not read the topic's Claude Desktop switch", err)
 		return
 	}
 	changesPending = changesPending || claudeDesktopPending
+	if current.ClaudeDesktop, err = a.Store.TopicClaudeDesktop(r.Context(), topic.ID); err != nil {
+		a.fail(w, r, "could not read the topic's Claude Desktop switch", err)
+		return
+	}
+	bootedSwitch, err := a.Store.AppliedSandboxConfig(r.Context(), topic.ID)
+	if err != nil {
+		a.fail(w, r, "could not read the topic's applied sandbox configuration", err)
+		return
+	}
+	current.ClaudeDesktopBooted = bootedSwitch != nil && bootedSwitch.ClaudeDesktop
+	catalog, err := sandbox.DefaultCatalog()
+	if err != nil {
+		a.fail(w, r, "could not read the service catalog", err)
+		return
+	}
+	if current.ClaudeDesktopHosts, err = catalog.ClaudeDesktopHosts(); err != nil {
+		a.fail(w, r, "could not read the Claude Desktop hosts", err)
+		return
+	}
 	silence, err := a.networkSilenceRules(r.Context(), topic.ProjectID)
 	if err != nil {
 		a.fail(w, r, "could not read silence rules", err)
@@ -1291,10 +1311,19 @@ func (a *API) topicDenials(w http.ResponseWriter, r *http.Request) {
 	auth.WriteJSON(w, http.StatusOK, response)
 }
 
+// claudeDesktopReason says why a denied Claude Desktop host gets no allow rule.
+const claudeDesktopReason = "Opened per topic by the Claude Desktop switch."
+
 type hubPolicy struct {
 	Generation int64
 	Allow      []string
 	FleetAllow []string
+	// ClaudeDesktopHosts are the hosts the node opens for the topic's Claude
+	// Desktop switch; ClaudeDesktop is the switch now, ClaudeDesktopBooted
+	// the switch the last successful boot applied.
+	ClaudeDesktopHosts  []string
+	ClaudeDesktop       bool
+	ClaudeDesktopBooted bool
 }
 
 func classifyDenial(
@@ -1340,6 +1369,21 @@ func classifyDenial(
 	}
 	if coversNetworkRule(current.Allow, rule) {
 		view.State = "pending-restart"
+		return
+	}
+	// The topic's Claude Desktop switch governs its hosts: no project-wide
+	// rule is offered for them, so the switch stays the one control.
+	if coversNetworkRule(current.ClaudeDesktopHosts, rule) {
+		switch {
+		case !current.ClaudeDesktop:
+			view.State = "claude-desktop-off"
+		case !current.ClaudeDesktopBooted:
+			view.State = "pending-restart"
+		case denial.LastSeen.After(applied.AppliedAt):
+			view.State = "denied-again"
+		default:
+			view.State = "rule-active"
+		}
 		return
 	}
 	view.State = "denied"
