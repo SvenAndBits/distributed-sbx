@@ -354,6 +354,28 @@ PDFs render in the hub with a bundled pdf.js that reads them through a media lin
 [File details](docs/file-details.md) and
 [IDL 0078](docs/idl/0078-pin-open-file-descriptors-for-media-authorization.md).
 
+## Third-party notices
+
+Every shipped artefact carries the licence material of the third-party code in it, generated from
+what is actually in it, and the builds refuse a component without a licence text or with a licence
+outside a permissive allowlist
+([IDL 0115](docs/idl/0115-ship-third-party-notices-and-a-source-notice-for-the-bundled-kernel.md)):
+
+- **Go binaries:** `packaging/third-party-notices.sh` writes `THIRD_PARTY_NOTICES` from the modules
+  in each binary's build information, for every `.deb`, tarball, Homebrew archive and the hubd
+  image. `make lint` checks every shipped command on every platform.
+- **Hub and login plugin bundles:** the Vite and esbuild builds write `THIRD_PARTY_NOTICES.txt` from
+  the modules they bundled; the hub's adds the font and icon licences. The app adds Electron's and
+  Chromium's licences; the plugin's notices travel wherever the plugin does, into the guest
+  included.
+- **Sandbox runtime:** its release archive has no licence files, so `packaging/runtime-fetch.sh`
+  adds `packaging/runtime-notices/` to the runtime tree: the Apache-2.0, GPL-2.0 and LGPL-2.1 texts,
+  the Rust crate notices, and `SOURCE`, which names the fork commits of the kernel and its patches.
+  `packaging/runtime-notices.py` regenerates them when the runtime pin moves, and a test ties them
+  to the pin.
+- **Container images:** licence and source labels, and a manifest of every Debian package with its
+  source version, by which the Debian source is fetched ([Releasing](docs/releasing.md)).
+
 ## Other hub-owned records
 
 - **Projects:** hubd binds a repository to a project by provider, instance and upstream identity.
