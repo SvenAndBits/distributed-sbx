@@ -9,7 +9,7 @@ import (
 // latest base contract; preparation never repairs an older guest in place.
 const (
 	ManagedSandboxContractVersion = "2"
-	ManagedSandboxBaseVersion     = "2.3.0"
+	ManagedSandboxBaseVersion     = "3.0.0"
 	ManagedSandboxInit            = "/usr/local/libexec/distributed-init"
 	DockerWorkingMount            = "/var/lib/distributed-docker"
 	DockerVolumesMount            = DockerWorkingMount + "/docker/volumes"

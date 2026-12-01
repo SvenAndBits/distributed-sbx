@@ -399,7 +399,7 @@ func TestClaudeDesktopConnectNamesTheImageDefect(t *testing.T) {
 		},
 		"locked login user": {
 			err:  vm.GuestSSHDUserLockedError{User: "agent"},
-			want: "the sandbox image of topic " + desktopTopic + " cannot run the SSH server: the image's login user agent is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' agent in its Dockerfile\n",
+			want: "the sandbox image of topic " + desktopTopic + " cannot run the SSH server: the image's login user agent is locked for SSH login; rebuild the image from distributed-sandbox 3.0.0 or run usermod -p '*' agent in its Dockerfile\n",
 		},
 		// The ensure script's refusal as the VM manager returns it; the node
 		// answers 500 and hubd 502, with the node's message nested.
