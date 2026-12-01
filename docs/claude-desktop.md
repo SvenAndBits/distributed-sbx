@@ -114,7 +114,7 @@ it is turned on until the next boot. Neither the topic's nor the project's denie
 an Allow rule for them.
 
 A change on a running topic applies at its next **Restart**. Until then the card shows `Network
-changes pending · restart to apply` and the topic's status reads `Ready · network changes pending`.
+changes pending · restart to apply`.
 
 The switch and a declared `claude-code` harness are independent. A topic that declares `claude-code`
 reaches the hosts of its brokered login whether the switch is on or off, and the login still
