@@ -113,8 +113,8 @@ func TestTheClaudeDesktopMigrationKeepsWhatEachTopicHadOpen(t *testing.T) {
 	// Stamps as 1.1.0 composed them: the brokered logins go in front of the
 	// project's own services.
 	stamps := map[string]string{
-		"tpc_default":       "secrets:\n  services: [anthropic, opencode-anthropic, openai, xai, github-copilot]\n",
-		"tpc_opencode":      "harnesses: [opencode]\nsecrets:\n  services: [opencode-anthropic, openai, xai, github-copilot]\n",
+		"tpc_default":       "secrets:\n  services: [anthropic, opencode-anthropic, openai, xai]\n",
+		"tpc_opencode":      "harnesses: [opencode]\nsecrets:\n  services: [opencode-anthropic, openai, xai]\n",
 		"tpc_custom_claude": "image: {ref: example.com/claude:1}\nharnesses: [claude-code]\nsecrets:\n  services: [anthropic, github]\n",
 		"tpc_custom_other":  "image: {ref: example.com/other:1}\nharnesses: [opencode]\nsecrets:\n  services: [opencode-anthropic, github]\n",
 	}
