@@ -2,7 +2,7 @@
 build:
   dockerfile: .distributed/Dockerfile
   args:
-    BASE_IMAGE: ghcr.io/svenandbits/distributed-sandbox:2.2.0
+    BASE_IMAGE: ghcr.io/svenandbits/distributed-sandbox:3.0.0
 harnesses:
   - claude-code
   - opencode

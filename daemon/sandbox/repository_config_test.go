@@ -47,7 +47,7 @@ func TestRepositorySandboxConfig(t *testing.T) {
 func TestRepositorySandboxBuildContext(t *testing.T) {
 	root := filepath.Join("..", "..")
 	checkout := t.TempDir()
-	inputs := []string{".distributed/Dockerfile", "devbox.json", "devbox.lock", "packaging/devbox/playwright/flake.nix", "packaging/devbox/playwright/flake.lock", "packaging/devbox/terraform/flake.nix", "packaging/devbox/terraform/flake.lock"}
+	inputs := []string{".distributed/Dockerfile", "packaging/opencode/install.sh", "devbox.json", "devbox.lock", "packaging/devbox/playwright/flake.nix", "packaging/devbox/playwright/flake.lock", "packaging/devbox/terraform/flake.nix", "packaging/devbox/terraform/flake.lock"}
 	for _, name := range append([]string{".dockerignore"}, inputs...) {
 		body, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
