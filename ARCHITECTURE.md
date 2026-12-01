@@ -344,6 +344,14 @@ it removes anything. The helper ships as the Homebrew formula `distributed-claud
 `sync` service; the doctor treats it as an optional macOS component. See
 [Claude Desktop](docs/claude-desktop.md).
 
+**Claude Desktop's destinations are a per-topic switch.** Hubd stores it on the topic (on unless
+creation turns it off) and stamps it on every prepare, restart and recreate command as
+`claudeDesktop`; the node then adds the hosts of the catalog's network-only `claude-desktop` entry
+to the boot's egress, beside and independent of any harness login
+([IDL 0114](docs/idl/0114-open-claude-desktops-destinations-through-a-per-topic-switch.md)). The
+last successful boot's value is kept with its applied configuration, so a changed switch is reported
+as a pending network change until the next restart.
+
 ## File access
 
 The file browser scopes ordinary reads to the selected root, which does not restrict an operator who

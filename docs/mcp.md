@@ -125,31 +125,31 @@ built-in default levels. Each tool calls the hub API route of the same operation
 
 ### Topics
 
-| Tool                     | Default        |
-| ------------------------ | -------------- |
-| `get_topic_fleet`        | Allow          |
-| `set_topic_fleet`        | Needs approval |
-| `create_topic`           | Needs approval |
-| `get_topic_vault`        | Allow          |
-| `set_topic_vault`        | Needs approval |
-| `open_relay_lease`       | Needs approval |
-| `retry_relay`            | Needs approval |
-| `reset_topic`            | Needs approval |
-| `get_topic_lifecycle`    | Allow          |
+| Tool                       | Default        |
+| -------------------------- | -------------- |
+| `get_topic_fleet`          | Allow          |
+| `set_topic_fleet`          | Needs approval |
+| `create_topic`             | Needs approval |
+| `get_topic_vault`          | Allow          |
+| `set_topic_vault`          | Needs approval |
+| `open_relay_lease`         | Needs approval |
+| `retry_relay`              | Needs approval |
+| `reset_topic`              | Needs approval |
+| `get_topic_lifecycle`      | Allow          |
 | `get_topic_claude_desktop` | Allow          |
 | `set_topic_claude_desktop` | Needs approval |
-| `get_topic_storage`      | Allow          |
-| `set_topic_storage`      | Needs approval |
-| `get_topic_config_drift` | Allow          |
-| `get_topic_denials`      | Allow          |
-| `get_topic_notices`      | Allow          |
-| `rename_topic`           | Allow          |
-| `delete_topic`           | Blocked        |
-| `set_topic_status`       | Needs approval |
-| `dismiss_ending`         | Needs approval |
-| `delete_docker_data`     | Blocked        |
-| `force_stop`             | Needs approval |
-| `suspend`                | Needs approval |
+| `get_topic_storage`        | Allow          |
+| `set_topic_storage`        | Needs approval |
+| `get_topic_config_drift`   | Allow          |
+| `get_topic_denials`        | Allow          |
+| `get_topic_notices`        | Allow          |
+| `rename_topic`             | Allow          |
+| `delete_topic`             | Blocked        |
+| `set_topic_status`         | Needs approval |
+| `dismiss_ending`           | Needs approval |
+| `delete_docker_data`       | Blocked        |
+| `force_stop`               | Needs approval |
+| `suspend`                  | Needs approval |
 
 ### Fleet
 

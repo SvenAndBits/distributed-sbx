@@ -16,9 +16,11 @@ what to know before you trust one with something.
   harness's login exchange included — and nowhere else. It is the requests the node carries that
   this covers.
 - **The network is closed by default.** Only the hosts the project lists are reachable, plus the
-  ones the topic's own harnesses need to sign in and reach their model; everything else is denied
-  and reported to you. A denied host that belongs to a known ecosystem is labelled with it — see
-  [Known domains](#known-domains).
+  ones the topic's own harnesses need to sign in and reach their model, and the Anthropic hosts
+  Claude Desktop's Claude Code needs while the topic's **Claude Desktop** switch is on (the default;
+  see [Claude Desktop's destinations](claude-desktop.md#claude-desktops-destinations)); everything
+  else is denied and reported to you. A denied host that belongs to a known ecosystem is labelled
+  with it — see [Known domains](#known-domains).
 - **The first login can be done from inside the sandbox.** A node whose harness has never signed in
   on the host needs no login there first: sign in from a topic terminal, and the real tokens land on
   the node while the VM keeps placeholders. Every sandbox on a node shares the node's login: once

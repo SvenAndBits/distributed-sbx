@@ -28,6 +28,8 @@ Docker and the hub MCP server.
 
 - The catalog gains a service without credentials that names the destinations Claude Desktop's
   Claude Code uses. Which destinations those are is measured in a sandbox, not assumed.
+- 2026-12-01: until that measurement, the `claude-desktop` entry carries the hosts the `anthropic`
+  login opens (`api.anthropic.com`, `downloads.claude.ai`, `platform.claude.com`), provisionally.
 - The topic stores the switch; creating a topic sets it on unless the operator turns it off.
   Changing it takes effect at the next restart, like other network changes.
 - A topic that declares `claude-code` still gets its destinations from that harness's login service;
