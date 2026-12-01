@@ -820,27 +820,13 @@ func claudeDesktopFromAppliedLogins(ctx context.Context, tx *sql.Tx) error {
 			_ = rows.Close()
 			return fmt.Errorf("read applied sandbox configuration: %w", err)
 		}
-		var applied AppliedSandboxConfig
-		if err := json.Unmarshal([]byte(raw), &applied); err != nil {
+		on, err := appliedAnthropicLogin(raw)
+		if err != nil {
 			_ = rows.Close()
-			return fmt.Errorf("decode applied sandbox configuration of topic %s: %w", topicID, err)
+			return fmt.Errorf("topic %s: %w; restore the database backup distributed-doctor took before this update, "+
+				"or delete the topic with the previous hub version, then update again", topicID, err)
 		}
-		// Disk integrity: a booted topic's applied configuration always
-		// carries its stamp; one without is not guessed at.
-		if applied.Stamp == nil {
-			_ = rows.Close()
-			return fmt.Errorf("applied sandbox configuration of topic %s has no stamp", topicID)
-		}
-		var stamp struct {
-			Secrets struct {
-				Services []string `yaml:"services"`
-			} `yaml:"secrets"`
-		}
-		if err := yaml.Unmarshal(applied.Stamp.YAML, &stamp); err != nil {
-			_ = rows.Close()
-			return fmt.Errorf("decode applied stamp of topic %s: %w", topicID, err)
-		}
-		opened[topicID] = slices.Contains(stamp.Secrets.Services, "anthropic")
+		opened[topicID] = on
 	}
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("read applied sandbox configurations: %w", err)
@@ -859,4 +845,33 @@ func claudeDesktopFromAppliedLogins(ctx context.Context, tx *sql.Tx) error {
 		}
 	}
 	return nil
+}
+
+// appliedAnthropicLogin reads whether a stored applied configuration's stamp
+// composed the anthropic login. The structs freeze the stored format of this
+// migration's time, so later changes to AppliedSandboxConfig or the stamp
+// types do not change what the migration reads.
+func appliedAnthropicLogin(raw string) (bool, error) {
+	var applied struct {
+		Stamp *struct {
+			YAML []byte `json:"yaml"`
+		} `json:"stamp"`
+	}
+	if err := json.Unmarshal([]byte(raw), &applied); err != nil {
+		return false, fmt.Errorf("decode applied sandbox configuration: %w", err)
+	}
+	// Disk integrity: a booted topic's applied configuration always carries
+	// its stamp; one without is not guessed at.
+	if applied.Stamp == nil {
+		return false, errors.New("applied sandbox configuration has no stamp")
+	}
+	var stamp struct {
+		Secrets struct {
+			Services []string `yaml:"services"`
+		} `yaml:"secrets"`
+	}
+	if err := yaml.Unmarshal(applied.Stamp.YAML, &stamp); err != nil {
+		return false, fmt.Errorf("decode applied sandbox configuration stamp: %w", err)
+	}
+	return slices.Contains(stamp.Secrets.Services, "anthropic"), nil
 }

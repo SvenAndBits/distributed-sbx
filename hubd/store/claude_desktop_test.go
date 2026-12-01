@@ -2,9 +2,11 @@ package store
 
 import (
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/SvenAndBits/distributed-sbx/protocol"
@@ -179,5 +181,44 @@ INSERT INTO topic_lifecycles (topic_id, state, generation, revision, applied_san
 	var created bool
 	if err := s.readers.QueryRowContext(ctx, "SELECT create_claude_desktop FROM topics WHERE id='tpc_opencode'").Scan(&created); err != nil || !created {
 		t.Fatalf("recorded creation answer = %t, %v; want on", created, err)
+	}
+}
+
+// TestTheClaudeDesktopMigrationRefusesAnUnreadableStamp: a stored applied
+// configuration the migration cannot read fails the migration, naming the
+// topic and what the operator can do, instead of guessing a switch.
+func TestTheClaudeDesktopMigrationRefusesAnUnreadableStamp(t *testing.T) {
+	t.Parallel()
+	for name, applied := range map[string]string{
+		"bad JSON": `{"stamp":`,
+		"no stamp": `{"operationId":"opn_1"}`,
+		"bad YAML": `{"stamp":{"yaml":"` + base64.StdEncoding.EncodeToString([]byte("secrets: [unclosed")) + `"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			raw, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "hub.sqlite"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = raw.Close() })
+			if err := apply(ctx, raw, 0, migrations[0]); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := raw.ExecContext(ctx, `
+INSERT INTO topics (id, node_id, name, created_at, create_request_id) VALUES ('tpc_broken', 'nod_1', 'broken', '2026-11-01T00:00:00Z', '');
+INSERT INTO topic_lifecycles (topic_id, state, generation, revision, applied_sandbox_config) VALUES ('tpc_broken', 'ready', 1, 1, ?);`, applied); err != nil {
+				t.Fatal(err)
+			}
+			err = migrate(ctx, raw)
+			if !errors.Is(err, ErrSchema) || !strings.Contains(err.Error(), "topic tpc_broken") ||
+				!strings.Contains(err.Error(), "restore the database backup distributed-doctor took") {
+				t.Fatalf("migration of an unreadable stamp = %v, want a schema error naming the topic and the backup", err)
+			}
+			var version int
+			if err := raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != len(migrations)-1 {
+				t.Fatalf("user_version after the failed step = %d, %v; want %d", version, err, len(migrations)-1)
+			}
+		})
 	}
 }
