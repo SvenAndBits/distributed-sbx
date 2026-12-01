@@ -112,14 +112,20 @@ def checkout(work, ref):
 
 def spdx_terms(expr):
     """Returns the alternatives of an SPDX expression, each a list of licences
-    that apply together. `/` is the old spelling of OR."""
-    tokens = re.findall(r"\(|\)|[^\s()/]+(?:\s+WITH\s+[^\s()/]+)?|/", expr)
+    that apply together. `/` is the old spelling of OR; operators are matched
+    without regard to case. Raises ValueError for an expression that does not
+    parse completely: a licence check that read only part of it would pass
+    licences it never looked at."""
+    tokens = re.findall(r"\(|\)|/|[^\s()/]+(?:\s+(?i:WITH)\s+[^\s()/]+)?", expr)
     pos = 0
+
+    def peek():
+        return tokens[pos].upper() if pos < len(tokens) else None
 
     def parse_or():
         nonlocal pos
         alts = parse_and()
-        while pos < len(tokens) and tokens[pos] in ("OR", "/"):
+        while peek() in ("OR", "/"):
             pos += 1
             alts = alts + parse_and()
         return alts
@@ -127,7 +133,7 @@ def spdx_terms(expr):
     def parse_and():
         nonlocal pos
         alts = parse_atom()
-        while pos < len(tokens) and tokens[pos] == "AND":
+        while peek() == "AND":
             pos += 1
             right = parse_atom()
             alts = [a + b for a in alts for b in right]
@@ -135,20 +141,32 @@ def spdx_terms(expr):
 
     def parse_atom():
         nonlocal pos
-        token = tokens[pos]
+        token = peek()
+        if token in (None, ")", "/", "OR", "AND", "WITH"):
+            raise ValueError(f"unparsable licence expression {expr!r}")
         pos += 1
         if token == "(":
             alts = parse_or()
+            if peek() != ")":
+                raise ValueError(f"unparsable licence expression {expr!r}")
             pos += 1
             return alts
-        return [[re.sub(r"\s+", " ", token)]]
+        return [[re.sub(r"\s+(?i:WITH)\s+", " WITH ", tokens[pos - 1])]]
 
-    return parse_or()
+    alts = parse_or()
+    if pos != len(tokens):
+        raise ValueError(f"unparsable licence expression {expr!r}")
+    return alts
 
 
 def allowed_terms(name, expr):
-    """The alternatives of the expression whose licences are all allowed."""
-    return [alt for alt in spdx_terms(expr) if all(lic in ALLOWED or (name, lic) in ACCEPTED for lic in alt)]
+    """The alternatives of the expression whose licences are all allowed; none
+    for an expression that does not parse."""
+    try:
+        alts = spdx_terms(expr)
+    except ValueError:
+        return []
+    return [alt for alt in alts if all(lic in ALLOWED or (name, lic) in ACCEPTED for lic in alt)]
 
 
 def standard_text(docs, lic):

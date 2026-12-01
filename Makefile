@@ -413,6 +413,7 @@ test: plugins test-names browser-fixture-test ## Run all tests (two cores overni
 	packaging/darwin-hubd-verify_test.sh
 	PYTHONDONTWRITEBYTECODE=1 python3 packaging/macos-minimum_test.py
 	PYTHONDONTWRITEBYTECODE=1 python3 packaging/pnpm-native_test.py
+	PYTHONDONTWRITEBYTECODE=1 python3 packaging/runtime-notices_test.py
 	packaging/node-verify_test.sh
 	packaging/runtime-verify_test.sh
 	packaging/runtime-fetch_test.sh
