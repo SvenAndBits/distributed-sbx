@@ -36,6 +36,12 @@ ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
     -o /out/distributed-hubd ./hubd/cmd/distributed-hubd
 
+# The licence and notice texts of the Go modules and the Go runtime linked into
+# the binary, read out of the binary itself (IDL 0115).
+COPY packaging/third-party-notices.sh ./packaging/
+COPY packaging/golang/LICENSE ./packaging/golang/
+RUN packaging/third-party-notices.sh /out/THIRD_PARTY_NOTICES /out/distributed-hubd
+
 FROM debian:trixie-slim
 
 RUN apt-get update \
@@ -53,6 +59,7 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.version=${VERSION}
 
 COPY --from=build /out/distributed-hubd /distributed-hubd
+COPY --from=build /out/THIRD_PARTY_NOTICES /usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES
 
 USER 65532:65532
 

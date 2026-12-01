@@ -231,6 +231,14 @@ for arch in "${architectures[@]}"; do
 				-o "$staged/" "${commands[$package]}"
 		fi
 
+		# The licence and notice texts of every Go module linked into the
+		# package's binaries, read out of the binaries themselves.
+		binaries=("$staged/distributed-$package")
+		if [ "$package" = node ]; then
+			binaries+=("$staged/distributed-vault" "$staged/distributed-fleet")
+		fi
+		packaging/third-party-notices.sh "$staged/THIRD_PARTY_NOTICES" "${binaries[@]}"
+
 		ARCH="$arch" VERSION="$version" NODE_LIBC="$libc" \
 			nfpm package --config "packaging/nfpm/$package.yaml" --packager deb --target "$out"
 	done
