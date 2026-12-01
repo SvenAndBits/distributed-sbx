@@ -152,8 +152,8 @@ The source of a package from Debian is fetched by its source package and source 
 `https://snapshot.debian.org/package/<source>/<version>/`, which keeps every version Debian has
 published. The sandbox image also installs `gh` from GitHub's and Docker Engine from Docker's apt
 repository; their source is in those projects' repositories at the recorded version. The tools it
-downloads outside apt are listed with their versions in `/etc/distributed-sandbox/versions`, and
-the licence texts of those pinned by version in `/etc/distributed-sandbox/THIRD_PARTY_NOTICES`.
+downloads outside apt are listed with their versions in `/etc/distributed-sandbox/versions`, and the
+licence texts of those pinned by version in `/etc/distributed-sandbox/THIRD_PARTY_NOTICES`.
 
 ## Builds
 
