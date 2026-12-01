@@ -1,0 +1,5 @@
+---
+default: patch
+---
+
+The hub bundle and the desktop app carry `THIRD_PARTY_NOTICES.txt` with the licence of every bundled npm package and of the embedded fonts, the Nerd Fonts glyph sets, Lucide and the Material file icons. The guest OpenCode login plugin bundle carries its own. A bundled package with a licence outside the permissive allowlist fails the build.
