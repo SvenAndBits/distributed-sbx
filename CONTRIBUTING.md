@@ -40,19 +40,21 @@ I have read the Individual Contributor Licence Agreement of distributed-sbx and 
 - GitHub login: <login>
 - GitHub account ID: <id>
 - Agreement version: 1
-- Agreement SHA-256: e4db9d83d473d5725af617c281428291f6a81bfccdd581309e7639cdc2d56e1e
+- Agreement SHA-256: b4426f5b2411dd11745f50aac204580785f09da45af224aa0f01c973579b6096
 - Date: <date>
 ```
 
 3. Commit the file with a signed commit, made locally, not in GitHub's web editor, and open a pull
-   request that changes nothing else.
+   request that changes nothing else. To bring the branch up to date, rebase it locally: GitHub's
+   **Update branch** button adds a merge commit made in the web editor, which a signing pull request
+   refuses.
 
 The `CLA` check verifies the file against this template and the current `CLA.md`, and that every
-commit in the pull request is signed with a key of your account. When it passes, it stores the
-evidence on the `cla-signatures` branch: your account, the pull request, the signed commit with its
-signature and signed data as GitHub reports them, and the agreement's version and checksum. The
-project squash-merges, so this evidence keeps your own signature after the merge. The copyright
-holder merges the pull request; merging accepts the signature.
+commit in the pull request is signed with a key of your account, with commit data of at most 4096
+bytes. The copyright holder merges the pull request; merging accepts the signature. The check then
+stores the evidence on the `cla-signatures` branch: your account, the pull request, the signed
+commit with its signature and signed data as GitHub reports them, and the agreement's version and
+checksum. The project squash-merges, so this evidence keeps your own signature after the merge.
 
 The check comments on a pull request with the exact file content to add when you have not signed.
 
@@ -62,15 +64,15 @@ A pull request passes the `CLA` check when its author has a signature file for t
 on the default branch and every commit in it carries a signature GitHub shows as verified for:
 
 - an account with a signature file on the default branch,
-- the repository owner or a bot, or
+- the repository owner, or the bots `github-actions[bot]` and `dependabot[bot]`, or
 - for a commit made in GitHub's web editor, which GitHub signs itself: an author account that is the
-  pull request author, the repository owner or a bot.
+  pull request author.
 
 Apart from web editor commits, the commit's author email decides nothing, because anyone can write
 any email into a commit. A commit without a verified signature, or signed for an account that has
 not signed, fails with the commit named. Co-authors in `Co-authored-by:` trailers cannot be
 verified, and the pull request author vouches for them. The repository owner's and bots' own pull
-requests need no signature.
+requests need no signature. Any other GitHub App's account signs like a person.
 
 Push to the pull request or edit its description to run the check again, for example after your
 signing pull request was merged.

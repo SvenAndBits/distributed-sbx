@@ -83,7 +83,8 @@ I have read the Individual Contributor Licence Agreement of distributed-sbx and 
 The date must be on or after the date this version takes effect. The Owner accepts Your signature by
 merging that pull request.
 
-The signature is recorded with the signature file, Your GitHub account name and ID, the pull request
-number, the ID of the signed commit, its signature and the signed commit data as GitHub reports
-them, the time GitHub verified the signature, the version of this agreement, its SHA-256 checksum
-and the Git object ID of its text. Questions about this agreement go to y1un4ap5j@mozmail.com.
+When the pull request is merged, the signature is stored with the signature file, Your GitHub
+account name and ID, the pull request number, the ID of the signed commit, its signature and the
+signed commit data as GitHub reports them, the time GitHub verified the signature, the version of
+this agreement, its SHA-256 checksum and the Git object ID of its text. Questions about this
+agreement go to y1un4ap5j@mozmail.com.

@@ -11,7 +11,8 @@ name: CLA
 #
 # Editing the pull request's title or description (`edited`) runs the check
 # again, so a contributor whose signing pull request was merged can re-run it
-# without write access.
+# without write access. When a signing pull request is merged (`closed`), the
+# run stores its evidence on the cla-signatures branch; nothing else is stored.
 #
 # pull_request_target runs with a write token, also for pull requests from
 # forks. The job therefore never checks out or runs code from the pull request:
@@ -19,12 +20,17 @@ name: CLA
 # files through the API.
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, edited]
+    types: [opened, reopened, synchronize, ready_for_review, edited, closed]
 
 permissions: {}
 
 jobs:
   cla:
+    # Only pull requests into the default branch: `edited` also fires when the
+    # base branch changes. Of closed pull requests, only merged ones.
+    if: >-
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      (github.event.action != 'closed' || github.event.pull_request.merged)
     # Runs of one pull request one at a time, so their evidence writes and
     # comment updates do not race. A newer run can replace a pending one;
     # nothing is lost by that, because every run reads the head afresh.

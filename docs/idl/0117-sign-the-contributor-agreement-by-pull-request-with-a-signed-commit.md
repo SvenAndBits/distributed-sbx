@@ -40,26 +40,31 @@ contributors the project expects are few, so the stronger evidence is worth the 
 - A signer adds `.github/cla/signatures/<login>.md` in a pull request that changes nothing else. The
   file follows a fixed template with the login, account ID, agreement version, the SHA-256 of
   `CLA.md`, the date and the sentence of assent from `CLA.md`. Every commit in that pull request
-  must be verified and committed by the pull request author; commits made in GitHub's web editor are
-  signed by GitHub, not by the signer's key, and are refused. Merging the pull request accepts the
-  signature.
-- When the signing pull request passes, the check stores the account, the pull request number, the
-  head commit, its signature and signed data as the API reports them, the verification time, the
-  agreement version, its checksum and the object ID of `CLA.md` on the `cla-signatures` branch, once
-  per commit.
+  must be verified and committed by the pull request author, with signature and commit data of at
+  most 4096 bytes each; commits made in GitHub's web editor are signed by GitHub, not by the
+  signer's key, and are refused. Merging the pull request accepts the signature.
+- When a valid signing pull request is merged, the check stores the account, the pull request
+  number, the head commit, its signature and signed data as the API reports them, the verification
+  time, the agreement version, its checksum and the object ID of `CLA.md` in a file of its own,
+  `signatures/<login>/<commit>.json`, on the `cla-signatures` branch. Open pull requests are only
+  checked, so they cannot fill the branch.
 - Every other pull request passes when its author has a signature file for the current version on
   the default branch and every commit is verified for an account with such a file, for the
-  repository owner or for a bot; a commit made in GitHub's web editor counts only when its author
-  account is the pull request author, the owner or a bot, because the documentation does not say
-  whether a commit created through the API with a chosen author is also signed by GitHub. The
-  owner's and bots' pull requests are exempt. Signature files are read only from the default branch.
+  repository owner or for an exempt bot; a commit made in GitHub's web editor counts only when its
+  author account is the pull request author, because the documentation does not say whether a commit
+  created through the API with a chosen author is also signed by GitHub. The owner, named by account
+  ID in the script, and the bots `github-actions[bot]` and `dependabot[bot]`, listed by account ID,
+  are exempt; any other GitHub App signs like a person. Signature files are read only from the
+  default branch.
 - A new agreement version needs a new signing pull request; files for older versions stop counting.
 - Removing a signature file stops future contributions from that account; licences granted for
   earlier contributions stay in force under `CLA.md`.
 - The comment trigger and the `recheck` command are gone. The check runs on `pull_request_target`
-  when a pull request is opened, reopened, pushed to, marked ready or edited, so editing the
-  description re-runs it without write access.
-- `.github/CODEOWNERS` makes the owner the code owner of the signature files, the check, `CLA.md`,
-  `LICENSE`, the ruleset and itself; this requests the owner's review but blocks a merge only under
-  a ruleset that requires code owner review, which `.github/rulesets/main.json` defines for when the
-  repository can use rulesets.
+  when a pull request into the default branch is opened, reopened, pushed to, marked ready, edited
+  or merged, so editing the description re-runs it without write access.
+- `.github/CODEOWNERS` makes the owner the code owner of all of `.github/`, `CLA.md` and `LICENSE`,
+  because a workflow added in a pull request could set the `CLA` status itself; this requests the
+  owner's review but blocks a merge only under a ruleset that requires code owner review, which
+  `.github/rulesets/main.json` defines for when the repository can use rulesets.
+- The status binds outside contributors only. Accounts with write access can write to
+  `cla-signatures` and run workflows of their own, so write access goes only to trusted signers.

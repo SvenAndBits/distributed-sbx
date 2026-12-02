@@ -88,15 +88,20 @@ The sandbox runtime comes from the public `gitii-labs/microsandbox` release that
 
 `.github/workflows/cla.yml` sets the commit status `CLA` on every pull request
 ([CONTRIBUTING.md](../CONTRIBUTING.md)). Signature files live in `.github/cla/signatures/` on the
-default branch. The workflow creates the `cla-signatures` branch with the evidence of the first
-signing pull request; that branch must stay without rules and outside every ruleset, because the
-workflow's token commits to it.
+default branch. When a signing pull request is merged, the workflow stores its evidence as one file
+per signing commit on the `cla-signatures` branch, which it creates with the first one; that branch
+must stay without rules and outside every ruleset, because the workflow's token commits to it.
 
-`.github/CODEOWNERS` names the owner as code owner of `.github/cla/` (the check and the signature
-files), `.github/workflows/cla.yml`, `.github/rulesets/`, `CLA.md`, `LICENSE` and the `CODEOWNERS`
-file itself, and of nothing else. GitHub then requests the owner's review on every pull request that
-changes these paths. It blocks a merge only under a rule that requires review from code owners,
-which rulesets provide.
+`.github/CODEOWNERS` names the owner as code owner of everything under `.github/` (every workflow,
+the check, the signature files, the ruleset and the `CODEOWNERS` file itself), `CLA.md` and
+`LICENSE`, and of nothing else. Any workflow can set a commit status, so a workflow added in a pull
+request could set `CLA` itself; code owner review of `.github/` covers that. GitHub requests the
+owner's review on every pull request that changes these paths. It blocks a merge only under a rule
+that requires review from code owners, which rulesets provide.
+
+The `CLA` status binds outside contributors. Anyone with write access to the repository is trusted:
+they can push to `cla-signatures`, push branches that run workflows of their own and set statuses.
+Write access is therefore given only to people who have signed and are trusted.
 
 Rulesets are not available for this repository while it is private on its current plan (the API
 answers 403), so today the `CLA` status and the code owner review inform but do not block a merge.
