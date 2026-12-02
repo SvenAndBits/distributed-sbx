@@ -8,7 +8,7 @@ This agreement is a licence. You keep the copyright in your Contributions.
 
 ## 1. Definitions
 
-- **"Owner"** means [OWNER], the copyright holder of distributed-sbx.
+- **"Owner"** means Sven Müller, the copyright holder of distributed-sbx.
 - **"Project"** means the software maintained by the Owner in the repository
   `github.com/SvenAndBits/distributed-sbx`, including later locations of that repository.
 - **"You"** means the individual who signs this agreement.
@@ -78,4 +78,4 @@ I have read the CLA Document and I hereby sign the CLA
 ```
 
 The signature is recorded with Your GitHub account name and ID, the pull request, the comment, the
-time and the version of this agreement. Questions about this agreement go to [CONTACT].
+time and the version of this agreement. Questions about this agreement go to y1un4ap5j@mozmail.com.
