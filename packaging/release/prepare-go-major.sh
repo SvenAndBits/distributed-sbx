@@ -46,12 +46,25 @@ if [ "$actual" != "$target" ]; then
   exit 1
 fi
 
-# An import of the old path, or of a package below it. An unsuffixed path is a
-# prefix of its /vN successor, so imports of the new path are not counted.
-stale=$(git -C "$module_dir" grep -nF -e "\"$module\"" -e "\"$module/" -- '*.go' \
-  | grep -vF -e "\"$target\"" -e "\"$target/" || true)
+# gomajor rewrites imports, not string literals such as a package path handed
+# to `go run` or Go source embedded in a test. rewrite-module-path.pl, which
+# check-release-commit.sh expects, rewrites every quoted occurrence of the old
+# path that is left, so the release commit names one module.
+rewrite="$(cd "$(dirname "$0")" && pwd)/rewrite-module-path.pl"
+quoted_old_path() {
+  git -C "$module_dir" grep -lF -e "\"$module\"" -e "\"$module/" -- '*.go' || true
+}
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  perl "$rewrite" "$module" "$target" "$module_dir/$file"
+done <<<"$(quoted_old_path)"
+
+# An occurrence of the old path, or of a package below it, that is left: a
+# line the rewrite would still change.
+named=$(git -C "$module_dir" grep -nF -e "\"$module\"" -e "\"$module/" -- '*.go' || true)
+stale=$(perl "$rewrite" --find "$module" "$target" <<<"$named")
 if [ -n "$stale" ]; then
   printf '%s\n' "$stale" >&2
-  echo "prepare-go-major: tracked Go files still import $module" >&2
+  echo "prepare-go-major: tracked Go files still name $module" >&2
   exit 1
 fi

@@ -6,12 +6,15 @@ and one run at a time. It builds on GitHub-hosted runners, boots no VM and runs 
 
 ## What a run does
 
-1. **Prepare and tag.** knope's `prepare-release` workflow (`knope.toml`) reads `.changeset/`,
-   computes the version, writes a `## X.Y.Z (YYYY-MM-DD)` section at the top of `CHANGELOG.md` (that
-   heading shape is how the next release finds the insertion point), deletes the change files and
-   writes the versioned manifests. The run commits that to `main` as `chore: release vX.Y.Z`, tags
-   it `vX.Y.Z` and pushes both atomically. This is the only commit the workflow adds; every later
-   job builds the tag. A run without change files fails here and publishes nothing.
+1. **Prepare and tag.** `check-push-token` first checks `RELEASE_PUSH_TOKEN` (see
+   [The release push token](#the-release-push-token)). Then `prepare` runs knope's `prepare-release`
+   workflow (`knope.toml`): it reads `.changeset/`, computes the version, writes a `## X.Y.Z
+   (YYYY-MM-DD)` section at the top of `CHANGELOG.md` (that heading shape is how the next release
+   finds the insertion point), deletes the change files and writes the versioned manifests.
+   `prepare` commits that as `chore: release vX.Y.Z`, tags it `vX.Y.Z` and hands both to `push` as a
+   git bundle; `push` checks them and pushes both atomically to `main`. This is the only commit the
+   workflow adds; every later job builds the tag. A run without change files fails in `prepare` and
+   publishes nothing.
 2. **Build.** Each artifact is built on the cheapest runner that can produce it:
    - The sandbox-capable Linux node (`make sandbox-node`) is a cgo binary linked against the
      target's glibc, so it is built outside devbox on a runner of its own architecture
@@ -30,14 +33,21 @@ and one run at a time. It builds on GitHub-hosted runners, boots no VM and runs 
    desktop cask (`packaging/homebrew/cask.sh`), the GitHub release for the tag with the changelog
    section as its notes, the hubd image's `latest` tag, and the formulae and cask pushed to the tap.
 
+If `push` fails, **Re-run failed jobs** runs it again with the bundle `prepare` uploaded, which is
+kept for 7 days. A push that reached GitHub before the job failed is repeated without change. When
+`main` has moved since the dispatch, the push is refused because it is not a fast-forward; then
+dispatch a new release, which prepares the same version on the new `main`. The same applies once the
+bundle has expired.
+
 If a job fails after the tag is pushed, use **Re-run failed jobs** on the same run: only the failed
 jobs and the jobs that depend on them run again, from the tag. Every step of the publish job can be
 repeated: an existing release gets its assets replaced (`gh release upload --clobber`) and its
 title, notes and latest mark set again, the hubd image's `latest` is written again, and a tap that
 already holds the rendered files is left as it is. **Re-run all jobs** instead runs prepare again on
 the commit the run was dispatched from, which still has the change files: knope prepares the same
-version again and the job fails creating the tag, which already exists, so nothing is pushed or
-rebuilt. Nothing is public until the publish job creates the release.
+version again and, once the tag was pushed, the job fails creating the tag, which already exists, so
+nothing is pushed or rebuilt. If the tag was never pushed, the run prepares and pushes the release
+as a new run would. Nothing is public until the publish job creates the release.
 
 `PACKAGING_REHEARSAL=1` builds packages without the hand-ins, with nodes that cannot sandbox; a
 release never sets it.
@@ -74,10 +84,11 @@ the image names all point there.
 
 | Secret or setting                                                  | Purpose                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RELEASE_PUSH_TOKEN` (repository secret)                           | Pushes the release commit to `main` and the `vX.Y.Z` tag. A fine-grained token of the repository admin; see [The release push token](#the-release-push-token). The `check-push-token` job checks before anything is built that the secret is set and that Git can push with it.                                                          |
 | `TAP_TOKEN` (repository secret)                                    | Pushes the formulae and the cask to the tap, which the workflow's own token cannot write. A fine-grained token for `SvenAndBits/homebrew-distributed-sbx` only, with **Contents: read and write**. Prepare checks before anything is tagged that the token can push to the tap repository (`gh api repos/<tap> --jq .permissions.push`). |
 | The tap repository `SvenAndBits/homebrew-distributed-sbx`          | Must exist, private; it may be empty. The workflow replaces `Formula/`, `Casks/`, `lib/` and `README.md` and pushes to `main`.                                                                                                                                                                                                           |
-| `GITHUB_TOKEN` permissions                                         | Requested per job in the workflow: `contents: write` to push the release commit, the tags and the release; `packages: write` to push the images. No repository default needs changing.                                                                                                                                                   |
-| Branch and tag rules on `main` and `v*`                            | The workflow pushes the release commit straight to `main` and creates the `v*` and `sandbox-image/*` tags. A ruleset that requires pull requests or status checks on `main`, or restricts tag creation, makes the prepare step fail.                                                                                                     |
+| `GITHUB_TOKEN` permissions                                         | Requested per job in the workflow: `contents: write` to push the `sandbox-image/*` tags and to create the release; `packages: write` to push the images. `prepare` and `push` only read with it. No repository default needs changing.                                                                                                   |
+| Branch and tag rules on `main` and `v*`                            | The release commit goes straight to `main` with `RELEASE_PUSH_TOKEN`, which the ruleset lets through by the admin role bypass. The `v*` and `sandbox-image/*` tags are created without a tag ruleset; one that restricts tag creation would refuse the `sandbox-image/*` push made with the workflow token.                              |
 | Actions minutes                                                    | The repository is private, so every job is billed; the macOS job draws macOS minutes.                                                                                                                                                                                                                                                    |
 | Package access for `distributed-sandbox`, if it was pushed by hand | A package created outside this workflow is not linked to the repository. Grant the repository **Write** under the package's **Manage Actions access**, or the push is refused.                                                                                                                                                           |
 
@@ -139,13 +150,105 @@ Who the ruleset blocks:
   repository admin role bypass it (`RepositoryRole` with ID 5, the ID GitHub uses for the admin
   role; the REST documentation does not list it, so check the bypass list in the settings after
   applying).
-- The release workflow pushes the release commit straight to `main` with the workflow token, which
-  the ruleset refuses: a push is not a pull request and carries no `CLA` status. The ruleset has no
-  bypass for it, so a release fails at that push until the owner decides how releases reach `main`.
+- The release workflow pushes the release commit straight to `main`: a push is not a pull request
+  and carries no `CLA` status, so the ruleset refuses the workflow token. The push uses
+  `RELEASE_PUSH_TOKEN`, a token of the owner, which passes through the admin role bypass.
 
 GitHub's "Require signed commits" rule is not part of the ruleset. Added later, it also applies to
 the release workflow's push to `main`, whose release commit the workflow makes with `git` and does
 not sign, and to the squash commits GitHub creates, which GitHub signs.
+
+### The release push token
+
+`RELEASE_PUSH_TOKEN` is a fine-grained personal access token that the owner (the repository admin)
+creates under **Settings → Developer settings → Personal access tokens → Fine-grained tokens**:
+
+- **Repository access:** only `SvenAndBits/distributed-sbx`.
+- **Permissions:** **Contents: read and write**; **Metadata: read** is added automatically. No other
+  permission, in particular not **Workflows**, the permission to edit workflow files
+  ([Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)).
+- **Expiration:** a date, not "No expiration". Before it passes, regenerate the token and replace
+  the secret.
+
+Store it as the repository secret `RELEASE_PUSH_TOKEN`.
+
+Two jobs receive the secret. `check-push-token` runs only the runner's `git`; `push` runs only
+`actions/checkout`, `actions/download-artifact` and `packaging/release/check-release-commit.sh` with
+the `rewrite-module-path.pl` beside it, both from its checkout of the dispatched commit, which is
+already on `main`:
+
+- `check-push-token` runs first and fails the release before anything is built when the secret is
+  missing or Git cannot push with it. The check is a dry-run push to a branch name that does not
+  exist: Git asks the repository's receive-pack for its refs and sends nothing, so no ref is created
+  or changed. It fails for a missing, expired or revoked token and for one without access to the
+  repository. That GitHub also refuses the dry run for a token with read access only is observed
+  behaviour that GitHub does not document.
+- `push` downloads the bundle `prepare` built, requires it to hold only the release commit and its
+  tag, and runs `check-release-commit.sh` on them. The script accepts one commit whose only parent
+  is the dispatched commit, with the subject `chore: release vX.Y.Z`, tagged `vX.Y.Z` with the
+  message `vX.Y.Z` for the version `prepare` computed, and with these changes only:
+  - each versioned manifest of `knope.toml`: its `"version"` line, replaced in place, to `X.Y.Z`;
+  - `CHANGELOG.md`: added lines;
+  - `.changeset/*.md`: deleted;
+  - `go.mod` and Go files: only when `X` is above the major of the module path, and then each
+    changed line only with the module path rewritten to the new major
+    (`packaging/release/prepare-go-major.sh`). The module line must name the new path, and no Go
+    file may still name the old path in quotes.
+
+  The version is `X.Y.Z` without a pre-release suffix, which `prepare-go-major.sh` refuses as well.
+  No changed file may contain a NUL byte, no file changes mode and no other file is added, changed
+  or removed. The lines added to `CHANGELOG.md` are free text and pass unchecked. Then the job
+  pushes the commit to `main` and the tag in one atomic, unforced push.
+
+`prepare` never sees the secret. It runs devbox, the web package's install scripts and knope, and
+any of those could otherwise reach a secret of a later step in the same job through `$GITHUB_ENV`,
+`$GITHUB_PATH`, the git configuration and its hooks, or a process left running. The checkouts do not
+persist the workflow token in `.git/config` (`persist-credentials: false`), and the push hands the
+token to the one `git push` through `GIT_CONFIG_*` environment variables.
+`packaging/release/release_push_test.py` and `packaging/release/check-release-commit_test.sh` keep
+these properties.
+
+Why this token passes the ruleset: a ruleset's bypass list can name repository roles, teams, GitHub
+Apps, Dependabot, deploy keys and, on repository rulesets, individual users
+([Creating rulesets for a repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository),
+[REST API: repository rules, `bypass_actors`](https://docs.github.com/en/rest/repos/rules),
+[deploy keys as bypass actors](https://blog.github.com/changelog/2024-04-30-repository-updates-april-30th-2024/),
+[users as bypass actors](https://blog.github.com/changelog/2026-05-07-repository-rulesets-user-bypass-and-branch-renaming/)).
+A personal access token has the capabilities of its owner, limited by its permissions
+([Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)),
+and `.github/rulesets/main.json` lets the repository admin role bypass. That a push with the admin's
+fine-grained token therefore bypasses the ruleset follows from these pages; none of them states it.
+The first release after the ruleset is applied confirms it. If GitHub refuses that push, add the
+owner as a `User` bypass actor (`{"actor_type": "User", "actor_id": <owner's user ID>,
+"bypass_mode": "always"}`) or switch to the GitHub App below with an `Integration` bypass actor. The
+workflow token is not a user with a role and passes no bypass in the file.
+
+Leaked, the token lets its holder push any commit to `main` and to any branch past every rule of the
+ruleset (pull request, code owner review, `CLA`, force push and deletion), create and delete tags
+and releases, and read the repository. It cannot edit workflow files, settings, secrets or other
+repositories. Code pushed with it runs in the next workflow run on `main`, with that workflow's
+permissions and secrets. Revoke it on the token's settings page.
+
+Alternatives, for which the workflow is not written:
+
+- **A GitHub App** installed on this repository only, with **Contents: read and write**. Its
+  installation tokens expire after an hour and do not act as the owner
+  ([Authenticating as a GitHub App installation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation)).
+  The owner creates and installs the app, stores its ID and private key as secrets, and adds it to
+  `bypass_actors` as `{"actor_type": "Integration", "actor_id": <app ID>, "bypass_mode": "always"}`;
+  the workflow then mints the push token with `actions/create-github-app-token`.
+- **A deploy key** with write access: an SSH key for this repository only, with no API access and no
+  expiry
+  ([Managing deploy keys](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)).
+  It needs `{"actor_type": "DeployKey", "actor_id": null, "bypass_mode": "always"}` in
+  `bypass_actors`, which lets every write deploy key of the repository bypass, and an SSH push in
+  the workflow.
+
+Pushes made with a personal access token start workflows, unlike pushes with the workflow token
+([Triggering a workflow](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow)).
+The release commit therefore starts one `ci.yml` run on `main`, which cancels a `ci.yml` run on
+`main` still in progress. The tag starts nothing, and the release workflow runs only on dispatch, so
+the push starts no further release.
 
 ## Versioning
 
@@ -168,9 +271,11 @@ do, run `knope prepare-release --dry-run` in a clone of `main`.
 guarding nothing, and `knope --validate` in `make lint` would then resolve the version from tags and
 fail in every shallow checkout. Instead `packaging/release/prepare-go-major.sh` runs during
 `prepare-release`: when the next major differs from the module path (a path without a `/vN` suffix
-is major 1), pinned `gomajor` rewrites `go.mod` and imports, and the script's own postconditions
-(new module line, no old path in any tracked Go file) decide validity, since `gomajor`'s exit codes
-are not reliable. See [The protocol contract](../ARCHITECTURE.md#the-protocol-contract) for when the
+is major 1), pinned `gomajor` rewrites `go.mod` and imports,
+`packaging/release/rewrite-module-path.pl` rewrites the old path in the remaining quoted strings of
+Go files (package paths for `go run`, Go source embedded in tests), and its own postconditions (new
+module line, no old path in any tracked Go file) decide validity, since `gomajor`'s exit codes are
+not reliable. See [The protocol contract](../ARCHITECTURE.md#the-protocol-contract) for when the
 path carries a major suffix.
 
 ## The sandbox image
