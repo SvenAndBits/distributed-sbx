@@ -10,8 +10,9 @@ and one run at a time. It builds on GitHub-hosted runners, boots no VM and runs 
    computes the version, writes a `## X.Y.Z (YYYY-MM-DD)` section at the top of `CHANGELOG.md` (that
    heading shape is how the next release finds the insertion point), deletes the change files and
    writes the versioned manifests. The run commits that to `main` as `chore: release vX.Y.Z`, tags
-   it `vX.Y.Z` and pushes both atomically. This is the only commit the workflow adds; every later
-   job builds the tag. A run without change files fails here and publishes nothing.
+   it `vX.Y.Z` and pushes both atomically with `RELEASE_PUSH_TOKEN` (see
+   [The release push token](#the-release-push-token)). This is the only commit the workflow adds;
+   every later job builds the tag. A run without change files fails here and publishes nothing.
 2. **Build.** Each artifact is built on the cheapest runner that can produce it:
    - The sandbox-capable Linux node (`make sandbox-node`) is a cgo binary linked against the
      target's glibc, so it is built outside devbox on a runner of its own architecture
@@ -74,10 +75,11 @@ the image names all point there.
 
 | Secret or setting                                                  | Purpose                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RELEASE_PUSH_TOKEN` (repository secret)                           | Pushes the release commit to `main` and the `vX.Y.Z` tag. A fine-grained token of the repository admin; see [The release push token](#the-release-push-token). Prepare checks before anything is built that the secret is set and can write to the repository.                                                                           |
 | `TAP_TOKEN` (repository secret)                                    | Pushes the formulae and the cask to the tap, which the workflow's own token cannot write. A fine-grained token for `SvenAndBits/homebrew-distributed-sbx` only, with **Contents: read and write**. Prepare checks before anything is tagged that the token can push to the tap repository (`gh api repos/<tap> --jq .permissions.push`). |
 | The tap repository `SvenAndBits/homebrew-distributed-sbx`          | Must exist, private; it may be empty. The workflow replaces `Formula/`, `Casks/`, `lib/` and `README.md` and pushes to `main`.                                                                                                                                                                                                           |
-| `GITHUB_TOKEN` permissions                                         | Requested per job in the workflow: `contents: write` to push the release commit, the tags and the release; `packages: write` to push the images. No repository default needs changing.                                                                                                                                                   |
-| Branch and tag rules on `main` and `v*`                            | The workflow pushes the release commit straight to `main` and creates the `v*` and `sandbox-image/*` tags. A ruleset that requires pull requests or status checks on `main`, or restricts tag creation, makes the prepare step fail.                                                                                                     |
+| `GITHUB_TOKEN` permissions                                         | Requested per job in the workflow: `contents: write` to push the `sandbox-image/*` tags and to create the release; `packages: write` to push the images. Prepare reads with it only. No repository default needs changing.                                                                                                               |
+| Branch and tag rules on `main` and `v*`                            | The release commit goes straight to `main` with `RELEASE_PUSH_TOKEN`, which the ruleset lets through by the admin role bypass. The `v*` and `sandbox-image/*` tags are created without a tag ruleset; one that restricts tag creation would refuse the `sandbox-image/*` push made with the workflow token.                              |
 | Actions minutes                                                    | The repository is private, so every job is billed; the macOS job draws macOS minutes.                                                                                                                                                                                                                                                    |
 | Package access for `distributed-sandbox`, if it was pushed by hand | A package created outside this workflow is not linked to the repository. Grant the repository **Write** under the package's **Manage Actions access**, or the push is refused.                                                                                                                                                           |
 
@@ -139,13 +141,70 @@ Who the ruleset blocks:
   repository admin role bypass it (`RepositoryRole` with ID 5, the ID GitHub uses for the admin
   role; the REST documentation does not list it, so check the bypass list in the settings after
   applying).
-- The release workflow pushes the release commit straight to `main` with the workflow token, which
-  the ruleset refuses: a push is not a pull request and carries no `CLA` status. The ruleset has no
-  bypass for it, so a release fails at that push until the owner decides how releases reach `main`.
+- The release workflow pushes the release commit straight to `main`: a push is not a pull request
+  and carries no `CLA` status, so the ruleset refuses the workflow token. The push uses
+  `RELEASE_PUSH_TOKEN`, a token of the owner, which passes through the admin role bypass.
 
 GitHub's "Require signed commits" rule is not part of the ruleset. Added later, it also applies to
 the release workflow's push to `main`, whose release commit the workflow makes with `git` and does
 not sign, and to the squash commits GitHub creates, which GitHub signs.
+
+### The release push token
+
+`RELEASE_PUSH_TOKEN` is a fine-grained personal access token that the owner (the repository admin)
+creates under **Settings → Developer settings → Personal access tokens → Fine-grained tokens**:
+
+- **Repository access:** only `SvenAndBits/distributed-sbx`.
+- **Permissions:** **Contents: read and write**; **Metadata: read** is added automatically. No other
+  permission, in particular not **Workflows**, so the token cannot push changes to
+  `.github/workflows/`.
+- **Expiration:** a date, not "No expiration". Before it passes, regenerate the token and replace
+  the secret. An expired or revoked token fails the release at **Check the release push token**,
+  before anything is built or tagged.
+
+Store it as the repository secret `RELEASE_PUSH_TOKEN`. Only two steps of the prepare job receive
+it: the check and the push. The checkout does not persist the workflow token in `.git/config`
+(`persist-credentials: false`), and the push hands the token to that one `git push` through
+`GIT_CONFIG_*` environment variables. `packaging/release/release_push_test.py` keeps it that way.
+
+Why this token passes the ruleset: a ruleset's bypass list can name repository roles, teams, GitHub
+Apps, Dependabot, deploy keys and, on repository rulesets, individual users
+([Creating rulesets for a repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository),
+[REST API: repository rules, `bypass_actors`](https://docs.github.com/en/rest/repos/rules),
+[deploy keys as bypass actors](https://blog.github.com/changelog/2024-04-30-repository-updates-april-30th-2024/),
+[users as bypass actors](https://blog.github.com/changelog/2026-05-07-repository-rulesets-user-bypass-and-branch-renaming/)).
+A personal access token acts as its owner, limited by its permissions
+([Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)),
+so a push with the owner's token is a push by a repository admin, which `.github/rulesets/main.json`
+already lets bypass. The ruleset needs no further bypass actor for it. The workflow token is not a
+user with a role and passes no bypass in the file.
+
+Leaked, the token lets its holder push any commit to `main` and to any branch past every rule of the
+ruleset (pull request, code owner review, `CLA`, force push and deletion), create and delete tags
+and releases, and read the repository. It cannot change workflow files, settings, secrets or other
+repositories. Code pushed with it runs in the next workflow run on `main`, with that workflow's
+permissions and secrets. Revoke it on the token's settings page.
+
+Narrower alternatives, for which the workflow is not written:
+
+- **A GitHub App** installed on this repository only, with **Contents: read and write**. Its
+  installation tokens expire after an hour and do not act as the owner
+  ([Authenticating as a GitHub App installation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation)).
+  The owner creates and installs the app, stores its ID and private key as secrets, and adds it to
+  `bypass_actors` as `{"actor_type": "Integration", "actor_id": <app ID>, "bypass_mode": "always"}`;
+  the workflow then mints the push token with `actions/create-github-app-token`.
+- **A deploy key** with write access: an SSH key for this repository only, with no API access and no
+  expiry
+  ([Managing deploy keys](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)).
+  It needs `{"actor_type": "DeployKey", "actor_id": null, "bypass_mode": "always"}` in
+  `bypass_actors`, which lets every write deploy key of the repository bypass, and an SSH push in
+  the workflow.
+
+Pushes made with a personal access token start workflows, unlike pushes with the workflow token
+([Triggering a workflow](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow)).
+The release commit therefore starts one `ci.yml` run on `main`, which cancels a `ci.yml` run on
+`main` still in progress. The tag starts nothing, and the release workflow runs only on dispatch, so
+the push starts no further release.
 
 ## Versioning
 
