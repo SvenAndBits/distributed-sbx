@@ -423,6 +423,7 @@ test: plugins test-names browser-fixture-test ## Run all tests (two cores overni
 	bash packaging/clean-worktree_test.sh
 	packaging/race-flags_test.sh
 	packaging/homebrew/formulae_test.sh
+	packaging/licence_test.sh
 	PLUGIN_DIR=$(abspath $(PLUGIN_DIR)) node --test packaging/vault.test.mjs daemon/sandbox/opencodelogin/build.test.mjs .github/cla/check.test.mjs
 	packaging/maintainer-scripts_test.sh
 	cd web && $(VITEST) $(addprefix --exclude=,$(BROWSER_FIXTURE_TESTS))
