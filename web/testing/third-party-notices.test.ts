@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -5,7 +6,11 @@ import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import manifest from '../package.json' with { type: 'json' }
-import { PDFJS_ASSET_LICENCES, pdfjsAssetLicences } from '../vite/pdfjs-assets.ts'
+import {
+  PDFJS_ASSET_LICENCES,
+  pdfjsAssetLicences,
+  pdfjsAssetSources,
+} from '../vite/pdfjs-assets.ts'
 import {
   chooseLicence,
   NOTICES_FILE,
@@ -128,6 +133,55 @@ describe('the pdf.js asset licences', () => {
   })
 })
 
+describe('the pdf.js asset sources', () => {
+  const root = mkdtempSync(join(tmpdir(), 'distributed-pdfjs-sources-'))
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, 'fonts'))
+  for (const file of ['a.ttf', 'LiberationSans-Regular.ttf', 'LICENSE_LIBERATION'])
+    writeFileSync(join(root, 'fonts', file), '')
+
+  it('fails on a Liberation file without a replacement and on a replacement of no file', () => {
+    const replacements = {
+      fonts: {
+        from: '/replacement',
+        files: ['LiberationSans-Regular.ttf', 'LiberationSans-Bold.ttf'],
+      },
+    }
+    expect(() => pdfjsAssetSources('fonts', root, replacements)).toThrow(
+      [
+        'pdf.js assets:',
+        "  fonts/LICENSE_LIBERATION: pdfjs-dist's GPL-licensed copy has no replacement",
+        '  fonts/LiberationSans-Bold.ttf: replaced, but pdfjs-dist has no such file',
+      ].join('\n'),
+    )
+  })
+
+  it('reads a replaced file from its replacement and every other file from pdfjs-dist', () => {
+    const replacements = {
+      fonts: { from: '/replacement', files: ['LiberationSans-Regular.ttf', 'LICENSE_LIBERATION'] },
+    }
+    expect(Object.fromEntries(pdfjsAssetSources('fonts', root, replacements))).toEqual({
+      'a.ttf': join(root, 'fonts', 'a.ttf'),
+      'LiberationSans-Regular.ttf': join('/replacement', 'LiberationSans-Regular.ttf'),
+      LICENSE_LIBERATION: join('/replacement', 'LICENSE_LIBERATION'),
+    })
+  })
+})
+
+/**
+ * Liberation Sans 2.1.5 from liberation-fonts-ttf-2.1.5.tar.gz (sha256
+ * 7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0), as
+ * reviewed: the four faces and the archive's SIL Open Font License 1.1.
+ */
+const LIBERATION_SANS_OFL: Record<string, string> = {
+  'LiberationSans-Regular.ttf': '76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8',
+  'LiberationSans-Bold.ttf': '788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173',
+  'LiberationSans-Italic.ttf': 'e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0',
+  'LiberationSans-BoldItalic.ttf':
+    '698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee',
+  LICENSE_LIBERATION: '93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b',
+}
+
 describe('the built hub bundle', () => {
   const outDir = mkdtempSync(join(tmpdir(), 'distributed-web-build-'))
   let notices = ''
@@ -183,7 +237,29 @@ describe('the built hub bundle', () => {
         )
       }
     expect(notices).toMatch(
-      /^pdf\.js \S+ standard_fonts: Liberation Sans\nLicense: GNU General Public License v\.2 with the exceptions/m,
+      /^pdf\.js \S+ standard_fonts: Liberation Sans 2\.1\.5\nLicense: OFL-1\.1$/m,
+    )
+  })
+
+  it('declares no file under a GPL licence', () => {
+    const licences = [...notices.matchAll(/^License: (.*)$/gm)].map((match) => match[1] ?? '')
+    // Precondition: the notices list the packages and the assets.
+    expect(licences.length).toBeGreaterThan(20)
+    expect(licences.filter((licence) => /GPL|General Public License/i.test(licence))).toEqual([])
+  })
+
+  it("ships the pinned Liberation Sans under the OFL instead of pdf.js's GPL copy", () => {
+    const fonts = join(outDir, 'pdfjs', 'standard_fonts')
+    const shipped = readdirSync(fonts).filter((name) => /liberation/i.test(name))
+    expect(shipped.sort()).toEqual(Object.keys(LIBERATION_SANS_OFL).sort())
+    for (const name of shipped)
+      expect(
+        createHash('sha256')
+          .update(readFileSync(join(fonts, name)))
+          .digest('hex'),
+      ).toBe(LIBERATION_SANS_OFL[name])
+    expect(readFileSync(join(fonts, 'LICENSE_LIBERATION'), 'utf8')).toContain(
+      'licensed under the SIL Open Font License,\nVersion 1.1.',
     )
   })
 })

@@ -56,6 +56,23 @@ describe('the embedded fonts', () => {
     }
   })
 
+  it("records the PDF viewer's Liberation Sans with its source and checksums", () => {
+    const { pdfjsFonts } = provenance
+    expect(pdfjsFonts.url).toBe(
+      'https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz',
+    )
+    expect(pdfjsFonts.faces.map((face) => face.file)).toEqual([
+      'pdfjs/LiberationSans-Regular.ttf',
+      'pdfjs/LiberationSans-Bold.ttf',
+      'pdfjs/LiberationSans-Italic.ttf',
+      'pdfjs/LiberationSans-BoldItalic.ttf',
+    ])
+    for (const { file, sha256 } of [...pdfjsFonts.faces, pdfjsFonts.licence]) {
+      const bytes = readFileSync(join(import.meta.dirname, file))
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(sha256)
+    }
+  })
+
   it('licenses every Nerd Fonts glyph set the Nerd Font faces carry', () => {
     const { glyphLicences } = provenance
     const text = readFileSync(join(import.meta.dirname, glyphLicences.file))

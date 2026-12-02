@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { unzipSync } from 'fflate'
+import { gunzipSync, unzipSync } from 'fflate'
 import wawoff2 from 'wawoff2'
 
 /**
@@ -21,6 +21,9 @@ import wawoff2 from 'wawoff2'
  * The full glyph set is kept on purpose. The Nerd Font icon ranges are the
  * point — a TUI's spinners, powerline prompts and file icons render — so
  * nothing here subsets.
+ *
+ * It also fetches Liberation Sans for the PDF viewer into `src/fonts/pdfjs/`,
+ * where `vite/pdfjs-assets.ts` takes it in place of the copy in pdfjs-dist.
  */
 
 const RELEASE = 'https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1'
@@ -204,6 +207,43 @@ const GLYPH_LICENCES = {
 }
 
 /**
+ * Liberation Sans 2.1.5, under the SIL Open Font License 1.1, which the PDF
+ * viewer ships in place of the Liberation Sans 1.07 that pdfjs-dist carries
+ * under the GPL v.2 with font exceptions. pdf.js asks for these four files by
+ * name as the Helvetica fallback, so they are copied unchanged under the names
+ * the release gives them, and the licence keeps the name pdf.js gives its own.
+ */
+const PDFJS_FONTS = {
+  url: 'https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz',
+  archive: 'liberation-fonts-ttf-2.1.5.tar.gz',
+  sha256: '7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0',
+  directory: 'pdfjs',
+  licence: { entry: 'liberation-fonts-ttf-2.1.5/LICENSE', file: 'LICENSE_LIBERATION' },
+  faces: Object.fromEntries(
+    ['Regular', 'Bold', 'Italic', 'BoldItalic'].map((style) => [
+      `liberation-fonts-ttf-2.1.5/LiberationSans-${style}.ttf`,
+      `LiberationSans-${style}.ttf`,
+    ]),
+  ),
+}
+
+/** The regular files of a tar archive, by name. */
+function untar(bytes) {
+  const files = {}
+  const text = (at, length) =>
+    new TextDecoder().decode(bytes.subarray(at, at + length)).replace(/\0.*$/s, '')
+  for (let at = 0; at + 512 <= bytes.length && bytes[at] !== 0; ) {
+    const prefix = text(at + 345, 155)
+    const name = prefix === '' ? text(at, 100) : `${prefix}/${text(at, 100)}`
+    const size = Number.parseInt(text(at + 124, 12).trim() || '0', 8)
+    const type = text(at + 156, 1)
+    if (type === '0' || type === '') files[name] = bytes.slice(at + 512, at + 512 + size)
+    at += 512 + Math.ceil(size / 512) * 512
+  }
+  return files
+}
+
+/**
  * The code points a TrueType font maps, from its format 12 `cmap` subtable. A
  * Nerd Font has one, since Material Design Icons sit outside the Basic
  * Multilingual Plane, and it lists every mapping of the font.
@@ -322,6 +362,43 @@ for (const glyphs of GLYPH_LICENCES.sets) {
 const glyphLicences = `${glyphTexts.join('\n\n')}\n`
 writeFileSync(join(target, GLYPH_LICENCES.file), glyphLicences)
 
+const pdfjsResponse = await fetch(PDFJS_FONTS.url)
+if (!pdfjsResponse.ok) {
+  console.error(`${PDFJS_FONTS.archive}: ${pdfjsResponse.status} ${pdfjsResponse.statusText}`)
+  process.exit(1)
+}
+const pdfjsArchive = new Uint8Array(await pdfjsResponse.arrayBuffer())
+const pdfjsDigest = sha256(pdfjsArchive)
+if (pdfjsDigest !== PDFJS_FONTS.sha256) {
+  console.error(
+    `${PDFJS_FONTS.archive}: sha256 is ${pdfjsDigest}, pinned ${PDFJS_FONTS.sha256} — refusing it`,
+  )
+  process.exit(1)
+}
+const pdfjsEntries = untar(gunzipSync(pdfjsArchive))
+mkdirSync(join(target, PDFJS_FONTS.directory), { recursive: true })
+const pdfjsWritten = {}
+for (const [entry, file] of [
+  ...Object.entries(PDFJS_FONTS.faces),
+  [PDFJS_FONTS.licence.entry, PDFJS_FONTS.licence.file],
+]) {
+  const content = pdfjsEntries[entry]
+  if (content === undefined) {
+    console.error(`${PDFJS_FONTS.archive}: no ${entry} in the archive`)
+    process.exit(1)
+  }
+  const path = `${PDFJS_FONTS.directory}/${file}`
+  writeFileSync(join(target, path), content)
+  pdfjsWritten[entry] = { entry, file: path, sha256: sha256(content) }
+  process.stdout.write(`${path} from ${entry}\n`)
+}
+const pdfjsFonts = {
+  url: PDFJS_FONTS.url,
+  sha256: pdfjsDigest,
+  faces: Object.keys(PDFJS_FONTS.faces).map((entry) => pdfjsWritten[entry]),
+  licence: pdfjsWritten[PDFJS_FONTS.licence.entry],
+}
+
 writeFileSync(
   join(target, 'PROVENANCE.json'),
   `${JSON.stringify(
@@ -333,6 +410,7 @@ writeFileSync(
         sha256: sha256(glyphLicences),
         sources: glyphSources,
       },
+      pdfjsFonts,
     },
     null,
     2,

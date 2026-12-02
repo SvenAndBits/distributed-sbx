@@ -327,5 +327,36 @@
         "sha256": "69cdedc8a4f57a30d68e4f045af8b9cce0ec3b1a6e7eec1ad41737c894f26790"
       }
     ]
+  },
+  "pdfjsFonts": {
+    "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+    "sha256": "7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0",
+    "faces": [
+      {
+        "entry": "liberation-fonts-ttf-2.1.5/LiberationSans-Regular.ttf",
+        "file": "pdfjs/LiberationSans-Regular.ttf",
+        "sha256": "76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8"
+      },
+      {
+        "entry": "liberation-fonts-ttf-2.1.5/LiberationSans-Bold.ttf",
+        "file": "pdfjs/LiberationSans-Bold.ttf",
+        "sha256": "788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173"
+      },
+      {
+        "entry": "liberation-fonts-ttf-2.1.5/LiberationSans-Italic.ttf",
+        "file": "pdfjs/LiberationSans-Italic.ttf",
+        "sha256": "e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0"
+      },
+      {
+        "entry": "liberation-fonts-ttf-2.1.5/LiberationSans-BoldItalic.ttf",
+        "file": "pdfjs/LiberationSans-BoldItalic.ttf",
+        "sha256": "698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee"
+      }
+    ],
+    "licence": {
+      "entry": "liberation-fonts-ttf-2.1.5/LICENSE",
+      "file": "pdfjs/LICENSE_LIBERATION",
+      "sha256": "93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b"
+    }
   }
 }
