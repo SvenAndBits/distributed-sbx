@@ -9,6 +9,9 @@
 !packaging
 packaging/*
 !packaging/devbox
+!packaging/third-party-notices.sh
+!packaging/golang
+!packaging/golang/LICENSE
 !packaging/devbox/**
 !packaging/opencode
 !packaging/opencode/install.sh

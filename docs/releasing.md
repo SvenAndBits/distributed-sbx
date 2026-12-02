@@ -128,6 +128,33 @@ the run is not re-run, the version stays unpublished and the next release builds
 version another run already published is never pushed again. To publish a rebuilt image, raise
 `VERSION` in a pull request before the release.
 
+## Licences and source of the images
+
+Both images carry the labels `org.opencontainers.image.source`, the repository, and
+`org.opencontainers.image.licenses`, the licence of distributed-sbx's own software in the image.
+Everything else in them keeps its own licence: the Go modules linked into hubd are listed with their
+licence texts in `/usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES`, and each Debian package's
+licence is in `/usr/share/doc/<package>/copyright`.
+
+The build records every installed Debian package, one per line with tabs between the package, its
+version, its source package and the source version: `/usr/share/doc/distributed-hubd/packages` in
+the hubd image, `/etc/distributed-sandbox/packages` in the sandbox image. Read it from a published
+image:
+
+```sh
+docker run --rm --entrypoint cat ghcr.io/svenandbits/distributed-sbx/distributed-hubd:X.Y.Z \
+  /usr/share/doc/distributed-hubd/packages
+docker run --rm ghcr.io/svenandbits/distributed-sandbox:X.Y.Z cat /etc/distributed-sandbox/packages
+```
+
+The source of a package from Debian is fetched by its source package and source version, with
+`apt-get source <source>=<version>` or from
+`https://snapshot.debian.org/package/<source>/<version>/`, which keeps every version Debian has
+published. The sandbox image also installs `gh` from GitHub's and Docker Engine from Docker's apt
+repository; their source is in those projects' repositories at the recorded version. The tools it
+downloads outside apt are listed with their versions in `/etc/distributed-sandbox/versions`, and the
+licence texts of those pinned by version in `/etc/distributed-sandbox/THIRD_PARTY_NOTICES`.
+
 ## Builds
 
 All Mac components require macOS 26 or later, including the pure-Go doctor, the Claude Desktop

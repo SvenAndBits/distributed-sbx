@@ -61,7 +61,7 @@ stage_node_support() {
 
 	mkdir -p "$into/share/distributed/opencode-login"
 	chmod 0755 "$into/share" "$into/share/distributed" "$into/share/distributed/opencode-login"
-	for bundle in opencode-login/index.js opencode-login/package.json; do
+	for bundle in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do
 		if [ ! -f "$plugins/$bundle" ]; then
 			echo "$plugins/$bundle is missing, and this script will not bundle one." >&2
 			echo "The guest OpenCode login plugin is esbuild's output over" >&2
@@ -71,6 +71,17 @@ stage_node_support() {
 		fi
 		install -m 0644 "$plugins/$bundle" "$into/share/distributed/$bundle"
 	done
+}
+
+# The licence and notice texts of every Go module linked into the archive's
+# binaries, read out of the binaries themselves: the command, and for the node
+# the helpers that travel with it.
+write_notices() {
+	local name="$1" binaries=("$staged/$1")
+	if [ "$name" = distributed-node ]; then
+		binaries+=("$staged/distributed-vault" "$staged/distributed-fleet")
+	fi
+	packaging/third-party-notices.sh "$staged/THIRD_PARTY_NOTICES" "${binaries[@]}"
 }
 
 rm -rf "$out"
@@ -153,7 +164,7 @@ for platform in "${platforms[@]}"; do
 	for name in "${!commands[@]}"; do
 		rm -rf "$staged"
 		mkdir -p "$staged"
-		archive_files=("$name")
+		archive_files=("$name" THIRD_PARTY_NOTICES)
 		# Pure-Go helpers and the doctor share the supported macOS minimum even
 		# though their binaries do not enforce it at runtime (IDL 0072).
 		if [ "$os" = darwin ]; then
@@ -168,6 +179,7 @@ for platform in "${platforms[@]}"; do
 				CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" \
 					go build -trimpath -ldflags "-s -w -X main.version=$version" \
 					-o "$staged/$name" "${commands[$name]}"
+				write_notices "$name"
 				tar -czf "$out/${name}_${version}_${os}_${arch}.tar.gz" -C "$staged" "${archive_files[@]}"
 				continue
 			fi
@@ -189,6 +201,7 @@ for platform in "${platforms[@]}"; do
 
 			cp "$prebuilt" "$staged/$name"
 			chmod +x "$staged/$name"
+			write_notices "$name"
 			tar -czf "$out/${name}_${version}_${os}_${arch}.tar.gz" -C "$staged" "${archive_files[@]}"
 			continue
 		fi
@@ -283,6 +296,7 @@ for platform in "${platforms[@]}"; do
 				install -m 0644 "$image" "$staged/"
 				cp -R "$runtime_dir/${os}_$arch" "$staged/runtime"
 				stage_node_support "$os" "$arch" "$staged"
+				write_notices "$name"
 				tar -czf "$out/${name}_${version}_${os}_${arch}.tar.gz" -C "$staged" .
 				continue
 			fi
@@ -300,11 +314,13 @@ for platform in "${platforms[@]}"; do
 		# into first would only be in the way. The node's carries its glue and
 		# its plugins, which it resolves relative to itself.
 		if [ "$name" != distributed-node ]; then
+			write_notices "$name"
 			tar -czf "$out/${name}_${version}_${os}_${arch}.tar.gz" -C "$staged" "${archive_files[@]}"
 			continue
 		fi
 
 		stage_node_support "$os" "$arch" "$staged"
+		write_notices "$name"
 		tar -czf "$out/${name}_${version}_${os}_${arch}.tar.gz" -C "$staged" .
 	done
 done

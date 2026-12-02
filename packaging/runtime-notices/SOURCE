@@ -1,0 +1,64 @@
+Source of the sandbox runtime
+Runtime release: v0.7.13-gitii.7 (gitii-labs/microsandbox commit b4df786080adc0083526c3eeef39c5e3d371190f)
+
+This directory is the sandbox runtime of release v0.7.13-gitii.7 of gitii-labs/microsandbox,
+https://github.com/gitii-labs/microsandbox/releases/tag/v0.7.13-gitii.7
+built from commit b4df786080adc0083526c3eeef39c5e3d371190f:
+https://github.com/gitii-labs/microsandbox/tree/b4df786080adc0083526c3eeef39c5e3d371190f
+
+bin/msb, the guest agent embedded in it and lib/libmicrosandbox_go_ffi are
+licensed under Apache-2.0 (LICENSE). The Rust crates they link are listed with
+their licences in THIRD_PARTY_NOTICES.
+
+lib/libkrunfw is libkrunfw 5.6.1, licensed under LGPL-2.1-only
+(LICENSE-LGPL-2.1-only). It contains a Linux kernel, licensed under
+GPL-2.0-only (LICENSE-GPL-2.0-only). Both are built from commit
+2517c14d99f4ff8ea668836f618bdb2c0592f509 of https://github.com/gitii-labs/libkrunfw,
+the libkrunfw submodule (vendor/libkrunfw) of the microsandbox commit above:
+https://github.com/gitii-labs/libkrunfw/tree/2517c14d99f4ff8ea668836f618bdb2c0592f509
+Source archive: https://github.com/gitii-labs/libkrunfw/archive/2517c14d99f4ff8ea668836f618bdb2c0592f509.tar.gz
+
+The kernel is Linux 6.12.116, from
+https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.116.tar.gz
+SHA-256 477c102f744042733025b51bfe7c177dcaf26c7cc0c389e156765b7546c99218
+with these patches of that libkrunfw commit applied in order by
+scripts/apply-kernel-patches.sh, and configured by config-libkrunfw_x86_64
+(amd64) or config-libkrunfw_aarch64 (arm64, also for Apple Silicon):
+  patches/0001-krunfw-Don-t-panic-when-init-dies.patch
+  patches/0002-krunfw-Ignore-run_cmd-on-orderly-reboot.patch
+  patches/0003-vsock-dgram-generalize-recvmsg-and-drop-transport-dg.patch
+  patches/0004-vsock-refactor-transport-lookup-code.patch
+  patches/0005-vsock-support-multi-transport-datagrams.patch
+  patches/0006-vsock-make-vsock-bind-reusable.patch
+  patches/0007-virtio-vsock-add-VIRTIO_VSOCK_F_DGRAM-feature-bit.patch
+  patches/0008-virtio-vsock-support-dgrams.patch
+  patches/0009-vsock-Add-support-for-SIOCINQ-ioctl.patch
+  patches/0010-virtio-vsock-implement-has_data-for-DGRAM.patch
+  patches/0011-Transparent-Socket-Impersonation-implementation.patch
+  patches/0012-tsi-allow-hijacking-sockets-tsi_hijack.patch
+  patches/0013-arm64-cpufeature-Unify-SCOPE_LOCAL_CPU-early-late-be.patch
+  patches/0014-prctl-Introduce-PR_-SET-GET-_MEM_MODEL.patch
+  patches/0015-arm64-Implement-PR_-GET-SET-_MEM_MODEL-for-always-TS.patch
+  patches/0016-arm64-Introduce-scaffolding-to-add-ACTLR_EL1-to-thre.patch
+  patches/0017-arm64-Implement-Apple-IMPDEF-TSO-memory-model-contro.patch
+  patches/0018-drm-virtio-Support-fence-passing-feature.patch
+  patches/0019-Enable-64-bit-processes-to-use-compat-input-syscalls.patch
+  patches/0020-dax-Allow-block-size-PAGE_SIZE.patch
+  patches/0021-mm-Fix-__wp_page_copy_user-fallback-path-for-remote-.patch
+  patches/0022-virtgpu-gem-partial-map.patch
+  patches/0023-virtgpu-mixed-page-size.patch
+  patches/0024-fuse-mark-DAX-inode-releases-as-blocking.patch
+  patches/0025-can-virtio-Add-virtio-CAN-driver.patch
+  patches/0026-virtio_rtc-Add-module-and-driver-core.patch
+  patches/0027-virtio_rtc-Add-PTP-clocks.patch
+  patches/0028-virtio_rtc-Add-Arm-Generic-Timer-cross-timestamping.patch
+  patches/0029-virtio_rtc-Add-RTC-class-driver.patch
+  patches/0030-virtio_rtc-Fix-compatibility-for-kernel-6.12.patch
+  patches/0031-msb-krunfw-increase-kernel-command-line-size.patch
+  patches/0032-virtio-add-microsandbox-upper-metrics-driver.patch
+  patches/0033-virtio-add-microsandbox-cpu-capacity-driver.patch
+  patches/0034-virtio-add-microsandbox-vm-generation-driver.patch
+  patches/0035-x86-register-krun-poweroff-handler.patch
+
+The build steps are the runtime-release workflow of the microsandbox commit
+above (.github/workflows/runtime-release.yml): `make` in vendor/libkrunfw.

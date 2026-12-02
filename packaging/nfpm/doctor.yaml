@@ -44,3 +44,10 @@ contents:
     dst: /usr/share/doc/distributed-doctor/copyright
     file_info:
       mode: 0644
+
+  # The licence and notice texts of the Go modules and the Go runtime linked
+  # into the binaries above, written by `packaging/third-party-notices.sh`.
+  - src: dist/staged/THIRD_PARTY_NOTICES
+    dst: /usr/share/doc/distributed-doctor/THIRD_PARTY_NOTICES
+    file_info:
+      mode: 0644
