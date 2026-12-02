@@ -4,7 +4,8 @@
 #
 # 1. `prepare` folds `.changeset/` into CHANGELOG.md and the manifests with
 #    knope, commits that to `main` as `chore: release vX.Y.Z` and tags it. It
-#    is the only commit the workflow adds. Every later job builds the tag.
+#    is the only commit the workflow adds, pushed with RELEASE_PUSH_TOKEN
+#    rather than the workflow's own token. Every later job builds the tag.
 # 2. Builds, each on the cheapest GitHub-hosted runner that can produce it:
 #    the sandbox-capable node is cgo against the target's own system libraries
 #    and is built natively per platform outside devbox (`make sandbox-node`):
@@ -45,8 +46,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      # The release commit and the tag are pushed to this repository.
-      contents: write
+      # Read only: the release commit and the tag are pushed with
+      # RELEASE_PUSH_TOKEN, not with the workflow's own token.
+      contents: read
     outputs:
       version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
@@ -57,6 +59,10 @@ jobs:
           # check-version-base.sh compute the version from the newest
           # reachable `v*` tag.
           fetch-depth: 0
+          # No token in .git/config: the build steps below run repository
+          # scripts, and only the push step authenticates, with
+          # RELEASE_PUSH_TOKEN.
+          persist-credentials: false
 
       # The formulae, the doctor and the container images name one
       # repository. A release published anywhere else would not be found by
@@ -91,6 +97,28 @@ jobs:
             exit 1
           fi
 
+      # Checked before anything is built: the ruleset on `main` refuses the
+      # workflow's own token, so the release commit and the tag are pushed
+      # with RELEASE_PUSH_TOKEN, a fine-grained token of the repository admin
+      # (docs/releasing.md).
+      - name: Check the release push token
+        env:
+          RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_PUSH_TOKEN" ]; then
+            echo "The RELEASE_PUSH_TOKEN secret is not set; it pushes the release commit to main (docs/releasing.md)." >&2
+            exit 1
+          fi
+          if ! push="$(GH_TOKEN="$RELEASE_PUSH_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --jq .permissions.push)"; then
+            echo "The RELEASE_PUSH_TOKEN secret cannot read $GITHUB_REPOSITORY (docs/releasing.md)." >&2
+            exit 1
+          fi
+          if [ "$push" != true ]; then
+            echo "The RELEASE_PUSH_TOKEN secret has no write access to $GITHUB_REPOSITORY (docs/releasing.md)." >&2
+            exit 1
+          fi
+
       # Restoring the cached Nix store needs room for the archive and for what
       # it unpacks to; without this the root disk fills, as in the package job.
       - name: Free runner disk space
@@ -114,7 +142,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           devbox run -- knope prepare-release
 
-      - name: Tag and push
+      - name: Tag the release commit
         id: release
         run: |
           set -euo pipefail
@@ -127,12 +155,27 @@ jobs:
           git tag --annotate "$tag" --message "$tag"
           packaging/release/check-release-tag.sh "$tag" . HEAD
 
-          # Both or neither: a pushed commit without its tag would be a
-          # release commit no build ever ran for.
-          git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
-
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
+
+      # With the check above, the only step that sees RELEASE_PUSH_TOKEN. It
+      # runs no repository script: `--no-verify` skips a pre-push hook. The
+      # token reaches git through the environment of this one command, not
+      # through the command line or .git/config.
+      - name: Push the release commit and tag
+        env:
+          RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$RELEASE_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          # Both or neither: a pushed commit without its tag would be a
+          # release commit no build ever ran for.
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git push --atomic --no-verify origin HEAD:refs/heads/main "refs/tags/$TAG"
 
   # The sandbox-capable Linux node: cgo, because the microsandbox SDK reaches
   # its runtime through an FFI, and linked against the glibc of the machine

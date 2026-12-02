@@ -408,6 +408,7 @@ test: plugins test-names browser-fixture-test ## Run all tests (two cores overni
 		-run '^($(subst $(space),|,$(strip $(SANDBOX_NODE_UNIT_TESTS))))$$' ./daemon/cmd/distributed-node
 	packaging/release/prepare-go-major_test.sh
 	packaging/release/check-version-base_test.sh
+	PYTHONDONTWRITEBYTECODE=1 python3 packaging/release/release_push_test.py
 	$(MAKE) knope-validation-test
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s packaging/sandbox-image -p '*_test.py'
 	packaging/darwin-hubd-verify_test.sh
