@@ -86,11 +86,27 @@ The sandbox runtime comes from the public `gitii-labs/microsandbox` release that
 
 ### The contributor agreement check
 
-`.github/workflows/cla.yml` sets the commit status `CLA` on every pull request
-([CONTRIBUTING.md](../CONTRIBUTING.md)). Signature files live in `.github/cla/signatures/` on the
-default branch. When a signing pull request is merged, the workflow stores its evidence as one file
-per signing commit on the `cla-signatures` branch, which it creates with the first one; that branch
-must stay without rules and outside every ruleset, because the workflow's token commits to it.
+`.github/workflows/cla.yml` sets the commit status `CLA` on every pull request into the default
+branch ([CONTRIBUTING.md](../CONTRIBUTING.md)). `pull_request_target` runs the workflow file of the
+pull request's base branch, so the job runs only when the base is the default branch; a pull request
+into another branch gets no `CLA` status. Code from such a branch reaches `main` only through a pull
+request into `main`, which is checked; when the owner opens it, the owner is exempt and vouches for
+its commits.
+
+Signature files live in `.github/cla/signatures/` on the default branch. When a signing pull request
+is merged, the workflow stores its evidence as one file per signing commit on the `cla-signatures`
+branch, which it creates with the first one; that branch must stay without rules and outside every
+ruleset, because the workflow's token commits to it. A signature file counts only with matching
+evidence.
+
+If the evidence write fails after a merge, the run on the `closed` event fails. Re-run the failed
+job from the Actions tab: it reads the merged pull request again and writes the evidence, once per
+commit. Recovery this way is impossible when the signed commit no longer verifies (the key was
+removed from the account before GitHub stored the verification record), when the contributor's
+account was renamed or deleted, or when the default branch's check or `CLA.md` changed since the
+merge. Then the contributor opens a new signing pull request that replaces the signature file. A
+merged signing pull request that fails the check is not recorded either: the run fails and comments
+on the pull request that a new signing pull request is needed.
 
 `.github/CODEOWNERS` names the owner as code owner of everything under `.github/` (every workflow,
 the check, the signature files, the ruleset and the `CODEOWNERS` file itself), `CLA.md` and

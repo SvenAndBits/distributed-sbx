@@ -47,15 +47,20 @@ contributors the project expects are few, so the stronger evidence is worth the 
   number, the head commit, its signature and signed data as the API reports them, the verification
   time, the agreement version, its checksum and the object ID of `CLA.md` in a file of its own,
   `signatures/<login>/<commit>.json`, on the `cla-signatures` branch. Open pull requests are only
-  checked, so they cannot fill the branch.
-- Every other pull request passes when its author has a signature file for the current version on
-  the default branch and every commit is verified for an account with such a file, for the
-  repository owner or for an exempt bot; a commit made in GitHub's web editor counts only when its
-  author account is the pull request author, because the documentation does not say whether a commit
-  created through the API with a chosen author is also signed by GitHub. The owner, named by account
-  ID in the script, and the bots `github-actions[bot]` and `dependabot[bot]`, listed by account ID,
-  are exempt; any other GitHub App signs like a person. Signature files are read only from the
-  default branch.
+  checked, so they cannot fill the branch. A merged signing pull request that fails the check when
+  it is merged is not recorded: the run fails and comments that a new signing pull request is
+  needed.
+- A signature counts only with its evidence: a signature file on the default branch for the current
+  version, and a record on `cla-signatures` for the same account, agreement version and checksum
+  whose stored file text equals that file.
+- Every other pull request passes when its author has signed and every commit is verified for an
+  account that has signed or for the repository owner; a commit made in GitHub's web editor counts
+  only when its author account is the pull request author, because the documentation does not say
+  whether a commit created through the API with a chosen author is also signed by GitHub. The owner,
+  named by account ID in the script, and the bots `github-actions[bot]` and `dependabot[bot]`,
+  listed by account ID, are exempt as pull request authors; a bot's commit in someone else's pull
+  request does not count, and any other GitHub App signs like a person. Signature files are read
+  only from the default branch.
 - A new agreement version needs a new signing pull request; files for older versions stop counting.
 - Removing a signature file stops future contributions from that account; licences granted for
   earlier contributions stay in force under `CLA.md`.

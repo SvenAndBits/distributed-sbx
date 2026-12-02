@@ -54,25 +54,30 @@ commit in the pull request is signed with a key of your account, with commit dat
 bytes. The copyright holder merges the pull request; merging accepts the signature. The check then
 stores the evidence on the `cla-signatures` branch: your account, the pull request, the signed
 commit with its signature and signed data as GitHub reports them, and the agreement's version and
-checksum. The project squash-merges, so this evidence keeps your own signature after the merge.
+checksum. The project squash-merges, so this evidence keeps your own signature after the merge. A
+signature file counts only together with this evidence: if the check cannot record it, it comments
+on the merged pull request, and you open a new signing pull request.
 
 The check comments on a pull request with the exact file content to add when you have not signed.
 
 ### Contribute
 
-A pull request passes the `CLA` check when its author has a signature file for the current agreement
-on the default branch and every commit in it carries a signature GitHub shows as verified for:
+A pull request passes the `CLA` check when its author has signed the current agreement, with a
+signature file on the default branch and its evidence on `cla-signatures`, and every commit in it
+carries a signature GitHub shows as verified for:
 
-- an account with a signature file on the default branch,
-- the repository owner, or the bots `github-actions[bot]` and `dependabot[bot]`, or
+- an account that has signed in the same way,
+- the repository owner, or
 - for a commit made in GitHub's web editor, which GitHub signs itself: an author account that is the
   pull request author.
 
 Apart from web editor commits, the commit's author email decides nothing, because anyone can write
 any email into a commit. A commit without a verified signature, or signed for an account that has
 not signed, fails with the commit named. Co-authors in `Co-authored-by:` trailers cannot be
-verified, and the pull request author vouches for them. The repository owner's and bots' own pull
-requests need no signature. Any other GitHub App's account signs like a person.
+verified, and the pull request author vouches for them. The repository owner's own pull requests,
+and those of the bots `github-actions[bot]` and `dependabot[bot]`, need no signature; a bot's commit
+in someone else's pull request fails like any commit of an account that has not signed. Any other
+GitHub App's account signs like a person.
 
 Push to the pull request or edit its description to run the check again, for example after your
 signing pull request was merged.

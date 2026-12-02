@@ -28,7 +28,9 @@ export const verificationLimit = 4096
 // The repository owner, exempt from the check. A transfer of the repository to
 // another account or an organisation needs this reviewed.
 export const ownerId = 133885974
-// Bot accounts exempt from the check, by account ID. Any other GitHub App's
+// Bot accounts whose own pull requests are exempt from the check, by account
+// ID. Their commits in someone else's pull request do not count. Any other
+// GitHub App's
 // account signs like a person, or its commits fail.
 export const exemptBots = new Map([
   [41898282, 'github-actions[bot]'],
@@ -48,7 +50,10 @@ const writeAttempts = 3
 const marker = '<!-- cla-check -->'
 const day = 24 * 60 * 60 * 1000
 
-const exempt = (user) => user.id === ownerId || exemptBots.has(user.id)
+// A pull request author the check does not apply to.
+const exemptAuthor = (user) => user.id === ownerId || exemptBots.has(user.id)
+// A commit account that counts in anyone's pull request without a signature.
+const exemptCommitter = (user) => user.id === ownerId
 // An account GitHub linked a commit to; an object without a numeric ID counts
 // as no account.
 const linked = (user) => Number.isInteger(user?.id)
@@ -146,8 +151,8 @@ export function signingProblems({ pullAuthor, files, commits, signature, today }
         `Commit ${sha} is not signed for the pull request author. The signing commit is made and signed by the signer.`,
       )
     } else if (
-      (verification.payload ?? '').length > verificationLimit ||
-      (verification.signature ?? '').length > verificationLimit
+      Buffer.byteLength(verification.payload ?? '') > verificationLimit ||
+      Buffer.byteLength(verification.signature ?? '') > verificationLimit
     ) {
       problems.push(
         `Commit ${sha} carries a signature or commit data larger than ${verificationLimit} bytes. Commit only the signature file, with a short message.`,
@@ -171,7 +176,7 @@ export function accountsToCheck({ pullAuthor, commits }) {
   for (const commit of commits) {
     const account = accountOf(commit)
     const verified = commit.commit?.verification?.verified === true
-    if (verified && linked(account) && !isWebFlow(commit.committer) && !exempt(account)) {
+    if (verified && linked(account) && !isWebFlow(commit.committer) && !exemptCommitter(account)) {
       accounts.set(account.id, account)
     }
   }
@@ -180,7 +185,7 @@ export function accountsToCheck({ pullAuthor, commits }) {
 
 // Problems of every other pull request. Its author has signed, and each commit
 // carries a signature GitHub verified for an account that has signed, the
-// owner or an exempt bot. The commit's author email decides nothing: anyone can write
+// owner. A bot's commit counts only in the bot's own pull request. The commit's author email decides nothing: anyone can write
 // any email into a commit, while a verified signature needs the key of the
 // account that owns the committer email.
 export function contributionProblems({ pullAuthor, commits, signed }) {
@@ -206,7 +211,7 @@ export function contributionProblems({ pullAuthor, commits, signed }) {
       problems.push(
         `Commit ${sha} was made in GitHub's web editor by another account than the pull request author. Rewrite it as a commit signed with your own key.`,
       )
-    } else if (!exempt(account) && !signed.has(account.id)) {
+    } else if (!exemptCommitter(account) && !signed.has(account.id)) {
       const login = shown(account.login)
       problems.push(
         `Commit ${sha} is signed for ${login}, who has not signed the current contributor agreement. ${login} signs it in a separate pull request, or the commit is rewritten by a signer.`,
@@ -263,6 +268,14 @@ export function evidenceRecord({ pullAuthor, pullRequest, commit, signature, agr
   }
 }
 
+// Whether `record` is the evidence of `text` as the current agreement's
+// signature by `account`.
+export const evidenceMatches = (record, account, text) =>
+  record?.id === account.id &&
+  record.agreementVersion === agreementVersion &&
+  record.agreementSha256 === agreementSha256 &&
+  record.signatureFile === text
+
 const notFound = (error) => error.status === 404
 const decode = (data) => Buffer.from(data.content, 'base64').toString()
 
@@ -279,6 +292,34 @@ async function readFile(github, repo, path, ref) {
     if (notFound(error)) return undefined
     throw error
   }
+}
+
+// Whether the evidence branch holds a record that matches the signature file
+// `text` of `account`. A signature file on the default branch counts only with
+// its evidence: one merged without it signs nothing.
+async function hasEvidence(github, repo, account, text) {
+  let listing
+  try {
+    const dir = `signatures/${account.login.toLowerCase()}`
+    listing = (await github.rest.repos.getContent({ ...repo, path: dir, ref: evidenceBranch })).data
+  } catch (error) {
+    if (notFound(error)) return false
+    throw error
+  }
+  if (!Array.isArray(listing)) return false
+  for (const entry of listing) {
+    if (entry.type !== 'file' || !entry.path.endsWith('.json')) continue
+    const content = await readFile(github, repo, entry.path, evidenceBranch)
+    let record
+    try {
+      record = JSON.parse(content ?? 'null')
+    } catch {
+      // A file the workflow did not write: it is no evidence.
+      continue
+    }
+    if (evidenceMatches(record, account, text)) return true
+  }
+  return false
 }
 
 const branchExists = async (github, repo) => {
@@ -336,6 +377,24 @@ async function recordEvidence(github, repo, record) {
   }
 }
 
+// Updates the workflow account's comment on the pull request, or creates one
+// when `create` is set.
+async function upsertComment(github, repo, number, body, create) {
+  const comments = await github.paginate(github.rest.issues.listComments, {
+    ...repo,
+    issue_number: number,
+    per_page: 100,
+  })
+  const existing = comments.find((c) => c.user?.login === commenter && c.body.includes(marker))
+  if (existing) {
+    if (existing.body !== body) {
+      await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body })
+    }
+  } else if (create) {
+    await github.rest.issues.createComment({ ...repo, issue_number: number, body })
+  }
+}
+
 // What keeps the pull request at `headSha` from passing, and for a signing
 // pull request the signature and head commit it proposes.
 async function evaluate({ github, repo, pull, headSha, defaultBranch, today }) {
@@ -360,7 +419,7 @@ async function evaluate({ github, repo, pull, headSha, defaultBranch, today }) {
       ],
     }
   }
-  if (exempt(pullAuthor)) return { problems: [] }
+  if (exemptAuthor(pullAuthor)) return { problems: [] }
   if (signatureFiles(files).length > 0) {
     // Read from the pull request's head: this is the signature it proposes,
     // which counts for other pull requests only once merged.
@@ -374,7 +433,13 @@ async function evaluate({ github, repo, pull, headSha, defaultBranch, today }) {
   const signed = new Set()
   for (const account of accountsToCheck({ pullAuthor, commits })) {
     const text = await readFile(github, repo, signaturePath(account.login), defaultBranch)
-    if (text !== undefined && !signatureProblem(text, account, today)) signed.add(account.id)
+    if (
+      text !== undefined &&
+      !signatureProblem(text, account, today) &&
+      (await hasEvidence(github, repo, account, text))
+    ) {
+      signed.add(account.id)
+    }
   }
   const problems = contributionProblems({ pullAuthor, commits, signed })
   return { problems, signer: signed.has(pullAuthor.id) ? undefined : pullAuthor }
@@ -402,7 +467,14 @@ export async function run({ github, context, core, now = new Date() }) {
   if (context.payload.action === 'closed') {
     if (!pull.merged || !result.signing) return
     if (result.problems.length > 0) {
-      core.warning(`Signing pull request #${number} was merged with problems; no evidence stored`)
+      const body = [
+        marker,
+        'This signing pull request was merged, but its signature is not recorded and does not count:',
+        result.problems.map((p) => `- ${p}`).join('\n'),
+        `Open a new signing pull request that replaces the signature file, as [CONTRIBUTING.md](${contributingUrl}) describes.`,
+      ].join('\n\n')
+      await upsertComment(github, repo, number, body, true)
+      core.setFailed(`Signing pull request #${number} was merged with problems; no evidence stored`)
       return
     }
     const { data: agreement } = await github.rest.repos.getContent({
@@ -428,19 +500,7 @@ export async function run({ github, context, core, now = new Date() }) {
   const { problems, signer } = result
   const passed = problems.length === 0
   const body = commentBody({ agreementUrl, contributingUrl, problems, signer, today })
-  const comments = await github.paginate(github.rest.issues.listComments, {
-    ...repo,
-    issue_number: number,
-    per_page: 100,
-  })
-  const existing = comments.find((c) => c.user?.login === commenter && c.body.includes(marker))
-  if (existing) {
-    if (existing.body !== body) {
-      await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body })
-    }
-  } else if (!passed) {
-    await github.rest.issues.createComment({ ...repo, issue_number: number, body })
-  }
+  await upsertComment(github, repo, number, body, !passed)
 
   await github.rest.repos.createCommitStatus({
     ...repo,
