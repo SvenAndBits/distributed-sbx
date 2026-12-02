@@ -157,7 +157,9 @@ creates under **Settings → Developer settings → Personal access tokens → F
 - **Repository access:** only `SvenAndBits/distributed-sbx`.
 - **Permissions:** **Contents: read and write**; **Metadata: read** is added automatically. No other
   permission, in particular not **Workflows**, so the token cannot push changes to
-  `.github/workflows/`.
+  `.github/workflows/`
+  ([Choosing permissions for a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/choosing-permissions-for-a-github-app)
+  describes the same permission).
 - **Expiration:** a date, not "No expiration". Before it passes, regenerate the token and replace
   the secret. An expired or revoked token fails the release at **Check the release push token**,
   before anything is built or tagged.
@@ -185,7 +187,7 @@ and releases, and read the repository. It cannot change workflow files, settings
 repositories. Code pushed with it runs in the next workflow run on `main`, with that workflow's
 permissions and secrets. Revoke it on the token's settings page.
 
-Narrower alternatives, for which the workflow is not written:
+Alternatives, for which the workflow is not written:
 
 - **A GitHub App** installed on this repository only, with **Contents: read and write**. Its
   installation tokens expire after an hour and do not act as the owner
