@@ -87,13 +87,44 @@ The sandbox runtime comes from the public `gitii-labs/microsandbox` release that
 ### The contributor agreement check
 
 `.github/workflows/cla.yml` sets the commit status `CLA` on every pull request
-([CONTRIBUTING.md](../CONTRIBUTING.md)). It creates the `cla-signatures` branch with the first
-signature; that branch must stay without rules, because the workflow's token commits to it. Branch
-protection and rulesets are not available for this private repository on its current plan (the API
-answers 403), so the `CLA` status informs but does not block a merge. Where protection is
-configured, the status `CLA` is required with the GitHub Actions app as its source; a rule that
-requires status checks on `main` also refuses the release commit that the release workflow pushes to
-`main`, as the table above states.
+([CONTRIBUTING.md](../CONTRIBUTING.md)). Signature files live in `.github/cla/signatures/` on the
+default branch. The workflow creates the `cla-signatures` branch with the evidence of the first
+signing pull request; that branch must stay without rules and outside every ruleset, because the
+workflow's token commits to it.
+
+`.github/CODEOWNERS` names the owner as code owner of `.github/cla/` (the check and the signature
+files), `.github/workflows/cla.yml`, `.github/rulesets/`, `CLA.md`, `LICENSE` and the `CODEOWNERS`
+file itself, and of nothing else. GitHub then requests the owner's review on every pull request that
+changes these paths. It blocks a merge only under a rule that requires review from code owners,
+which rulesets provide.
+
+Rulesets are not available for this repository while it is private on its current plan (the API
+answers 403), so today the `CLA` status and the code owner review inform but do not block a merge.
+`.github/rulesets/main.json` defines the ruleset for the default branch, to be applied once the
+repository is public:
+
+```
+gh api --method POST repos/SvenAndBits/distributed-sbx/rulesets --input .github/rulesets/main.json
+```
+
+The same file can be imported under **Settings → Rules → Rulesets → New ruleset → Import a
+ruleset**. It requires a pull request with review from code owners and squash merges only, the
+status `CLA` from the GitHub Actions app, and forbids force pushes and deleting the branch. A test
+in `.github/cla/check.test.mjs` keeps the required status equal to the one the workflow sets.
+
+Who the ruleset blocks:
+
+- The owner is the only code owner and cannot approve their own pull request. The ruleset lets the
+  repository admin role bypass it (`RepositoryRole` with ID 5, the ID GitHub uses for the admin
+  role; the REST documentation does not list it, so check the bypass list in the settings after
+  applying).
+- The release workflow pushes the release commit straight to `main` with the workflow token, which
+  the ruleset refuses: a push is not a pull request and carries no `CLA` status. The ruleset has no
+  bypass for it, so a release fails at that push until the owner decides how releases reach `main`.
+
+GitHub's "Require signed commits" rule is not part of the ruleset. Added later, it also applies to
+the release workflow's push to `main`, whose release commit the workflow makes with `git` and does
+not sign, and to the squash commits GitHub creates, which GitHub signs.
 
 ## Versioning
 

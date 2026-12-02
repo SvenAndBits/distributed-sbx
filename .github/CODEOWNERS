@@ -1,0 +1,10 @@
+# The owner reviews every change to the contributor agreement, the signature
+# files, the check that verifies them, the licence, the ruleset and this file
+# (docs/idl/0117-sign-the-contributor-agreement-by-pull-request-with-a-signed-commit.md).
+# No rule covers the rest of the repository.
+/.github/cla/ @SvenAndBits
+/.github/workflows/cla.yml @SvenAndBits
+/.github/rulesets/ @SvenAndBits
+/.github/CODEOWNERS @SvenAndBits
+/CLA.md @SvenAndBits
+/LICENSE @SvenAndBits

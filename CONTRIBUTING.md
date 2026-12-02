@@ -2,36 +2,85 @@
 
 ## Contributor agreement
 
-The author of a pull request signs the [contributor agreement](CLA.md) once, and so does every other
-account a commit in it is attributed to. The agreement grants the copyright holder a licence to your
-contribution, including the right to license it under terms other than the repository's licence,
-`AGPL-3.0-only`. You keep the copyright.
+You sign the [contributor agreement](CLA.md) once, before your first contribution is reviewed. It
+grants the copyright holder a licence to your contributions, including the right to license them
+under terms other than the repository's licence, `AGPL-3.0-only`. You keep the copyright.
 
-To sign, post this sentence, alone, as a comment on the pull request:
+You sign it with a pull request that adds a signature file in a commit signed with your own key.
+Every later commit of yours is checked against that signature.
 
+### Set up commit signing
+
+1. Set your Git committer email to an address of your GitHub account that GitHub shows as verified,
+   for example your `noreply` address: `git config --global user.email <address>`.
+2. Register a signing key on GitHub and tell Git to use it:
+   - **SSH key:** add the public key under **Settings → SSH and GPG keys → New SSH key** with key
+     type **Signing Key**, then run `git config --global gpg.format ssh` and `git config --global
+     user.signingkey ~/.ssh/id_ed25519.pub` (the path of your public key).
+   - **GPG key:** the key must contain your committer email. Add the output of `gpg --armor --export
+     <key id>` under **Settings → SSH and GPG keys → New GPG key**, then run `git config --global
+     user.signingkey <key id>`.
+3. Sign every commit: `git config --global commit.gpgsign true`.
+
+A commit shows as **Verified** on GitHub when the setup works.
+
+### Sign
+
+1. Find your numeric GitHub account ID: `gh api user --jq .id`, or the `id` field of
+   `https://api.github.com/users/<login>`.
+2. Create `.github/cla/signatures/<login>.md`, with your login in lowercase in the file name, and
+   this content. Replace `<login>` with your login as GitHub shows it, `<id>` with your account ID
+   and `<date>` with today's date as `YYYY-MM-DD`:
+
+```markdown
+# Contributor agreement signature
+
+I have read the Individual Contributor Licence Agreement of distributed-sbx and I sign it.
+
+- GitHub login: <login>
+- GitHub account ID: <id>
+- Agreement version: 1
+- Agreement SHA-256: e4db9d83d473d5725af617c281428291f6a81bfccdd581309e7639cdc2d56e1e
+- Date: <date>
 ```
-I have read the CLA Document and I hereby sign the CLA
-```
 
-The `CLA` status of a pull request fails until the agreement covers every commit, and a pull request
-is reviewed only after it passes. The check comments on the pull request with the agreement, the
-sentence and what is missing. A signature is recorded with your GitHub account in
-`signatures/cla.json` on the `cla-signatures` branch, and counts for the agreement version you
-signed; a new version of `CLA.md` is signed again. Comment `recheck` to run the check again.
+3. Commit the file with a signed commit, made locally, not in GitHub's web editor, and open a pull
+   request that changes nothing else.
 
-GitHub attributes a commit to the account that owns its author email, which anyone can write into a
-commit. The check therefore anchors on the pull request's author:
+The `CLA` check verifies the file against this template and the current `CLA.md`, and that every
+commit in the pull request is signed with a key of your account. When it passes, it stores the
+evidence on the `cla-signatures` branch: your account, the pull request, the signed commit with its
+signature and signed data as GitHub reports them, and the agreement's version and checksum. The
+project squash-merges, so this evidence keeps your own signature after the merge. The copyright
+holder merges the pull request; merging accepts the signature.
 
-- Your own commits are covered by your signature.
-- A commit attributed to another account counts once that account has signed.
-- A commit attributed to the repository owner or a bot in your pull request needs a signature GitHub
-  shows as verified.
-- In every case, you have signed as the pull request author and vouch for every commit in it.
-- A commit whose author email is not linked to any GitHub account fails.
-- Co-authors in `Co-authored-by:` trailers cannot be verified, and you vouch for them. A co-author
-  who wants to be recorded signs by posting the same comment.
+The check comments on a pull request with the exact file content to add when you have not signed.
 
-The repository owner's and bots' own pull requests need no signature.
+### Contribute
+
+A pull request passes the `CLA` check when its author has a signature file for the current agreement
+on the default branch and every commit in it carries a signature GitHub shows as verified for:
+
+- an account with a signature file on the default branch,
+- the repository owner or a bot, or
+- for a commit made in GitHub's web editor, which GitHub signs itself: its author account, under the
+  same conditions.
+
+The commit's author email decides nothing, because anyone can write any email into a commit. A
+commit without a verified signature, or signed for an account that has not signed, fails with the
+commit named. Co-authors in `Co-authored-by:` trailers cannot be verified, and the pull request
+author vouches for them. The repository owner's and bots' own pull requests need no signature.
+
+Push to the pull request or edit its description to run the check again, for example after your
+signing pull request was merged.
+
+A new version of `CLA.md` is signed again, with a pull request that replaces your signature file; a
+file for an earlier version no longer counts. A renamed GitHub account signs again under the new
+login.
+
+To withdraw, ask the copyright holder to remove your signature file. Pull requests of yours are not
+accepted after that; the licences you granted for contributions already submitted stay in force, as
+`CLA.md` states.
 
 ## Changes
 

@@ -1,47 +1,41 @@
 name: CLA
 
-# Checks that the author of a pull request and the accounts its commits are
-# attributed to have signed CLA.md
-# (docs/idl/0116-require-a-signed-contributor-agreement-before-merging.md); the
-# rules are in .github/cla/check.mjs, `evaluate`.
-# The result is the commit status `CLA` on the pull request's head commit, so a
-# run started by a signing comment can turn it green without re-running
-# anything. Branch protection requires that status, not this job.
+# Checks that a pull request is covered by CLA.md: its author and every commit
+# have signed, with a signature file on the default branch and commits whose
+# signatures GitHub verified; a pull request that adds a signature file is
+# checked as a signature
+# (docs/idl/0117-sign-the-contributor-agreement-by-pull-request-with-a-signed-commit.md).
+# The rules are in .github/cla/check.mjs.
+# The result is the commit status `CLA` on the pull request's head commit.
+# Branch protection requires that status, not this job.
 #
-# pull_request_target and issue_comment run with a write token, also for pull
-# requests from forks. The job therefore never checks out or runs code from the
-# pull request: it checks out only .github/cla from the default branch and reads
-# commits and comments through the API.
+# Editing the pull request's title or description (`edited`) runs the check
+# again, so a contributor whose signing pull request was merged can re-run it
+# without write access.
+#
+# pull_request_target runs with a write token, also for pull requests from
+# forks. The job therefore never checks out or runs code from the pull request:
+# it checks out only .github/cla from the default branch and reads commits and
+# files through the API.
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize]
-  issue_comment:
-    types: [created]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
 
 permissions: {}
 
 jobs:
   cla:
-    # Comment events only for pull request comments that sign or ask for a
-    # recheck. `contains` and `==` ignore case.
-    if: >-
-      github.event_name == 'pull_request_target' ||
-      (github.event.issue.pull_request &&
-        (github.event.comment.body == 'recheck' ||
-          contains(github.event.comment.body, 'I have read the CLA Document and I hereby sign the CLA')))
-    # Runs of one pull request one at a time, so their signature writes do not
-    # race. At the job, so only runs that pass the `if` enter the group. A newer
-    # run can replace a pending one; nothing is lost by that, because every run
-    # reads all comments of the pull request, records every signature in them
-    # and reads the head afresh.
+    # Runs of one pull request one at a time, so their evidence writes and
+    # comment updates do not race. A newer run can replace a pending one;
+    # nothing is lost by that, because every run reads the head afresh.
     concurrency:
-      group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+      group: cla-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      # Check out .github/cla; read CLA.md; create the cla-signatures branch
-      # and commit signatures/cla.json on it.
+      # Check out .github/cla; read CLA.md and signature files; create the
+      # cla-signatures branch and commit the evidence on it.
       contents: write
       # Read the pull request and its commits; post and update the comment.
       pull-requests: write

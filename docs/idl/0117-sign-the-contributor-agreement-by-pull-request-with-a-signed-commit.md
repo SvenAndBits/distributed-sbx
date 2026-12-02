@@ -1,0 +1,64 @@
+# Sign the contributor agreement by pull request with a signed commit
+
+Status: accepted 2026-12-02, supersedes
+[IDL 0116](0116-require-a-signed-contributor-agreement-before-merging.md)
+
+## The Problem
+
+[IDL 0116](0116-require-a-signed-contributor-agreement-before-merging.md) had contributors sign
+`CLA.md` with a pull request comment. A comment shows only that someone who controlled the account
+at that moment typed a sentence, and the record of it lives in GitHub's comment store. Commits were
+attributed by their author email, which anyone can write into a commit, so a commit's account was an
+assertion, not a proof. The copyright holder relies on the agreement to license contributions on
+other terms
+([ADR 0063](../adr/0063-license-under-agpl-3-0-and-grant-other-licences-individually.md)) and wants
+evidence that holds up without GitHub and authorship of every commit that GitHub has verified.
+
+## Options Considered
+
+- **A signing comment on a pull request**, recorded by a workflow (IDL 0116).
+- **A pull request that adds a signature file in a commit signed with the contributor's own key, and
+  verified signatures on every later commit.**
+
+## Rationale
+
+A signed commit binds the signature file to a key the contributor registered on their account; the
+signature and the signed commit data can be verified by anyone, later and outside GitHub. Requiring
+verified signatures on every later commit makes the account a commit counts for the one whose key
+signed it, instead of the one whose email it carries. The project squash-merges, which replaces the
+contributor's signed commit on the default branch by one GitHub signs, so the check copies the
+signature and the signed data to the `cla-signatures` branch when it passes the signing pull
+request.
+
+The cost is a setup step, commit signing with an SSH or GPG key registered on GitHub, and one extra
+pull request for each new contributor and for each new agreement version. Comment-based signing
+costs one comment and no setup, and gives weaker evidence and no verified authorship. The
+contributors the project expects are few, so the stronger evidence is worth the effort.
+
+## Consequences
+
+- A signer adds `.github/cla/signatures/<login>.md` in a pull request that changes nothing else. The
+  file follows a fixed template with the login, account ID, agreement version, the SHA-256 of
+  `CLA.md`, the date and the sentence of assent from `CLA.md`. Every commit in that pull request
+  must be verified and committed by the pull request author; commits made in GitHub's web editor are
+  signed by GitHub, not by the signer's key, and are refused. Merging the pull request accepts the
+  signature.
+- When the signing pull request passes, the check stores the account, the pull request number, the
+  head commit, its signature and signed data as the API reports them, the verification time, the
+  agreement version, its checksum and the object ID of `CLA.md` on the `cla-signatures` branch, once
+  per commit.
+- Every other pull request passes when its author has a signature file for the current version on
+  the default branch and every commit is verified for an account with such a file, for the
+  repository owner or for a bot; a commit made in GitHub's web editor counts for its author account.
+  The owner's and bots' pull requests are exempt. Signature files are read only from the default
+  branch.
+- A new agreement version needs a new signing pull request; files for older versions stop counting.
+- Removing a signature file stops future contributions from that account; licences granted for
+  earlier contributions stay in force under `CLA.md`.
+- The comment trigger and the `recheck` command are gone. The check runs on `pull_request_target`
+  when a pull request is opened, reopened, pushed to, marked ready or edited, so editing the
+  description re-runs it without write access.
+- `.github/CODEOWNERS` makes the owner the code owner of the signature files, the check, `CLA.md`,
+  `LICENSE`, the ruleset and itself; this requests the owner's review but blocks a merge only under
+  a ruleset that requires code owner review, which `.github/rulesets/main.json` defines for when the
+  repository can use rulesets.

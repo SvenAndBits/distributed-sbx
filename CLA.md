@@ -71,14 +71,19 @@ not required to support Your Contributions.
 
 This agreement covers every Contribution You have Submitted or will Submit to the Project.
 
-You sign it by posting the following sentence, alone, as a comment on a pull request to the Project
-from Your GitHub account:
+You sign it by opening a pull request to the Project from Your GitHub account that adds a signature
+file for Your account, in a commit whose signature GitHub shows as verified for Your account and
+that You made with Your own signing key. The signature file states Your GitHub account name and ID,
+the version of this agreement, the SHA-256 checksum of its text, the date, and this sentence:
 
 ```
-I have read the CLA Document and I hereby sign the CLA
+I have read the Individual Contributor Licence Agreement of distributed-sbx and I sign it.
 ```
 
-The signature is recorded with Your GitHub account name and ID, the pull request number, the
-comment's ID, text, creation time and last edit time, the version of this agreement and the Git
-object ID of its text. A comment signs at its last edit time, which must be on or after the date
-this version takes effect. Questions about this agreement go to y1un4ap5j@mozmail.com.
+The date must be on or after the date this version takes effect. The Owner accepts Your signature by
+merging that pull request.
+
+The signature is recorded with the signature file, Your GitHub account name and ID, the pull request
+number, the ID of the signed commit, its signature and the signed commit data as GitHub reports
+them, the time GitHub verified the signature, the version of this agreement, its SHA-256 checksum
+and the Git object ID of its text. Questions about this agreement go to y1un4ap5j@mozmail.com.

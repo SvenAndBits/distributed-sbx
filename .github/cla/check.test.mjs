@@ -6,36 +6,51 @@ import {
   agreementEffective,
   agreementSha256,
   agreementVersion,
-  commentBody,
+  assent,
   commenter,
-  evaluate,
-  newSignatures,
+  contributionProblems,
+  evidenceBranch,
+  evidencePath,
   run,
-  sentence,
-  signaturesBranch,
-  signaturesPath,
+  signatureFiles,
+  signaturePath,
+  signatureProblem,
+  signatureText,
+  signingProblems,
   statusContext,
+  webFlow,
 } from './check.mjs'
 
+const read = (path) => readFileSync(new URL(path, import.meta.url))
 const ownerId = 1
 const owner = { id: ownerId, login: 'SvenAndBits', type: 'User' }
 const bot = { id: 49699333, login: 'dependabot[bot]', type: 'Bot' }
-const alice = { id: 7, login: 'alice', type: 'User' }
+const alice = { id: 7, login: 'Alice', type: 'User' }
 const bob = { id: 8, login: 'bob', type: 'User' }
-const commit = (sha, author, verified = false) => ({
+const mallory = { id: 9, login: 'mallory', type: 'User' }
+const flow = { ...webFlow, type: 'User' }
+const today = '2026-12-03'
+const now = new Date(`${today}T12:00:00Z`)
+const verification = (verified) => ({
+  verified,
+  reason: verified ? 'valid' : 'unsigned',
+  signature: verified ? '-----BEGIN SSH SIGNATURE-----\nsig\n-----END SSH SIGNATURE-----' : null,
+  payload: verified ? 'tree t\nauthor a\ncommitter c\n\nmessage\n' : null,
+  verified_at: verified ? '2026-12-03T10:00:00Z' : null,
+})
+// A commit as the compare API lists it: `author` and `committer` are the
+// accounts GitHub links to the author and committer email.
+const commit = (sha, committer, { author = committer, verified = true } = {}) => ({
   sha,
   author,
-  commit: { verification: { verified } },
+  committer,
+  commit: { verification: verification(verified) },
 })
-const signature = (user, version = agreementVersion) => ({
-  id: user.id,
-  login: user.login,
-  agreementVersion: version,
-})
-const ids = (users) => users.map((u) => u.id)
+const signed = (user, date = today) => signatureText({ login: user.login, id: user.id, date })
+const added = (user, status = 'added') => ({ filename: signaturePath(user.login), status })
 
 test('CLA.md changes only together with its version, date and SHA-256', () => {
-  const text = readFileSync(new URL('../../CLA.md', import.meta.url))
+  const text = read('../../CLA.md')
   assert.equal(
     createHash('sha256').update(text).digest('hex'),
     agreementSha256,
@@ -45,210 +60,207 @@ test('CLA.md changes only together with its version, date and SHA-256', () => {
     text.toString().includes(`\nVersion ${agreementVersion}, effective ${agreementEffective}.`),
   )
   assert.match(agreementEffective, /^\d{4}-\d{2}-\d{2}$/)
+  assert.ok(text.toString().includes(`\n${assent}\n`), 'CLA.md states the sentence of assent')
 })
 
-test('the pull request author signs, and their own commits need nothing else', () => {
-  const result = evaluate({
-    pullAuthor: alice,
-    commits: [commit('a1', alice), commit('a2', alice)],
-    ownerId,
-    signatures: [],
-  })
-  assert.deepEqual(result, { missing: [{ id: 7, login: 'alice' }], unlinked: [], unverified: [] })
+test('CONTRIBUTING.md shows the signature template the check verifies', () => {
+  const template = signatureText({ login: '<login>', id: '<id>', date: '<date>' })
+  assert.ok(read('../../CONTRIBUTING.md').toString().includes(`\`\`\`markdown\n${template}\`\`\``))
 })
 
-test('only signatures of the current agreement version count', () => {
-  const result = evaluate({
-    pullAuthor: alice,
-    commits: [commit('a1', alice)],
-    ownerId,
-    signatures: [signature(alice, agreementVersion - 1)],
-  })
-  assert.deepEqual(ids(result.missing), [alice.id])
+test('the ruleset requires the status the workflow sets, from the GitHub Actions app', () => {
+  const ruleset = JSON.parse(read('../rulesets/main.json'))
+  const checks = ruleset.rules.find((r) => r.type === 'required_status_checks')
+  assert.deepEqual(checks.parameters.required_status_checks, [
+    { context: statusContext, integration_id: 15368 },
+  ])
+  assert.deepEqual(ruleset.conditions.ref_name.include, ['~DEFAULT_BRANCH'])
 })
 
-test("the owner's and a Bot's pull requests are exempt, with their own commits", () => {
-  for (const author of [owner, bot]) {
-    const result = evaluate({
-      pullAuthor: author,
-      commits: [commit('o1', owner), commit('b1', bot)],
-      ownerId,
-      signatures: [],
+test('a signature file of the template is valid; each field is checked', () => {
+  assert.equal(signatureProblem(signed(alice), alice, today), undefined)
+  // Login case and CRLF line endings do not matter.
+  assert.equal(
+    signatureProblem(signed({ ...alice, login: 'alice' }).replace(/\n/g, '\r\n'), alice, today),
+    undefined,
+  )
+  assert.match(signatureProblem(signed(alice), bob, today), /names Alice/)
+  assert.match(signatureProblem(signed({ ...alice, id: 70 }), alice, today), /account ID 70/)
+  const old = signed(alice).replace(`version: ${agreementVersion}`, 'version: 0')
+  assert.match(signatureProblem(old, alice, today), /agreement version 0/)
+  const otherText = signed(alice).replace(agreementSha256, 'f'.repeat(64))
+  assert.match(signatureProblem(otherText, alice, today), /current agreement is version/)
+  assert.match(signatureProblem(signed(alice, '2026-12-01'), alice, today), /date 2026-12-01/)
+  assert.match(signatureProblem(signed(alice, '2026-12-05'), alice, today), /date 2026-12-05/)
+  assert.match(signatureProblem(signed(alice, '2026-02-30'), alice, today), /date 2026-02-30/)
+  const reworded = signed(alice).replace('I sign it', 'I might sign it')
+  assert.match(signatureProblem(reworded, alice, today), /template/)
+})
+
+test('signing: a valid signing pull request has no problems', () => {
+  for (const status of ['added', 'modified']) {
+    const problems = signingProblems({
+      pullAuthor: alice,
+      files: [added(alice, status)],
+      commits: [commit('s1', alice), commit('s2', alice)],
+      signature: signed(alice),
+      today,
     })
-    assert.deepEqual(result, { missing: [], unlinked: [], unverified: [] })
+    assert.deepEqual(problems, [])
   }
 })
 
-test("forged: the owner's email in someone else's pull request fails unless verified", () => {
-  const forged = evaluate({
+test('signing: each way a signing pull request is invalid', () => {
+  const valid = {
     pullAuthor: alice,
-    commits: [commit('o1', owner)],
-    ownerId,
-    signatures: [signature(alice)],
-  })
-  assert.deepEqual(forged.unverified, ['o1'])
-  const verified = evaluate({
-    pullAuthor: alice,
-    commits: [commit('o1', owner, true)],
-    ownerId,
-    signatures: [signature(alice)],
-  })
-  assert.deepEqual(verified.unverified, [])
-})
-
-test("forged: a bot's email in someone else's pull request fails unless verified", () => {
-  const result = evaluate({
-    pullAuthor: alice,
-    commits: [commit('b1', bot), commit('b2', bot, true)],
-    ownerId,
-    signatures: [signature(alice)],
-  })
-  assert.deepEqual(result.unverified, ['b1'])
-})
-
-test("forged: a signer's email does not stand in for an author who has not signed", () => {
-  const result = evaluate({
-    pullAuthor: alice,
-    commits: [commit('b1', bob)],
-    ownerId,
-    signatures: [signature(bob)],
-  })
-  assert.deepEqual(ids(result.missing), [alice.id])
-})
-
-test('a commit of another account counts once that account has signed', () => {
-  const unsigned = evaluate({
-    pullAuthor: alice,
-    commits: [commit('a1', alice), commit('b1', bob)],
-    ownerId,
-    signatures: [signature(alice)],
-  })
-  assert.deepEqual(ids(unsigned.missing), [bob.id])
-  const signed = evaluate({
-    pullAuthor: alice,
-    commits: [commit('a1', alice), commit('b1', bob)],
-    ownerId,
-    signatures: [signature(alice), signature(bob)],
-  })
-  assert.deepEqual(signed, { missing: [], unlinked: [], unverified: [] })
-})
-
-test('a commit without a linked account fails, also in the owner pull request', () => {
-  const result = evaluate({
-    pullAuthor: owner,
-    commits: [commit('u1', null)],
-    ownerId,
-    signatures: [],
-  })
-  assert.deepEqual(result.unlinked, ['u1'])
-})
-
-const at = (created_at, updated_at = created_at) => ({ created_at, updated_at })
-
-test('an exact sentence by an account that has to sign records the comment', () => {
-  const comments = [
-    { id: 10, user: bob, body: sentence, ...at('2026-12-03T10:00:00Z') },
-    { id: 11, user: alice, body: `Sure. ${sentence}`, ...at('2026-12-03T11:00:00Z') },
-    {
-      id: 12,
-      user: alice,
-      body: `  ${sentence.toUpperCase()}\n`,
-      ...at('2026-12-03T12:00:00Z', '2026-12-03T12:30:00Z'),
-    },
-    { id: 13, user: alice, body: sentence, ...at('2026-12-03T13:00:00Z') },
-  ]
-  const signatures = newSignatures({
-    comments,
-    missing: [{ id: 7, login: 'alice' }],
-    pullRequest: 3,
-    agreementBlob: 'blob1',
-  })
-  assert.deepEqual(signatures, [
-    {
-      login: 'alice',
-      id: 7,
-      pullRequest: 3,
-      commentId: 12,
-      commentBody: `  ${sentence.toUpperCase()}\n`,
-      commentCreatedAt: '2026-12-03T12:00:00Z',
-      commentUpdatedAt: '2026-12-03T12:30:00Z',
-      signedAt: '2026-12-03T12:30:00Z',
-      agreementVersion,
-      agreementBlob: 'blob1',
-    },
-  ])
-})
-
-test('a version-1 comment does not sign version 2', () => {
-  const comments = [{ id: 20, user: alice, body: sentence, ...at('2027-03-01T09:00:00Z') }]
-  const missing = [{ id: 7, login: 'alice' }]
-  const version2 = '2027-06-01'
-  assert.deepEqual(newSignatures({ comments, missing, pullRequest: 3, effective: version2 }), [])
-  assert.equal(
-    newSignatures({ comments, missing, pullRequest: 3, effective: '2027-03-01' }).length,
-    1,
+    files: [added(alice)],
+    commits: [commit('s1', alice)],
+    signature: signed(alice),
+    today,
+  }
+  const problems = (change) => signingProblems({ ...valid, ...change })
+  assert.match(
+    problems({ files: [added(alice), { filename: 'Makefile', status: 'modified' }] })[0],
+    /changes nothing else/,
   )
+  assert.match(problems({ files: [added(bob)] })[0], /only its author's own signature file/)
+  assert.match(problems({ files: [added(alice, 'removed')] })[0], /removed/)
+  assert.match(problems({ signature: signed({ ...alice, id: 70 }) })[0], /account ID 70/)
+  assert.match(
+    problems({ signature: signed(alice).replace(agreementSha256, '0'.repeat(64)) })[0],
+    /current agreement/,
+  )
+  assert.match(problems({ commits: [commit('s1', alice, { verified: false })] })[0], /s1.*unsigned/)
+  assert.match(problems({ commits: [commit('s1', bob, { author: alice })] })[0], /s1.*for bob/)
+  assert.match(problems({ commits: [commit('s1', flow, { author: alice })] })[0], /web editor/)
 })
 
-test('an edited comment signs at its last edit, which must be on or after the date', () => {
-  const missing = [{ id: 7, login: 'alice' }]
-  const edited = [
-    { id: 21, user: alice, body: sentence, ...at('2027-03-01T09:00:00Z', '2027-07-01T09:00:00Z') },
+test('signing: any change to a signature file is a signing pull request', () => {
+  const files = [
+    { filename: 'README.md', status: 'modified' },
+    { filename: signaturePath('bob'), previous_filename: 'x.md', status: 'renamed' },
+    { filename: 'y.md', previous_filename: signaturePath('carol'), status: 'renamed' },
   ]
-  const [signed] = newSignatures({
-    comments: edited,
-    missing,
-    pullRequest: 3,
-    effective: '2027-06-01',
-  })
-  assert.equal(signed.signedAt, '2027-07-01T09:00:00Z')
-  assert.equal(signed.commentCreatedAt, '2027-03-01T09:00:00Z')
-  assert.equal(signed.commentUpdatedAt, '2027-07-01T09:00:00Z')
+  assert.equal(signatureFiles(files).length, 2)
 })
 
-test('the comment names the sentence, the accounts, the commits and co-authors', () => {
-  const body = commentBody({
-    agreementUrl: 'https://example.test/CLA.md',
-    missing: [{ id: 7, login: 'alice' }],
-    unlinked: ['u1'],
-    unverified: ['o1'],
-    tooManyCommits: false,
+test('contribution: a signer with verified commits passes', () => {
+  const problems = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('a1', alice), commit('a2', bob)],
+    ownerId,
+    signed: new Set([alice.id, bob.id]),
   })
-  assert.match(body, /^<!-- cla-check -->/)
-  assert.ok(body.includes(`\`\`\`\n${sentence}\n\`\`\``))
-  assert.ok(body.includes('Not signed: @alice'))
-  assert.ok(body.includes('not linked to a GitHub account: u1'))
-  assert.ok(body.includes('without a verified signature: o1'))
-  assert.ok(body.includes('Co-authored-by:'))
+  assert.deepEqual(problems, [])
 })
 
-// A GitHub API with the calls run() makes, over in-memory state.
+test('contribution: an unsigned author fails', () => {
+  const [problem] = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('a1', alice)],
+    ownerId,
+    signed: new Set(),
+  })
+  assert.match(problem, /Alice has not signed/)
+})
+
+test('contribution: an unverified commit fails, also with a signer as committer', () => {
+  const problems = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('a1', alice, { verified: false })],
+    ownerId,
+    signed: new Set([alice.id]),
+  })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /a1 has no signature GitHub verified \(unsigned\)/)
+})
+
+test('contribution: a commit verified for a non-signer fails', () => {
+  const [problem] = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('m1', mallory)],
+    ownerId,
+    signed: new Set([alice.id]),
+  })
+  assert.match(problem, /m1 is signed for mallory, who has not signed/)
+})
+
+test("contribution: a forged author email with the owner's, a bot's or a signer's address", () => {
+  // The author email decides nothing. Unsigned, the commits fail; signed by
+  // mallory's key, they count for mallory, who has not signed.
+  for (const forged of [owner, bot, bob]) {
+    const unsigned = contributionProblems({
+      pullAuthor: alice,
+      commits: [commit('f1', forged, { verified: false })],
+      ownerId,
+      signed: new Set([alice.id, bob.id]),
+    })
+    assert.match(unsigned[0], /f1 has no signature GitHub verified/)
+    const byMallory = contributionProblems({
+      pullAuthor: alice,
+      commits: [commit('f2', mallory, { author: forged })],
+      ownerId,
+      signed: new Set([alice.id, bob.id]),
+    })
+    assert.match(byMallory[0], /f2 is signed for mallory/)
+  }
+})
+
+test('contribution: verified commits of the owner and bots count', () => {
+  const problems = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('o1', owner), commit('b1', bot), commit('b2', flow, { author: bot })],
+    ownerId,
+    signed: new Set([alice.id]),
+  })
+  assert.deepEqual(problems, [])
+})
+
+test('contribution: a web editor commit counts for its author account', () => {
+  const commits = [commit('w1', flow, { author: bob })]
+  const pass = { pullAuthor: alice, commits, ownerId }
+  assert.deepEqual(contributionProblems({ ...pass, signed: new Set([alice.id, bob.id]) }), [])
+  assert.match(
+    contributionProblems({ ...pass, signed: new Set([alice.id]) })[0],
+    /w1 is signed for bob/,
+  )
+  const unlinked = contributionProblems({
+    ...pass,
+    commits: [commit('w2', flow, { author: null })],
+    signed: new Set([alice.id]),
+  })
+  assert.match(unlinked[0], /w2 is not linked/)
+})
+
+// A GitHub API with the calls run() makes, over in-memory state. `files` maps
+// `ref:path` to file text.
 function fakeGitHub({
   pull,
   commits,
+  changed = [],
+  files = {},
   comments = [],
   branch = true,
-  file,
+  evidence,
   conflicts = 0,
-  conflictStatus = 409,
 }) {
   const state = {
     branch,
-    file,
-    fileSha: file ? 'file0' : undefined,
+    evidence,
+    evidenceSha: evidence ? 'file0' : undefined,
     conflicts,
     statuses: [],
     created: [],
     updated: [],
     writes: 0,
+    reads: [],
   }
   const status = (code) => Object.assign(new Error(`HTTP ${code}`), { status: code })
+  const encode = (text) => Buffer.from(text).toString('base64')
   const github = {
     paginate: async (method, params) => (await method(params)).data,
     rest: {
-      pulls: {
-        get: async () => ({ data: pull }),
-      },
+      pulls: { get: async () => ({ data: pull }) },
       issues: {
         listComments: async () => ({ data: comments }),
         createComment: async ({ body }) => state.created.push(body),
@@ -256,44 +268,52 @@ function fakeGitHub({
       },
       git: {
         getRef: async ({ ref }) => {
-          assert.equal(ref, `heads/${signaturesBranch}`)
+          assert.equal(ref, `heads/${evidenceBranch}`)
           if (!state.branch) throw status(404)
           return { data: {} }
         },
-        createTree: async ({ tree }) => ({ data: { sha: 'tree1', tree } }),
+        createTree: async ({ tree }) => {
+          state.pendingTree = JSON.parse(tree[0].content)
+          return { data: { sha: 'tree1' } }
+        },
         createCommit: async ({ parents }) => {
           assert.deepEqual(parents, [])
           return { data: { sha: 'commit1' } }
         },
         createRef: async ({ ref }) => {
-          assert.equal(ref, `refs/heads/${signaturesBranch}`)
+          assert.equal(ref, `refs/heads/${evidenceBranch}`)
           state.branch = true
-          state.file = state.pendingTree
-          state.fileSha = 'file1'
+          state.evidence = state.pendingTree
+          state.evidenceSha = 'file1'
         },
       },
       repos: {
         getContent: async ({ path, ref }) => {
-          if (path === 'CLA.md') return { data: { sha: 'blob-cla' } }
-          assert.equal(path, signaturesPath)
-          assert.equal(ref, signaturesBranch)
-          if (!state.file) throw status(404)
-          const content = Buffer.from(JSON.stringify(state.file)).toString('base64')
-          return { data: { sha: state.fileSha, content } }
+          state.reads.push(`${ref}:${path}`)
+          if (path === 'CLA.md') return { data: { sha: 'blob-cla', content: encode('') } }
+          if (ref === evidenceBranch) {
+            assert.equal(path, evidencePath)
+            if (!state.evidence) throw status(404)
+            return {
+              data: { sha: state.evidenceSha, content: encode(JSON.stringify(state.evidence)) },
+            }
+          }
+          const text = files[`${ref}:${path}`]
+          if (text === undefined) throw status(404)
+          return { data: { sha: 'blob', content: encode(text) } }
         },
         createOrUpdateFileContents: async ({ sha, content, branch }) => {
-          assert.equal(branch, signaturesBranch)
+          assert.equal(branch, evidenceBranch)
           state.writes++
           if (state.conflicts > 0) {
             state.conflicts--
-            // The other run's write: it changed the file, or created it.
-            state.file ??= { signatures: [] }
-            state.fileSha = `file-moved-${state.conflicts}`
-            throw status(conflictStatus)
+            state.evidence ??= { signatures: [] }
+            state.evidenceSha = `file-moved-${state.conflicts}`
+            throw status(409)
           }
-          assert.equal(sha, state.fileSha)
-          state.file = JSON.parse(Buffer.from(content, 'base64').toString())
-          state.fileSha = `file-${state.writes}`
+          assert.equal(sha, state.evidenceSha)
+          state.evidence = JSON.parse(Buffer.from(content, 'base64').toString())
+          state.evidenceSha = `file-${state.writes}`
         },
         createCommitStatus: async (s) => state.statuses.push(s),
         // The compare API: at most 250 commits, the total beside them. A head
@@ -304,17 +324,11 @@ function fakeGitHub({
           const end = commits.findIndex((c) => c.sha === head)
           const listed = commits.slice(0, end + 1)
           return {
-            data: { commits: listed.slice(0, 250), total_commits: listed.length },
+            data: { commits: listed.slice(0, 250), total_commits: listed.length, files: changed },
           }
         },
       },
     },
-  }
-  // createTree hands its content to createRef, as the branch's only file.
-  const createTree = github.rest.git.createTree
-  github.rest.git.createTree = async (params) => {
-    state.pendingTree = JSON.parse(params.tree[0].content)
-    return createTree(params)
   }
   return { github, state }
 }
@@ -322,104 +336,157 @@ function fakeGitHub({
 const context = (number) => ({
   repo: { owner: 'SvenAndBits', repo: 'distributed-sbx' },
   payload: {
-    issue: { number },
+    pull_request: { number },
     repository: { default_branch: 'main', owner: { id: ownerId } },
   },
 })
-const core = { info() {}, notice() {} }
+const core = { info() {} }
 const pullOf = (user, head) => ({ user, head: { sha: head }, base: { sha: 'base' } })
-const signing = {
-  id: 50,
-  user: alice,
-  body: sentence,
-  created_at: '2026-12-02T10:00:00Z',
-  updated_at: '2026-12-02T10:00:00Z',
-}
+const code = [{ filename: 'daemon/main.go', status: 'modified' }]
+const onMain = (...users) =>
+  Object.fromEntries(users.map((u) => [`main:${signaturePath(u.login)}`, signed(u)]))
 
-test('run: a missing branch is created with the first signature', async () => {
-  const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1'),
-    commits: [commit('h1', alice)],
-    comments: [signing],
+test('run: a valid signing pull request passes and stores its evidence once', async () => {
+  const setup = {
+    pull: pullOf(alice, 's2'),
+    commits: [commit('s1', alice), commit('s2', alice)],
+    changed: [added(alice)],
+    files: { [`s2:${signaturePath(alice.login)}`]: signed(alice) },
     branch: false,
-  })
-  await run({ github, context: context(3), core })
-  assert.equal(state.branch, true)
-  assert.deepEqual(ids(state.file.signatures), [alice.id])
-  assert.equal(state.file.signatures[0].agreementBlob, 'blob-cla')
-  assert.equal(state.statuses.at(-1).state, 'success')
-})
-
-test('run: a missing file on an existing branch is created', async () => {
-  const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1'),
-    commits: [commit('h1', alice)],
-    comments: [signing],
-  })
-  await run({ github, context: context(3), core })
-  assert.equal(state.writes, 1)
-  assert.deepEqual(ids(state.file.signatures), [alice.id])
-  assert.equal(state.statuses.at(-1).state, 'success')
-})
-
-test('run: a conflicting write is read and written again', async () => {
-  const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1'),
-    commits: [commit('h1', alice)],
-    comments: [signing],
-    file: { signatures: [signature(bob)] },
-    conflicts: 2,
-  })
-  await run({ github, context: context(3), core })
-  assert.equal(state.writes, 3)
-  assert.deepEqual(ids(state.file.signatures), [bob.id, alice.id])
-})
-
-test('run: two runs creating the file at once: the 422 is read and written again', async () => {
-  const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1'),
-    commits: [commit('h1', alice)],
-    comments: [signing],
-    conflicts: 1,
-    conflictStatus: 422,
-  })
-  await run({ github, context: context(3), core })
-  assert.equal(state.writes, 2)
-  assert.deepEqual(ids(state.file.signatures), [alice.id])
-  assert.equal(state.statuses.at(-1).state, 'success')
-})
-
-test('run: an unsigned author fails on the evaluated head and gets one comment', async () => {
-  const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h2'),
-    commits: [commit('h1', alice), commit('h2', alice)],
-  })
-  await run({ github, context: context(3), core })
+  }
+  const { github, state } = fakeGitHub(setup)
+  await run({ github, context: context(3), core, now })
   assert.deepEqual(
     state.statuses.map((s) => [s.sha, s.context, s.state]),
-    [['h2', statusContext, 'failure']],
+    [['s2', statusContext, 'success']],
+  )
+  assert.equal(state.created.length, 0)
+  assert.deepEqual(state.evidence.signatures, [
+    {
+      login: 'Alice',
+      id: 7,
+      pullRequest: 3,
+      commit: 's2',
+      signatureFile: signed(alice),
+      signature: verification(true).signature,
+      payload: verification(true).payload,
+      verifiedAt: '2026-12-03T10:00:00Z',
+      agreementVersion,
+      agreementSha256,
+      agreementBlob: 'blob-cla',
+    },
+  ])
+  // A second run of the same head adds nothing.
+  const again = fakeGitHub({ ...setup, branch: true, evidence: state.evidence })
+  await run({ github: again.github, context: context(3), core, now })
+  assert.equal(again.state.writes, 0)
+  assert.equal(again.state.evidence.signatures.length, 1)
+})
+
+test('run: a conflicting evidence write is read and written again', async () => {
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 's1'),
+    commits: [commit('s1', alice)],
+    changed: [added(alice)],
+    files: { [`s1:${signaturePath(alice.login)}`]: signed(alice) },
+    evidence: { signatures: [{ login: 'bob', commit: 'b0' }] },
+    conflicts: 2,
+  })
+  await run({ github, context: context(3), core, now })
+  assert.equal(state.writes, 3)
+  assert.deepEqual(
+    state.evidence.signatures.map((s) => s.commit),
+    ['b0', 's1'],
+  )
+})
+
+test('run: an invalid signing pull request fails and stores nothing', async () => {
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 's1'),
+    commits: [commit('s1', alice, { verified: false })],
+    changed: [added(alice)],
+    files: { [`s1:${signaturePath(alice.login)}`]: signed(alice) },
+    branch: false,
+  })
+  await run({ github, context: context(3), core, now })
+  assert.equal(state.statuses[0].state, 'failure')
+  assert.equal(state.branch, false)
+  assert.match(state.created[0], /s1 has no signature GitHub verified/)
+})
+
+test('run: a signer with verified commits passes; files are read from the default branch', async () => {
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 'a1'),
+    commits: [commit('a1', alice)],
+    changed: code,
+    files: { ...onMain(alice), [`a1:${signaturePath(alice.login)}`]: signed(alice) },
+  })
+  await run({ github, context: context(4), core, now })
+  assert.equal(state.statuses[0].state, 'success')
+  assert.deepEqual(state.reads, [`main:${signaturePath(alice.login)}`])
+})
+
+test('run: an unsigned author fails with one comment that carries the template', async () => {
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 'a2'),
+    commits: [commit('a1', alice), commit('a2', alice)],
+    changed: code,
+    // A signature file on the pull request's own branch does not count.
+    files: { [`a2:${signaturePath(alice.login)}`]: signed(alice) },
+  })
+  await run({ github, context: context(4), core, now })
+  assert.deepEqual(
+    state.statuses.map((s) => [s.sha, s.state]),
+    [['a2', 'failure']],
   )
   assert.equal(state.created.length, 1)
-  assert.ok(state.created[0].includes(sentence))
+  assert.ok(state.created[0].includes(signaturePath(alice.login)))
+  assert.ok(state.created[0].includes(signed(alice).trimEnd()))
+})
+
+test('run: a signature file of an older agreement version does not count', async () => {
+  const old = signed(alice).replace(`version: ${agreementVersion}`, 'version: 0')
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 'a1'),
+    commits: [commit('a1', alice)],
+    changed: code,
+    files: { [`main:${signaturePath(alice.login)}`]: old },
+  })
+  await run({ github, context: context(4), core, now })
+  assert.equal(state.statuses[0].state, 'failure')
+  assert.match(state.created[0], /Alice has not signed/)
+})
+
+test('run: a commit verified for a non-signer fails', async () => {
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 'm1'),
+    commits: [commit('m1', mallory)],
+    changed: code,
+    files: onMain(alice),
+  })
+  await run({ github, context: context(4), core, now })
+  assert.equal(state.statuses[0].state, 'failure')
+  assert.match(state.created[0], /m1 is signed for mallory/)
 })
 
 test('run: the existing comment of the workflow account is updated, not another one', async () => {
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1'),
-    commits: [commit('h1', alice)],
+    pull: pullOf(alice, 'a1'),
+    commits: [commit('a1', alice)],
+    changed: code,
+    files: onMain(alice),
     comments: [
       { id: 60, user: { ...bot, login: 'other[bot]' }, body: '<!-- cla-check --> fake' },
       { id: 61, user: { login: commenter, type: 'Bot' }, body: '<!-- cla-check --> old' },
-      signing,
     ],
-    file: { signatures: [] },
   })
-  await run({ github, context: context(3), core })
+  await run({ github, context: context(4), core, now })
   assert.deepEqual(
     state.updated.map((u) => u.comment_id),
     [61],
   )
   assert.equal(state.created.length, 0)
+  assert.equal(state.statuses[0].state, 'success')
 })
 
 test('run: more than 250 commits fail on the head', async () => {
@@ -427,25 +494,54 @@ test('run: more than 250 commits fail on the head', async () => {
   const { github, state } = fakeGitHub({
     pull: pullOf(alice, 'c300'),
     commits,
-    file: { signatures: [signature(alice)] },
+    changed: code,
+    files: onMain(alice),
   })
-  await run({ github, context: context(3), core })
-  assert.equal(state.statuses.length, 1)
-  assert.equal(state.statuses[0].sha, 'c300')
-  assert.equal(state.statuses[0].state, 'failure')
+  await run({ github, context: context(4), core, now })
+  assert.deepEqual(
+    state.statuses.map((s) => [s.sha, s.state]),
+    [['c300', 'failure']],
+  )
   assert.match(state.created[0], /more than 250 commits/)
+})
+
+test('run: 300 changed files fail, as the list may be cut off', async () => {
+  const changed = Array.from({ length: 300 }, (_, i) => ({ filename: `f${i}`, status: 'added' }))
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 'a1'),
+    commits: [commit('a1', alice)],
+    changed,
+    files: onMain(alice),
+  })
+  await run({ github, context: context(4), core, now })
+  assert.equal(state.statuses[0].state, 'failure')
+  assert.match(state.created[0], /300 or more files/)
 })
 
 test('run: a head that moved after it was read is not evaluated or reported here', async () => {
   const { github, state } = fakeGitHub({
     pull: pullOf(alice, 'h1'),
-    commits: [commit('h1', alice), commit('h2', null)],
-    file: { signatures: [signature(alice)] },
+    commits: [commit('h1', alice), commit('h2', mallory, { verified: false })],
+    changed: code,
+    files: onMain(alice),
   })
-  await run({ github, context: context(3), core })
+  await run({ github, context: context(4), core, now })
   assert.equal(state.compared, 'base...h1')
   assert.deepEqual(
     state.statuses.map((s) => [s.sha, s.state]),
     [['h1', 'success']],
   )
+})
+
+test("run: the owner's and a bot's pull requests are exempt", async () => {
+  for (const author of [owner, bot]) {
+    const { github, state } = fakeGitHub({
+      pull: pullOf(author, 'o1'),
+      commits: [commit('o1', author, { verified: false })],
+      changed: [...code, added(bob)],
+    })
+    await run({ github, context: context(5), core, now })
+    assert.equal(state.statuses[0].state, 'success')
+    assert.deepEqual(state.reads, [])
+  }
 })
