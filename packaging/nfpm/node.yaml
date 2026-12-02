@@ -17,7 +17,7 @@ description: |
   machine and serves their terminals. It reaches its hub by dialling out,
   so it needs no inbound port and no address of its own.
 homepage: https://github.com/SvenAndBits/distributed-sbx
-license: Proprietary
+license: AGPL-3.0-only
 
 # Not depended on: Claude Code and OpenCode. The default sandbox image carries
 # no agent; a project image installs the harnesses a topic runs. On the host

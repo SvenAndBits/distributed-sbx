@@ -131,10 +131,10 @@ version another run already published is never pushed again. To publish a rebuil
 ## Licences and source of the images
 
 Both images carry the labels `org.opencontainers.image.source`, the repository, and
-`org.opencontainers.image.licenses`, the licence of distributed-sbx's own software in the image.
-Everything else in them keeps its own licence: the Go modules linked into hubd are listed with their
-licence texts in `/usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES`, and each Debian package's
-licence is in `/usr/share/doc/<package>/copyright`.
+`org.opencontainers.image.licenses`, `AGPL-3.0-only`, the licence of distributed-sbx's own software
+in the image. Everything else in them keeps its own licence: the Go modules linked into hubd are
+listed with their licence texts in `/usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES`, and each
+Debian package's licence is in `/usr/share/doc/<package>/copyright`.
 
 The build records every installed Debian package, one per line with tabs between the package, its
 version, its source package and the source version: `/usr/share/doc/distributed-hubd/packages` in

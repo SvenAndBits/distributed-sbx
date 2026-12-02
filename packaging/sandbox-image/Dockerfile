@@ -242,7 +242,6 @@ WORKDIR /home/agent
 # The licence of distributed-sbx's own files in this image. The Debian packages
 # and the tools installed above keep their own licences, the downloaded tools'
 # texts in /etc/distributed-sandbox/THIRD_PARTY_NOTICES (README.md, Licences and
-# source). The repository's licence change edits this value and the same
-# label in packaging/docker/hubd.Dockerfile.
-LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary" \
+# source). packaging/licence_test.sh checks the value.
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
   org.opencontainers.image.source="https://github.com/SvenAndBits/distributed-sbx"

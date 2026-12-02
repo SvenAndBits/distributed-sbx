@@ -14,7 +14,7 @@ description: |
   against it and the tunnels that reach them. It serves the API the web
   app talks to, over plain HTTP, and belongs behind a reverse proxy.
 homepage: https://github.com/SvenAndBits/distributed-sbx
-license: Proprietary
+license: AGPL-3.0-only
 
 # The TSS libraries `systemd-creds` dlopens to reach the TPM2. `setup` seals
 # the hub's database key to the TPM through it, and without all three

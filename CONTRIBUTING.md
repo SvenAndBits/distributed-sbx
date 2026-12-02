@@ -4,7 +4,7 @@
 
 Every author of a commit in a pull request signs the [contributor agreement](CLA.md) once. The
 agreement grants the copyright holder a licence to your contribution, including the right to license
-it under terms other than the AGPL. You keep the copyright.
+it under terms other than the repository's licence, `AGPL-3.0-only`. You keep the copyright.
 
 To sign, post this sentence, alone, as a comment on your pull request:
 

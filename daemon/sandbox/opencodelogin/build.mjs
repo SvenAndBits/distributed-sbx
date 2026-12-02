@@ -38,6 +38,7 @@ await writeFile(
   JSON.stringify({
     name: manifest.name,
     version: manifest.version,
+    license: manifest.license,
     type: 'module',
     exports: manifest.exports,
   }),

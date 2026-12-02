@@ -2,6 +2,7 @@
   "name": "@distributed/opencode-login",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "distributed-sbx's guest OpenCode plugin: the brokered Anthropic login.",
   "exports": {

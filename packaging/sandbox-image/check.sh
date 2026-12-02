@@ -205,4 +205,5 @@ ROOT_CHECK
 # The licence and source labels (README.md, Licences and source).
 test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.source"}}' "$candidate")" = \
   https://github.com/SvenAndBits/distributed-sbx
-test -n "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$candidate")"
+test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$candidate")" = \
+  AGPL-3.0-only

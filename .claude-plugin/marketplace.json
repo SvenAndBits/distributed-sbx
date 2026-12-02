@@ -13,7 +13,8 @@
       "description": "Configure distributed-sbx sandboxes, GCP cloud profiles, registry build authentication and Terraform IAM generation in .distributed/sandbox.yaml.",
       "author": {
         "name": "SvenAndBits"
-      }
+      },
+      "license": "AGPL-3.0-only"
     }
   ]
 }

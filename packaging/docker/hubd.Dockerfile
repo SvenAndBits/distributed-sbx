@@ -66,9 +66,8 @@ LABEL org.opencontainers.image.version=${VERSION}
 
 # The licence of distributed-hubd; the Go modules and Debian packages in the
 # image keep their own (docs/releasing.md, Licences and source of the images).
-# The repository's licence change edits this value and the same label in
-# packaging/sandbox-image/Dockerfile.
-LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary" \
+# packaging/licence_test.sh checks the value.
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/SvenAndBits/distributed-sbx"
 
 COPY --from=build /out/distributed-hubd /distributed-hubd
