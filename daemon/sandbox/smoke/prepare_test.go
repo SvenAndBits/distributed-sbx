@@ -123,8 +123,8 @@ func stepPrepare(t *testing.T, s *smoke) {
 			t.Errorf("OpenCode login plugin member %s was not installed in the guest: exit %d, %d bytes", file.Name, exit, len(out))
 		}
 	}
-	if out := s.must(t, `ls "$HOME/.config/opencode/`+vm.OpenCodeGuestPackageDirectory+`"`); strings.Join(strings.Fields(out), " ") != "index.js package.json" {
-		t.Errorf("the guest's OpenCode package holds %q, want only the login plugin's index.js and package.json", out)
+	if out := s.must(t, `LC_ALL=C ls "$HOME/.config/opencode/`+vm.OpenCodeGuestPackageDirectory+`"`); strings.Join(strings.Fields(out), " ") != "THIRD_PARTY_NOTICES.txt index.js package.json" {
+		t.Errorf("the guest's OpenCode package holds %q, want only the login plugin's index.js, package.json and THIRD_PARTY_NOTICES.txt", out)
 	}
 
 	requireClaudeFirstRun(t, s)

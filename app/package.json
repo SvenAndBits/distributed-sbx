@@ -13,7 +13,7 @@
   },
   "main": "build/main.js",
   "scripts": {
-    "build": "tsc && node scripts/build-callback.mjs",
+    "build": "tsc && node scripts/build-callback.mjs && node scripts/notices.mjs",
     "make": "node scripts/package.mjs",
     "test": "pnpm build && node --test tests/*.test.mjs",
     "test:window": "pnpm build && node scripts/test-window.mjs"
@@ -53,6 +53,10 @@
       {
         "from": "../web/dist",
         "to": "dist"
+      },
+      {
+        "from": "build/THIRD_PARTY_NOTICES.txt",
+        "to": "THIRD_PARTY_NOTICES.txt"
       }
     ],
     "afterPack": "scripts/fuses.mjs",

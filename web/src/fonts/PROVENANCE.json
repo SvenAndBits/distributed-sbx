@@ -43,25 +43,85 @@
           "entry": "CaskaydiaMonoNerdFont-Regular.ttf",
           "sourceSha256": "11da96738758218cd47c1b885544259b6189b3d5b3b4f2e58d8fd7443e5ac549",
           "file": "caskaydia-mono-nf-regular.woff2",
-          "sha256": "cb344391d7e52a439c9c732a319f7aef67888eb1edccac9c2a0fce20dbd37d1a"
+          "sha256": "cb344391d7e52a439c9c732a319f7aef67888eb1edccac9c2a0fce20dbd37d1a",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         },
         {
           "entry": "CaskaydiaMonoNerdFont-Bold.ttf",
           "sourceSha256": "ecb33715f3c82b238cdb4f0e289760570c86a441feb2a541daaee89ac140814b",
           "file": "caskaydia-mono-nf-bold.woff2",
-          "sha256": "23b3638c772946f4b8ea7d59bec08e43cba9694f4fd727653d9afd3408726759"
+          "sha256": "23b3638c772946f4b8ea7d59bec08e43cba9694f4fd727653d9afd3408726759",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         },
         {
           "entry": "CaskaydiaMonoNerdFont-Italic.ttf",
           "sourceSha256": "3b1a19f8a9cf3539a41012311742a41125475b0d05a0a1c37ff4f4afab7f13eb",
           "file": "caskaydia-mono-nf-italic.woff2",
-          "sha256": "f6389e268ea1fba320cd182112e78c83a5feed355cd05f1eedc7ac8a3d94d2d4"
+          "sha256": "f6389e268ea1fba320cd182112e78c83a5feed355cd05f1eedc7ac8a3d94d2d4",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         },
         {
           "entry": "CaskaydiaMonoNerdFont-BoldItalic.ttf",
           "sourceSha256": "afe1e56ac5957c61236c2e7d3d7c604d6fd834dc5f73a17787d5f90faea1eb2b",
           "file": "caskaydia-mono-nf-bold-italic.woff2",
-          "sha256": "a2048e82d2608a30ed1915e1011da3c583b9200a7ecddbe581c95546c11df1ee"
+          "sha256": "a2048e82d2608a30ed1915e1011da3c583b9200a7ecddbe581c95546c11df1ee",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         }
       ],
       "licence": {
@@ -78,25 +138,85 @@
           "entry": "MononokiNerdFont-Regular.ttf",
           "sourceSha256": "25f8b3024247ff93a0cd93d54d71447c23e087faf12cda8f5938bfb58d8d03d3",
           "file": "mononoki-nerd-font-regular.woff2",
-          "sha256": "48bb856f1f2bf2f7b28749e4620de42d951c9717599bc47cc50ae25b03781298"
+          "sha256": "48bb856f1f2bf2f7b28749e4620de42d951c9717599bc47cc50ae25b03781298",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         },
         {
           "entry": "MononokiNerdFont-Bold.ttf",
           "sourceSha256": "38a6c903b97c16c0d307f236fc8f9a066d28c0abd4b3def06d6c9e4d6a7e0af0",
           "file": "mononoki-nerd-font-bold.woff2",
-          "sha256": "ebff4ca391ae9843262d2b4edd212f4364d48da02cd49a8f7d9a27d8cb718b4b"
+          "sha256": "ebff4ca391ae9843262d2b4edd212f4364d48da02cd49a8f7d9a27d8cb718b4b",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         },
         {
           "entry": "MononokiNerdFont-Italic.ttf",
           "sourceSha256": "84b58c06e97f824916974915eee02a8c5abbef40728aebe405b77af64054c35e",
           "file": "mononoki-nerd-font-italic.woff2",
-          "sha256": "7442efb6b48902390dc7b9b1c5cfc7ee243e3cffdd950c611c6e8d2598bba6d0"
+          "sha256": "7442efb6b48902390dc7b9b1c5cfc7ee243e3cffdd950c611c6e8d2598bba6d0",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         },
         {
           "entry": "MononokiNerdFont-BoldItalic.ttf",
           "sourceSha256": "7319b4afe0adb738ee2b0d9d5dcd3edcaee9772438cae8f8e6fde9ec53abf475",
           "file": "mononoki-nerd-font-bold-italic.woff2",
-          "sha256": "58d316151a62bd2a95410819a503d927d90fe17eb9cf37069c327055cdcae3c0"
+          "sha256": "58d316151a62bd2a95410819a503d927d90fe17eb9cf37069c327055cdcae3c0",
+          "glyphSets": [
+            "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+            "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+            "Devicons 2.17.0",
+            "Codicons 0.0.45",
+            "Font Awesome 6.5.1",
+            "Font Awesome Extension 0.0.3",
+            "Font Logos 1.3.0",
+            "Material Design Icons (Pictogrammers)",
+            "Octicons 18.3.0",
+            "Pomicons 1.001",
+            "Powerline Extra Symbols 1.200",
+            "Powerline Symbols 1.000",
+            "Weather Icons 2.0.10"
+          ]
         }
       ],
       "licence": {
@@ -105,5 +225,107 @@
         "sha256": "111f0c5ea125edf211fd4e2a27d7f9bf8b9723e09278be681aa7ab846d8cf987"
       }
     }
-  ]
+  ],
+  "glyphLicences": {
+    "file": "LICENSE-nerd-fonts-glyphs",
+    "sha256": "b7e53de80f6529fc906464297fccf7cb3b450d9d6b114056816d3314078115fd",
+    "sources": [
+      {
+        "set": "Nerd Fonts (font-patcher, Braille, progress indicators and the patched fonts)",
+        "licence": "MIT AND OFL-1.1",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/LICENSE",
+        "sha256": "1f6ad4edae6479aaace3112ede5279a23284ae54b2a34db66357aef5f64df160"
+      },
+      {
+        "set": "Seti-UI 0.8.1 (with the Nerd Fonts original glyphs)",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/jesseweed/seti-ui/v0.8.1/LICENSE.md",
+        "sha256": "d4d2d888c6a0a220a7b0e2d6013cf37539b0e05ef937002b3b33bdb364575b88"
+      },
+      {
+        "set": "Heavy angle brackets and box drawing (extraglyphs, from Hack)",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/source-foundry/Hack/v3.003/LICENSE.md",
+        "sha256": "1f61bb7c790c59b4b0ecdf304628b94e42ae4c8020094a8c3da73381ab212623"
+      },
+      {
+        "set": "Devicons 2.17.0",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/devicons/devicon/v2.17.0/LICENSE",
+        "sha256": "121194741d4a915b9f5890fdd6dd95121f9b1f816517c792358d72d7c838d664"
+      },
+      {
+        "set": "Codicons 0.0.45",
+        "licence": "CC-BY-4.0",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/codicons/LICENSE.txt",
+        "sha256": "d6239afa918961b465b07bf7411cbe34ff6685854f58553db7966f4881a0211f"
+      },
+      {
+        "set": "Font Awesome 6.5.1",
+        "licence": "CC-BY-4.0",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/font-awesome/LICENSE.txt",
+        "sha256": "de784a808496d49f5f80dd9d1d6e9a51cff712cfbc339e7c25155631ae3cdb5d"
+      },
+      {
+        "set": "Font Awesome Extension 0.0.3",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/AndreLZGava/font-awesome-extension/09d80249058ee8018a45da30add4339289dbb466/LICENCE",
+        "sha256": "b47b15d771c4507a75ff65beca3a78168d6af4cca9b45177a1aa817139c64ba5"
+      },
+      {
+        "set": "Font Logos 1.3.0",
+        "licence": "Unlicense",
+        "url": "https://raw.githubusercontent.com/lukas-w/font-logos/v1.3.0/LICENSE",
+        "sha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd"
+      },
+      {
+        "set": "Material Design Icons (Pictogrammers)",
+        "licence": "Apache-2.0",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/materialdesign/LICENSE",
+        "sha256": "3bae6305bcaa6d10219b999f65c342034c2d40b1c0e8567fa08605e73ccba829"
+      },
+      {
+        "set": "Apache License 2.0, the full text the Material Design Icons licence names",
+        "licence": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "set": "Octicons 18.3.0",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/octicons/LICENSE",
+        "sha256": "4f886642f9e8d99eeadd484acdac011c3fde8a338faf52f5ca1408c13b9a9b63"
+      },
+      {
+        "set": "Pomicons 1.001",
+        "licence": "OFL-1.1",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/pomicons/LICENSE",
+        "sha256": "cb4797a9745683f287c28833db596e9d68ec43082d59359b3a49c504f0f610ce"
+      },
+      {
+        "set": "Powerline Extra Symbols 1.200",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/powerline-extra/LICENSE",
+        "sha256": "544307a58e6826c24145b2af1c3578b53e2e21ae0e6c67ab4c6abd544304d26a"
+      },
+      {
+        "set": "Powerline Symbols 1.000",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/powerline-symbols/LICENSE.txt",
+        "sha256": "46d5355e4734468135d8e4a30d0916292cc4df2b3ec30aa68c866f82497933be"
+      },
+      {
+        "set": "IEC Power Symbols",
+        "licence": "MIT",
+        "url": "https://raw.githubusercontent.com/jloughry/Unicode/805536fb6f93604da985d80e0c6b099f98f8b4d9/LICENSE.txt",
+        "sha256": "11aef1cdf2d58d822e6857e2574870ccc59d4900052bf5c098e319d750e7ac3d"
+      },
+      {
+        "set": "Weather Icons 2.0.10",
+        "licence": "OFL-1.1",
+        "url": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/glyphs/weather-icons/OFL.txt",
+        "sha256": "69cdedc8a4f57a30d68e4f045af8b9cce0ec3b1a6e7eec1ad41737c894f26790"
+      }
+    ]
+  }
 }

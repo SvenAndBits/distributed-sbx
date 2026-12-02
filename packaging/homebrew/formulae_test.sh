@@ -13,6 +13,15 @@ for name in distributed distributed-node distributed-hubd distributed-doctor dis
   fi
 done
 
+# Every archive carries the third-party notices of its binaries (IDL 0115); a
+# formula that leaves them in the build directory drops them on install.
+for name in distributed-node distributed-hubd distributed-doctor distributed-claude-desktop; do
+  if ! grep -Fxq '    doc.install "THIRD_PARTY_NOTICES"' "$root/packaging/homebrew/$name.rb.in"; then
+    echo "$name's Homebrew formula must install THIRD_PARTY_NOTICES" >&2
+    exit 1
+  fi
+done
+
 # Homebrew services run under launchd rather than the operator's shell. Without
 # an explicit UTF-8 locale, terminal programs can decode UTF-8 as MacRoman and
 # turn an em dash into "‚Äî" before it ever reaches the browser.

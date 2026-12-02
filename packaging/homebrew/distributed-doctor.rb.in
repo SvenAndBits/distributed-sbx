@@ -41,6 +41,7 @@ class DistributedDoctor < Formula
 
   def install
     bin.install "distributed-doctor"
+    doc.install "THIRD_PARTY_NOTICES"
   end
 
   def caveats

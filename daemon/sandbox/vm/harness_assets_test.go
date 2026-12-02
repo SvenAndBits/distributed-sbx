@@ -62,7 +62,7 @@ func TestGuestHarnessRefreshPreservesUserFiles(t *testing.T) {
 				if output, err := runGuestInstall(t, home); err != nil {
 					t.Fatalf("refresh: %v\n%s", err, output)
 				}
-				for _, name := range []string{"index.js", "package.json"} {
+				for _, name := range []string{"index.js", "package.json", "THIRD_PARTY_NOTICES.txt"} {
 					assertHarnessAsset(t, filepath.Join(asset, name), current)
 				}
 				assertHarnessAsset(t, userFile, old)
@@ -259,7 +259,7 @@ func TestTheGuestInstallFitsInTheArgumentsAGuestAccepts(t *testing.T) {
 	if output, err := runGuestInstall(t, home); err != nil {
 		t.Fatalf("install: %v\n%s", err, output)
 	}
-	for _, name := range []string{"index.js", "package.json"} {
+	for _, name := range []string{"index.js", "package.json", "THIRD_PARTY_NOTICES.txt"} {
 		assertHarnessAsset(t, filepath.Join(home, ".config", "opencode", OpenCodeGuestPackageDirectory, name), bundle)
 	}
 }
@@ -276,7 +276,7 @@ func writeGuestPackageFixture(t *testing.T, share string, content []byte) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"index.js", "package.json"} {
+	for _, name := range []string{"index.js", "package.json", "THIRD_PARTY_NOTICES.txt"} {
 		if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -306,7 +306,7 @@ func TestGuestPairedPackageInterruptedChunksPreservePublishedPackage(t *testing.
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("staging: %v %s", err, output)
 		}
-		for _, name := range []string{"index.js", "package.json"} {
+		for _, name := range []string{"index.js", "package.json", "THIRD_PARTY_NOTICES.txt"} {
 			assertHarnessAsset(t, filepath.Join(target, name), []byte("old complete package"))
 		}
 	}

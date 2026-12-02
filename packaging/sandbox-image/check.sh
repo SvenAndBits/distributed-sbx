@@ -61,6 +61,29 @@ if [ -n "$duplicates" ]; then
   echo "versions file lists a component more than once: $duplicates" >&2
   exit 1
 fi
+# Every installed Debian package with its source package and version, which is
+# what the source of a published image is fetched by (README.md, Licences and
+# source).
+if [ "$(cut -f1 /etc/distributed-sandbox/packages)" != "$(dpkg-query -W -f='${binary:Package}\n')" ]; then
+  echo '/etc/distributed-sandbox/packages differs from the installed Debian packages' >&2
+  exit 1
+fi
+if awk -F'\t' 'NF != 4 || $3 == "" || $4 == ""' /etc/distributed-sandbox/packages | grep -q .; then
+  echo 'packages manifest has a line without a source package and version' >&2
+  exit 1
+fi
+# The licence text of every tool downloaded outside apt, at the version this
+# check expects above (README.md, Licences and source).
+notice() {
+  if ! grep -qxF "$1" /etc/distributed-sandbox/THIRD_PARTY_NOTICES; then
+    echo "/etc/distributed-sandbox/THIRD_PARTY_NOTICES has no entry for $1" >&2
+    exit 1
+  fi
+}
+notice 'opencode 2.2.6'
+notice 'glab 1.128.0'
+notice 'docker-buildx 0.38.2'
+notice 'nushell 0.116.1'
 # The image's prompt: the file is there, starship 1.22 renders it without a
 # warning (a missing file is silently the stock prompt, so the file is asked
 # for by name), and a login shell of each kind draws it on a real PTY —
@@ -180,3 +203,7 @@ esac
 systemctl --root=/ unmask docker.service docker.socket containerd.service
 systemd-analyze verify docker.service docker.socket containerd.service distributed-docker-storage.service
 ROOT_CHECK
+# The licence and source labels (README.md, Licences and source).
+test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.source"}}' "$candidate")" = \
+  https://github.com/SvenAndBits/distributed-sbx
+test -n "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$candidate")"

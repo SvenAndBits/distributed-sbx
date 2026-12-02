@@ -56,6 +56,7 @@ class DistributedNode < Formula
     libexec.install "share"
     libexec.install "runtime" if File.directory?("runtime")
     Dir["distributed-guest_linux_*.img"].each { |image| libexec.install image }
+    doc.install "THIRD_PARTY_NOTICES"
     bin.install_symlink libexec/"distributed-node"
     bin.install_symlink libexec/"distributed-vault"
     bin.install_symlink libexec/"distributed-fleet"

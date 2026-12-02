@@ -37,9 +37,10 @@ Required inputs:
 - `DISTRIBUTED_GUEST_IMAGE`: the complete support layer built inside this checkout, containing the
   real node, harness glue, vault CLI, and SSH helper.
 - `DISTRIBUTED_SHARE_DIR`: Make's absolute plugin output directory inside this checkout.
-  `opencode-login/index.js` and `opencode-login/package.json` must be regular, readable, nonempty
-  files whose resolved paths remain inside the checkout, matching the `plugins-present`
-  prerequisite. Build them with `devbox run -- make plugins` before the native job.
+  `opencode-login/index.js`, `opencode-login/package.json` and
+  `opencode-login/THIRD_PARTY_NOTICES.txt` must be regular, readable, nonempty files whose resolved
+  paths remain inside the checkout, matching the `plugins-present` prerequisite. Build them with
+  `devbox run -- make plugins` before the native job.
 - `DISTRIBUTED_TEST_SANDBOX_ARCHIVE`: a Docker-save or OCI archive built from this branch's
   **production default image recipe**. It is not a small helper fixture image. The test imports it
   into a fresh runtime home under a private `DISTRIBUTED_DATA_DIR` and checks the shipped non-root

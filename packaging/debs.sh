@@ -118,7 +118,7 @@ for arch in "${architectures[@]}"; do
 	plugins="${PLUGIN_DIR:-bin/share/distributed}"
 	mkdir -p "$staged/share/distributed/opencode-login"
 	chmod 0755 "$staged/share" "$staged/share/distributed" "$staged/share/distributed/opencode-login"
-	for bundle in opencode-login/index.js opencode-login/package.json; do
+	for bundle in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do
 		if [ ! -f "$plugins/$bundle" ]; then
 			echo "$plugins/$bundle is missing, and this script will not bundle one." >&2
 			echo "The guest OpenCode login plugin is esbuild's output over" >&2
@@ -230,6 +230,14 @@ for arch in "${architectures[@]}"; do
 				go build -trimpath -ldflags "-s -w -X main.version=$version" \
 				-o "$staged/" "${commands[$package]}"
 		fi
+
+		# The licence and notice texts of every Go module linked into the
+		# package's binaries, read out of the binaries themselves.
+		binaries=("$staged/distributed-$package")
+		if [ "$package" = node ]; then
+			binaries+=("$staged/distributed-vault" "$staged/distributed-fleet")
+		fi
+		packaging/third-party-notices.sh "$staged/THIRD_PARTY_NOTICES" "${binaries[@]}"
 
 		ARCH="$arch" VERSION="$version" NODE_LIBC="$libc" \
 			nfpm package --config "packaging/nfpm/$package.yaml" --packager deb --target "$out"

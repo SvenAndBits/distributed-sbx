@@ -72,7 +72,11 @@ test('clean paired assets reach both guest architectures', async (t) => {
         options,
       )
       const image = join(images, `distributed-guest_linux_${arch}.img`)
-      for (const member of ['opencode-login/index.js', 'opencode-login/package.json']) {
+      for (const member of [
+        'opencode-login/index.js',
+        'opencode-login/package.json',
+        'opencode-login/THIRD_PARTY_NOTICES.txt',
+      ]) {
         const extracted = join(directory, `${arch}-${member.replace('/', '-')}`)
         await execute(
           'debugfs',
@@ -183,7 +187,11 @@ test('the finished guest image carries the readable guide and refuses missing, c
   assert.equal(builds, await readFile(new URL('docs/sandbox-builds.md', root), 'utf8'))
   guestReadableGuide(builds)
 
-  for (const name of ['opencode-login/index.js', 'opencode-login/package.json']) {
+  for (const name of [
+    'opencode-login/index.js',
+    'opencode-login/package.json',
+    'opencode-login/THIRD_PARTY_NOTICES.txt',
+  ]) {
     const extracted = join(directory, name.replace('/', '-'))
     await execute('debugfs', ['-R', `dump /share/distributed/${name} ${extracted}`, image], options)
     const plugins = process.env.PLUGIN_DIR ?? fileURLToPath(new URL('bin/share/distributed', root))
