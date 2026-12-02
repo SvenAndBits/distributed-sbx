@@ -1,8 +1,9 @@
 # Individual Contributor Licence Agreement
 
-Version 1. This agreement is written for distributed-sbx. Its structure follows the Apache Software
-Foundation Individual Contributor License Agreement 2.2; the clause on outbound licences follows the
-Harmony Individual Contributor Licence Agreement ("any licence" option). It is not a copy of either.
+Version 1, effective 2026-12-02. This agreement is written for distributed-sbx. Its structure
+follows the Apache Software Foundation Individual Contributor License Agreement 2.2; the clause on
+outbound licences follows the Harmony Individual Contributor Licence Agreement ("any licence"
+option). It is not a copy of either.
 
 This agreement is a licence. You keep the copyright in your Contributions.
 
@@ -78,5 +79,6 @@ I have read the CLA Document and I hereby sign the CLA
 ```
 
 The signature is recorded with Your GitHub account name and ID, the pull request number, the
-comment's ID, text and time, the version of this agreement and the Git object ID of its text.
-Questions about this agreement go to y1un4ap5j@mozmail.com.
+comment's ID, text, creation time and last edit time, the version of this agreement and the Git
+object ID of its text. A comment signs at its last edit time, which must be on or after the date
+this version takes effect. Questions about this agreement go to y1un4ap5j@mozmail.com.

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
+  agreementEffective,
   agreementSha256,
   agreementVersion,
   commentBody,
@@ -33,14 +34,17 @@ const signature = (user, version = agreementVersion) => ({
 })
 const ids = (users) => users.map((u) => u.id)
 
-test('CLA.md changes only together with agreementVersion and agreementSha256', () => {
+test('CLA.md changes only together with its version, date and SHA-256', () => {
   const text = readFileSync(new URL('../../CLA.md', import.meta.url))
   assert.equal(
     createHash('sha256').update(text).digest('hex'),
     agreementSha256,
-    'CLA.md changed: raise agreementVersion in check.mjs and update agreementSha256',
+    'CLA.md changed: raise agreementVersion, set agreementEffective and update agreementSha256',
   )
-  assert.ok(text.toString().includes(`\nVersion ${agreementVersion}.`))
+  assert.ok(
+    text.toString().includes(`\nVersion ${agreementVersion}, effective ${agreementEffective}.`),
+  )
+  assert.match(agreementEffective, /^\d{4}-\d{2}-\d{2}$/)
 })
 
 test('the pull request author signs, and their own commits need nothing else', () => {
@@ -139,12 +143,19 @@ test('a commit without a linked account fails, also in the owner pull request', 
   assert.deepEqual(result.unlinked, ['u1'])
 })
 
+const at = (created_at, updated_at = created_at) => ({ created_at, updated_at })
+
 test('an exact sentence by an account that has to sign records the comment', () => {
   const comments = [
-    { id: 10, user: bob, body: sentence, created_at: 't0' },
-    { id: 11, user: alice, body: `Sure. ${sentence}`, created_at: 't1' },
-    { id: 12, user: alice, body: `  ${sentence.toUpperCase()}\n`, created_at: 't2' },
-    { id: 13, user: alice, body: sentence, created_at: 't3' },
+    { id: 10, user: bob, body: sentence, ...at('2026-12-03T10:00:00Z') },
+    { id: 11, user: alice, body: `Sure. ${sentence}`, ...at('2026-12-03T11:00:00Z') },
+    {
+      id: 12,
+      user: alice,
+      body: `  ${sentence.toUpperCase()}\n`,
+      ...at('2026-12-03T12:00:00Z', '2026-12-03T12:30:00Z'),
+    },
+    { id: 13, user: alice, body: sentence, ...at('2026-12-03T13:00:00Z') },
   ]
   const signatures = newSignatures({
     comments,
@@ -159,11 +170,40 @@ test('an exact sentence by an account that has to sign records the comment', () 
       pullRequest: 3,
       commentId: 12,
       commentBody: `  ${sentence.toUpperCase()}\n`,
-      signedAt: 't2',
+      commentCreatedAt: '2026-12-03T12:00:00Z',
+      commentUpdatedAt: '2026-12-03T12:30:00Z',
+      signedAt: '2026-12-03T12:30:00Z',
       agreementVersion,
       agreementBlob: 'blob1',
     },
   ])
+})
+
+test('a version-1 comment does not sign version 2', () => {
+  const comments = [{ id: 20, user: alice, body: sentence, ...at('2027-03-01T09:00:00Z') }]
+  const missing = [{ id: 7, login: 'alice' }]
+  const version2 = '2027-06-01'
+  assert.deepEqual(newSignatures({ comments, missing, pullRequest: 3, effective: version2 }), [])
+  assert.equal(
+    newSignatures({ comments, missing, pullRequest: 3, effective: '2027-03-01' }).length,
+    1,
+  )
+})
+
+test('an edited comment signs at its last edit, which must be on or after the date', () => {
+  const missing = [{ id: 7, login: 'alice' }]
+  const edited = [
+    { id: 21, user: alice, body: sentence, ...at('2027-03-01T09:00:00Z', '2027-07-01T09:00:00Z') },
+  ]
+  const [signed] = newSignatures({
+    comments: edited,
+    missing,
+    pullRequest: 3,
+    effective: '2027-06-01',
+  })
+  assert.equal(signed.signedAt, '2027-07-01T09:00:00Z')
+  assert.equal(signed.commentCreatedAt, '2027-03-01T09:00:00Z')
+  assert.equal(signed.commentUpdatedAt, '2027-07-01T09:00:00Z')
 })
 
 test('the comment names the sentence, the accounts, the commits and co-authors', () => {
@@ -183,7 +223,15 @@ test('the comment names the sentence, the accounts, the commits and co-authors',
 })
 
 // A GitHub API with the calls run() makes, over in-memory state.
-function fakeGitHub({ pull, commits, comments = [], branch = true, file, conflicts = 0 }) {
+function fakeGitHub({
+  pull,
+  commits,
+  comments = [],
+  branch = true,
+  file,
+  conflicts = 0,
+  conflictStatus = 409,
+}) {
   const state = {
     branch,
     file,
@@ -238,8 +286,10 @@ function fakeGitHub({ pull, commits, comments = [], branch = true, file, conflic
           state.writes++
           if (state.conflicts > 0) {
             state.conflicts--
+            // The other run's write: it changed the file, or created it.
+            state.file ??= { signatures: [] }
             state.fileSha = `file-moved-${state.conflicts}`
-            throw status(409)
+            throw status(conflictStatus)
           }
           assert.equal(sha, state.fileSha)
           state.file = JSON.parse(Buffer.from(content, 'base64').toString())
@@ -278,7 +328,13 @@ const context = (number) => ({
 })
 const core = { info() {}, notice() {} }
 const pullOf = (user, head) => ({ user, head: { sha: head }, base: { sha: 'base' } })
-const signing = { id: 50, user: alice, body: sentence, created_at: '2026-12-02T10:00:00Z' }
+const signing = {
+  id: 50,
+  user: alice,
+  body: sentence,
+  created_at: '2026-12-02T10:00:00Z',
+  updated_at: '2026-12-02T10:00:00Z',
+}
 
 test('run: a missing branch is created with the first signature', async () => {
   const { github, state } = fakeGitHub({
@@ -317,6 +373,20 @@ test('run: a conflicting write is read and written again', async () => {
   await run({ github, context: context(3), core })
   assert.equal(state.writes, 3)
   assert.deepEqual(ids(state.file.signatures), [bob.id, alice.id])
+})
+
+test('run: two runs creating the file at once: the 422 is read and written again', async () => {
+  const { github, state } = fakeGitHub({
+    pull: pullOf(alice, 'h1'),
+    commits: [commit('h1', alice)],
+    comments: [signing],
+    conflicts: 1,
+    conflictStatus: 422,
+  })
+  await run({ github, context: context(3), core })
+  assert.equal(state.writes, 2)
+  assert.deepEqual(ids(state.file.signatures), [alice.id])
+  assert.equal(state.statuses.at(-1).state, 'success')
 })
 
 test('run: an unsigned author fails on the evaluated head and gets one comment', async () => {

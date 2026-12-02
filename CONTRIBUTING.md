@@ -23,10 +23,10 @@ GitHub attributes a commit to the account that owns its author email, which anyo
 commit. The check therefore anchors on the pull request's author:
 
 - Your own commits are covered by your signature.
-- A commit attributed to another account counts once that account has signed; as the pull request
-  author, you vouch for it with your own signature as well.
-- A commit attributed to the repository owner or a bot in your pull request counts only when GitHub
-  shows it as verified.
+- A commit attributed to another account counts once that account has signed.
+- A commit attributed to the repository owner or a bot in your pull request needs a signature GitHub
+  shows as verified.
+- In every case, you have signed as the pull request author and vouch for every commit in it.
 - A commit whose author email is not linked to any GitHub account fails.
 - Co-authors in `Co-authored-by:` trailers cannot be verified, and you vouch for them. A co-author
   who wants to be recorded signs by posting the same comment.

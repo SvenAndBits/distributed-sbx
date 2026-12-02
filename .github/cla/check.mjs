@@ -3,11 +3,14 @@
 // branch, never from the pull request.
 
 export const sentence = 'I have read the CLA Document and I hereby sign the CLA'
-// The version of CLA.md and the SHA-256 of its text. check.test.mjs fails when
-// CLA.md changes and these do not: a new text is a new version, and only
-// signatures of the current version count.
+// The version of CLA.md, the date it takes effect and the SHA-256 of its text.
+// CLA.md states the version and the date; check.test.mjs fails when CLA.md
+// changes and these do not. A new text is a new version with a new date: only
+// signatures of the current version count, and only comments made or last
+// edited on or after its date sign it.
 export const agreementVersion = 1
-export const agreementSha256 = 'f8068db8745b117d1017f166ab5403924554c66f3feda266d8dafaca378a073b'
+export const agreementEffective = '2026-12-02'
+export const agreementSha256 = 'afaf3a76e13dddb5cf8b0bd4792ac086dbe9bb7bb8f728298a35e3b4a9c581d4'
 export const statusContext = 'CLA'
 export const signaturesBranch = 'cla-signatures'
 export const signaturesPath = 'signatures/cla.json'
@@ -29,9 +32,14 @@ const exempt = (user, ownerId) => user.id === ownerId || user.type === 'Bot'
 //   account.
 // - A commit attributed to the pull request author is covered by that.
 // - A commit attributed to the owner or a Bot in someone else's pull request
-//   counts only when GitHub verified its signature.
+//   counts only when GitHub shows its signature as verified. GitHub verifies
+//   the signature against the committer, not the author, so this refuses
+//   unsigned commits that only carry such an email; it does not prove who
+//   wrote the commit.
 // - A commit attributed to any other account counts when that account has
-//   signed; the pull request author has signed too and vouches for it.
+//   signed.
+// - In every case the pull request author has signed, unless exempt, and
+//   vouches for every commit in the pull request.
 // - A commit with no linked account cannot be attributed and fails.
 export function evaluate({ pullAuthor, commits, ownerId, signatures }) {
   const signed = new Set(
@@ -58,21 +66,32 @@ export function evaluate({ pullAuthor, commits, ownerId, signatures }) {
 }
 
 // Signatures to record: comments that are exactly the sentence (trimmed,
-// case-insensitive) by an account in `missing`, the first comment per account.
-export function newSignatures({ comments, missing, pullRequest, agreementBlob }) {
+// case-insensitive) by an account in `missing`, made or last edited on or after
+// the date the agreement version takes effect; the first comment per account.
+// An edited comment signs at the time of its last edit, `updated_at`.
+export function newSignatures({
+  comments,
+  missing,
+  pullRequest,
+  agreementBlob,
+  effective = agreementEffective,
+}) {
   const wanted = new Set(missing.map((m) => m.id))
   const found = new Map()
   for (const comment of comments) {
     const id = comment.user?.id
     if (!wanted.has(id) || found.has(id)) continue
     if (comment.body.trim().toLowerCase() !== sentence.toLowerCase()) continue
+    if (Date.parse(comment.updated_at) < Date.parse(effective)) continue
     found.set(id, {
       login: comment.user.login,
       id,
       pullRequest,
       commentId: comment.id,
       commentBody: comment.body,
-      signedAt: comment.created_at,
+      commentCreatedAt: comment.created_at,
+      commentUpdatedAt: comment.updated_at,
+      signedAt: comment.updated_at,
       agreementVersion,
       agreementBlob,
     })
@@ -189,9 +208,9 @@ async function recordSignatures(github, repo, additions) {
       }
       return
     } catch (error) {
-      // Another run wrote the file (409) or created the branch (422) since it
-      // was read: read it again.
-      const conflict = branch ? error.status === 409 : error.status === 422
+      // Another run changed the file (409), created it (422 with no sha) or
+      // created the branch (422) since it was read: read it again.
+      const conflict = error.status === 409 || (error.status === 422 && sha === undefined)
       if (!conflict || attempt === writeAttempts) throw error
     }
   }
