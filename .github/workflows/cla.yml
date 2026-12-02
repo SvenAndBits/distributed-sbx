@@ -1,0 +1,61 @@
+name: CLA
+
+# Checks that a pull request is covered by CLA.md: its author and every commit
+# have signed, with a signature file on the default branch and commits whose
+# signatures GitHub verified; a pull request that adds a signature file is
+# checked as a signature
+# (docs/idl/0117-sign-the-contributor-agreement-by-pull-request-with-a-signed-commit.md).
+# The rules are in .github/cla/check.mjs.
+# The result is the commit status `CLA` on the pull request's head commit.
+# Branch protection requires that status, not this job.
+#
+# Editing the pull request's title or description (`edited`) runs the check
+# again, so a contributor whose signing pull request was merged can re-run it
+# without write access. When a signing pull request is merged (`closed`), the
+# run stores its evidence on the cla-signatures branch; nothing else is stored.
+#
+# pull_request_target runs with a write token, also for pull requests from
+# forks. The job therefore never checks out or runs code from the pull request:
+# it checks out only .github/cla from the default branch and reads commits and
+# files through the API.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, edited, closed]
+
+permissions: {}
+
+jobs:
+  cla:
+    # Only pull requests into the default branch: `edited` also fires when the
+    # base branch changes. Of closed pull requests, only merged ones.
+    if: >-
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      (github.event.action != 'closed' || github.event.pull_request.merged)
+    # Runs of one pull request one at a time, so their evidence writes and
+    # comment updates do not race. A newer run can replace a pending one;
+    # nothing is lost by that, because every run reads the head afresh.
+    concurrency:
+      group: cla-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Check out .github/cla; read CLA.md and signature files; create the
+      # cla-signatures branch and commit the evidence on it.
+      contents: write
+      # Read the pull request and its commits; post and update the comment.
+      pull-requests: write
+      # Set the CLA status on the head commit.
+      statuses: write
+    steps:
+      # The default branch, never the pull request's ref.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/cla
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { run } = await import('${{ github.workspace }}/.github/cla/check.mjs')
+            await run({ github, context, core })

@@ -12,7 +12,7 @@ class DistributedNode < Formula
   desc "Run sandboxed topics in microVMs, driven from a hub elsewhere"
   homepage "https://github.com/SvenAndBits/distributed-sbx"
   version "@VERSION@"
-  license :cannot_represent
+  license "AGPL-3.0-only"
 
   # Apple Silicon only: a node runs every topic in a microVM, and the sandbox
   # runtime has no Intel macOS build.

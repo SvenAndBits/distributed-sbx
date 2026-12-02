@@ -84,6 +84,69 @@ the image names all point there.
 The sandbox runtime comes from the public `gitii-labs/microsandbox` release that
 `setup/microsandbox.go` pins, and its Go SDK from the public module proxy; neither needs a token.
 
+### The contributor agreement check
+
+`.github/workflows/cla.yml` sets the commit status `CLA` on every pull request into the default
+branch ([CONTRIBUTING.md](../CONTRIBUTING.md)). `pull_request_target` runs the workflow file of the
+pull request's base branch, so the job runs only when the base is the default branch; a pull request
+into another branch gets no `CLA` status. Code from such a branch reaches `main` only through a pull
+request into `main`, which is checked; when the owner opens it, the owner is exempt and vouches for
+its commits.
+
+Signature files live in `.github/cla/signatures/` on the default branch. When a signing pull request
+is merged, the workflow stores its evidence as one file per signing commit on the `cla-signatures`
+branch, which it creates with the first one; that branch must stay without rules and outside every
+ruleset, because the workflow's token commits to it. A signature file counts only with matching
+evidence.
+
+If the evidence write fails after a merge, the run on the `closed` event fails. Re-run the failed
+job from the Actions tab: it reads the merged pull request again and writes the evidence, once per
+commit. Recovery this way is impossible when the signed commit no longer verifies (the key was
+removed from the account before GitHub stored the verification record), when the contributor's
+account was renamed or deleted, or when the default branch's check or `CLA.md` changed since the
+merge. Then the contributor opens a new signing pull request that replaces the signature file. A
+merged signing pull request that fails the check is not recorded either: the run fails and comments
+on the pull request that a new signing pull request is needed.
+
+`.github/CODEOWNERS` names the owner as code owner of everything under `.github/` (every workflow,
+the check, the signature files, the ruleset and the `CODEOWNERS` file itself), `CLA.md` and
+`LICENSE`, and of nothing else. Any workflow can set a commit status, so a workflow added in a pull
+request could set `CLA` itself; code owner review of `.github/` covers that. GitHub requests the
+owner's review on every pull request that changes these paths. It blocks a merge only under a rule
+that requires review from code owners, which rulesets provide.
+
+The `CLA` status binds outside contributors. Anyone with write access to the repository is trusted:
+they can push to `cla-signatures`, push branches that run workflows of their own and set statuses.
+Write access is therefore given only to people who have signed and are trusted.
+
+Rulesets are not available for this repository while it is private on its current plan (the API
+answers 403), so today the `CLA` status and the code owner review inform but do not block a merge.
+`.github/rulesets/main.json` defines the ruleset for the default branch, to be applied once the
+repository is public:
+
+```
+gh api --method POST repos/SvenAndBits/distributed-sbx/rulesets --input .github/rulesets/main.json
+```
+
+The same file can be imported under **Settings → Rules → Rulesets → New ruleset → Import a
+ruleset**. It requires a pull request with review from code owners and squash merges only, the
+status `CLA` from the GitHub Actions app, and forbids force pushes and deleting the branch. A test
+in `.github/cla/check.test.mjs` keeps the required status equal to the one the workflow sets.
+
+Who the ruleset blocks:
+
+- The owner is the only code owner and cannot approve their own pull request. The ruleset lets the
+  repository admin role bypass it (`RepositoryRole` with ID 5, the ID GitHub uses for the admin
+  role; the REST documentation does not list it, so check the bypass list in the settings after
+  applying).
+- The release workflow pushes the release commit straight to `main` with the workflow token, which
+  the ruleset refuses: a push is not a pull request and carries no `CLA` status. The ruleset has no
+  bypass for it, so a release fails at that push until the owner decides how releases reach `main`.
+
+GitHub's "Require signed commits" rule is not part of the ruleset. Added later, it also applies to
+the release workflow's push to `main`, whose release commit the workflow makes with `git` and does
+not sign, and to the squash commits GitHub creates, which GitHub signs.
+
 ## Versioning
 
 **Versioned manifests.** `web/package.json`, `app/package.json` and the Claude Code plugin's
@@ -131,10 +194,12 @@ version another run already published is never pushed again. To publish a rebuil
 ## Licences and source of the images
 
 Both images carry the labels `org.opencontainers.image.source`, the repository, and
-`org.opencontainers.image.licenses`, the licence of distributed-sbx's own software in the image.
-Everything else in them keeps its own licence: the Go modules linked into hubd are listed with their
-licence texts in `/usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES`, and each Debian package's
-licence is in `/usr/share/doc/<package>/copyright`.
+`org.opencontainers.image.licenses`, `AGPL-3.0-only`, the licence of distributed-sbx's own software
+in the image, whose text is `/usr/share/doc/distributed-hubd/LICENSE` in the hubd image and
+`/etc/distributed-sandbox/LICENSE` in the sandbox image. Everything else in them keeps its own
+licence: the Go modules linked into hubd are listed with their licence texts in
+`/usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES`, and each Debian package's licence is in
+`/usr/share/doc/<package>/copyright`.
 
 The build records every installed Debian package, one per line with tabs between the package, its
 version, its source package and the source version: `/usr/share/doc/distributed-hubd/packages` in

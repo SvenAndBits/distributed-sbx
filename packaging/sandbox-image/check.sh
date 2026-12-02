@@ -83,6 +83,11 @@ notice() {
 notice 'glab 1.128.0'
 notice 'docker-buildx 0.38.2'
 notice 'nushell 0.116.1'
+# The licence of distributed-sbx's own files, beside the notices.
+if ! grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' /etc/distributed-sandbox/LICENSE 2>/dev/null; then
+  echo '/etc/distributed-sandbox/LICENSE is not the AGPL-3.0 text' >&2
+  exit 1
+fi
 # The image's prompt: the file is there, starship 1.22 renders it without a
 # warning (a missing file is silently the stock prompt, so the file is asked
 # for by name), and a login shell of each kind draws it on a real PTY —
@@ -205,4 +210,5 @@ ROOT_CHECK
 # The licence and source labels (README.md, Licences and source).
 test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.source"}}' "$candidate")" = \
   https://github.com/SvenAndBits/distributed-sbx
-test -n "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$candidate")"
+test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$candidate")" = \
+  AGPL-3.0-only

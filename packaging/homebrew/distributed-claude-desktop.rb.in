@@ -11,7 +11,7 @@ class DistributedClaudeDesktop < Formula
   desc "List the hub's topics as SSH hosts in Claude Desktop"
   homepage "https://github.com/SvenAndBits/distributed-sbx"
   version "@VERSION@"
-  license :cannot_represent
+  license "AGPL-3.0-only"
 
   depends_on macos: :tahoe
 

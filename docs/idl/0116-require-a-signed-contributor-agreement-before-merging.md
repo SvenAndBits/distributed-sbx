@@ -1,6 +1,7 @@
 # Require a signed contributor agreement before merging
 
-Status: accepted 2026-12-01
+Status: superseded by
+[IDL 0117](0117-sign-the-contributor-agreement-by-pull-request-with-a-signed-commit.md) 2026-12-02
 
 ## The Problem
 
