@@ -44,7 +44,7 @@ permissions: {}
 jobs:
   # The release fails here, before anything is built, when RELEASE_PUSH_TOKEN
   # is missing or cannot push. Its own job: RELEASE_PUSH_TOKEN never shares a
-  # job with code from the repository or from third-party actions.
+  # job with prepare's build code.
   check-push-token:
     # A release is cut from `main` and nowhere else.
     if: github.ref == 'refs/heads/main'
@@ -187,10 +187,10 @@ jobs:
           overwrite: true
 
   # Pushes the release commit and its tag to `main` with RELEASE_PUSH_TOKEN, on
-  # a fresh runner that runs nothing from the repository or from third-party
-  # actions other than checkout and download-artifact, so no code that ran in
-  # prepare can reach the token. The ruleset on `main` refuses the workflow's
-  # own token (docs/releasing.md).
+  # a fresh runner. It runs only actions/checkout, actions/download-artifact
+  # and check-release-commit.sh from the dispatched commit, so no code that ran
+  # in prepare can reach the token. The ruleset on `main` refuses the
+  # workflow's own token (docs/releasing.md).
   push:
     needs: prepare
     runs-on: ubuntu-24.04
@@ -212,16 +212,17 @@ jobs:
           name: bundle-release-commit
           path: ${{ runner.temp }}/release-bundle
 
-      # Only a release commit is pushed: one commit on the dispatched commit,
-      # tagged vVERSION, changing only what knope.toml's prepare-release
-      # changes. Go files and go.mod change only on a new major
-      # (packaging/release/prepare-go-major.sh).
+      # Only a release commit is pushed. The bundle must hold the commit and
+      # its tag and nothing else; check-release-commit.sh then checks their
+      # content. The script is taken from the checkout of the dispatched
+      # commit, which is already on `main`, not from the bundle.
       - name: Check the release commit
         run: |
           set -euo pipefail
           bundle="$RUNNER_TEMP/release-bundle/release.bundle"
           fail() { echo "The release bundle is refused: $*" >&2; exit 1; }
 
+          # Checked before $TAG is used in a refspec.
           [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || fail "'$VERSION' is not a version"
           [ "$TAG" = "v$VERSION" ] || fail "tag '$TAG' is not v$VERSION"
           git bundle verify --quiet "$bundle"
@@ -230,22 +231,9 @@ jobs:
           [ "$refs" = "HEAD refs/tags/$TAG" ] || fail "it holds '$refs', expected HEAD and refs/tags/$TAG"
           commit="$(git bundle list-heads "$bundle" HEAD | cut -d' ' -f1)"
           git fetch --quiet --no-tags "$bundle" "refs/tags/$TAG:refs/tags/$TAG"
-
-          [ "$(git for-each-ref --format='%(objecttype) %(tag)' "refs/tags/$TAG")" = "tag $TAG" ] \
-            || fail "refs/tags/$TAG is not an annotated tag named $TAG"
           [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$commit" ] || fail "$TAG does not point at HEAD"
-          [ "$(git rev-list --parents -n 1 "$commit")" = "$commit $GITHUB_SHA" ] \
-            || fail "HEAD is not a single commit on $GITHUB_SHA"
 
-          while IFS=$'\t' read -r status path; do
-            case "$status $path" in
-              "M CHANGELOG.md" | "A CHANGELOG.md") ;;
-              "M web/package.json" | "M app/package.json" | "M plugins/distributed/.claude-plugin/plugin.json") ;;
-              "D .changeset/"*.md) ;;
-              "M go.mod" | "M "*.go) ;;
-              *) fail "the release commit changes '$path' ($status)" ;;
-            esac
-          done < <(git diff --no-renames --name-status "$GITHUB_SHA" "$commit")
+          packaging/release/check-release-commit.sh "$GITHUB_SHA" "$TAG" "$VERSION"
 
       # The only step of the job that sees RELEASE_PUSH_TOKEN. The token
       # reaches git through the environment of this one command, not through

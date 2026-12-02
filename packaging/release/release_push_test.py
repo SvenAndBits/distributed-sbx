@@ -1,15 +1,17 @@
-"""RELEASE_PUSH_TOKEN stays in the two release jobs that run no repository or third-party build code.
+"""RELEASE_PUSH_TOKEN stays in the two release jobs that run no build code.
 
 The ruleset on `main` (.github/rulesets/main.json) refuses the workflow's own
 token, so the release commit is pushed with a dedicated secret
 (docs/releasing.md). `check-push-token` checks it before anything is built;
 `prepare` builds the release commit without it and hands it on as a bundle;
-`push` checks the bundle and pushes it. The workflow is parsed with Ruby's
+`push` checks the bundle with check-release-commit.sh from the dispatched
+commit and pushes it. The workflow is parsed with Ruby's
 standard YAML library, which devbox provides; Python has no YAML parser here.
 """
 
 import json
 from pathlib import Path
+import tomllib
 import re
 import subprocess
 import unittest
@@ -21,6 +23,9 @@ TOKEN_JOBS = {"check-push-token", "push"}
 ALLOWED_ACTIONS = {"actions/checkout", "actions/download-artifact"}
 # A program or script that is not part of the runner image's git and shell.
 BUILD_CODE = re.compile(r"(packaging/|\./|\.sh\b|\bmake\b|\bdevbox\b|\bpnpm\b|\bnpm\b|\bnpx\b|\bknope\b|\bgh\b)")
+# The one repository script a token job runs, from its checkout of the
+# dispatched commit.
+CHECK_SCRIPT = 'packaging/release/check-release-commit.sh "$GITHUB_SHA" "$TAG" "$VERSION"'
 TO_JSON = "require 'yaml'; require 'json'; puts JSON.generate(YAML.safe_load_file(ARGV[0]))"
 
 
@@ -75,8 +80,13 @@ class ReleasePushTokenTests(unittest.TestCase):
                     self.assertRegex(ref, r"^[0-9a-f]{40}$", step["uses"])
                     if action == "actions/checkout":
                         self.assertIs(step["with"]["persist-credentials"], False, name)
+                        self.assertEqual(step["with"]["ref"], "${{ github.sha }}", name)
                 else:
-                    self.assertNotRegex(step["run"], BUILD_CODE, f"{name}: {step.get('name')}")
+                    run = step["run"]
+                    if (name, step.get("name")) == ("push", "Check the release commit"):
+                        self.assertEqual(run.count(CHECK_SCRIPT), 1)
+                        run = run.replace(CHECK_SCRIPT, "")
+                    self.assertNotRegex(run, BUILD_CODE, f"{name}: {step.get('name')}")
         self.assertFalse(any("uses" in step for step in self.steps("check-push-token")))
 
     def test_prepare_has_no_secret_and_reads_only(self):
@@ -101,11 +111,12 @@ class ReleasePushTokenTests(unittest.TestCase):
         for check in (
             'git bundle verify --quiet "$bundle"',
             '[ "$TAG" = "v$VERSION" ]',
+            '[ "$refs" = "HEAD refs/tags/$TAG" ]',
             '[ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$commit" ]',
-            '[ "$(git rev-list --parents -n 1 "$commit")" = "$commit $GITHUB_SHA" ]',
-            '*) fail "the release commit changes',
+            CHECK_SCRIPT,
         ):
             self.assertIn(check, verify)
+        self.assertLess(verify.index('[ "$TAG" = "v$VERSION" ]'), verify.index("git fetch"))
         push = self.step("push", "Push the release commit and tag")["run"]
         self.assertIn('GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"', push)
         self.assertIn("git push --atomic --no-verify", push)
@@ -121,6 +132,14 @@ class ReleasePushTokenTests(unittest.TestCase):
             with self.subTest(job=name):
                 self.assertIn("push", needs(job))
                 self.assertIn("prepare", needs(job))
+
+    def test_the_check_script_knows_every_versioned_file(self):
+        knope = tomllib.loads((ROOT / "knope.toml").read_text())
+        versioned = [entry if isinstance(entry, str) else entry["path"] for entry in knope["package"]["versioned_files"]]
+        script = (ROOT / "packaging/release/check-release-commit.sh").read_text()
+        match = re.search(r"^manifests=\((.*)\)$", script, re.MULTILINE)
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1).split(), versioned)
 
 
 if __name__ == "__main__":

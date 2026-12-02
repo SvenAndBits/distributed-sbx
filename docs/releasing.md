@@ -172,8 +172,9 @@ creates under **Settings → Developer settings → Personal access tokens → F
 
 Store it as the repository secret `RELEASE_PUSH_TOKEN`.
 
-Two jobs receive the secret, and each runs nothing from the repository and no third-party action
-besides `actions/checkout` and `actions/download-artifact`:
+Two jobs receive the secret. `check-push-token` runs only the runner's `git`; `push` runs only
+`actions/checkout`, `actions/download-artifact` and `packaging/release/check-release-commit.sh` from
+its checkout of the dispatched commit, which is already on `main`:
 
 - `check-push-token` runs first and fails the release before anything is built when the secret is
   missing or Git cannot push with it. The check is a dry-run push to a branch name that does not
@@ -181,18 +182,28 @@ besides `actions/checkout` and `actions/download-artifact`:
   or changed. It fails for a missing, expired or revoked token and for one without access to the
   repository. That GitHub also refuses the dry run for a token with read access only is observed
   behaviour that GitHub does not document.
-- `push` downloads the bundle `prepare` built and checks it: one commit whose only parent is the
-  dispatched commit, an annotated tag `vX.Y.Z` on it for the version `prepare` computed, and changes
-  only to `CHANGELOG.md`, the versioned manifests, deleted change files and, on a new major,
-  `go.mod` and Go files. Then it pushes the commit to `main` and the tag in one atomic, unforced
-  push.
+- `push` downloads the bundle `prepare` built, requires it to hold only the release commit and its
+  tag, and runs `check-release-commit.sh` on them. The script accepts one commit whose only parent
+  is the dispatched commit, with the subject `chore: release vX.Y.Z`, tagged `vX.Y.Z` with the
+  message `vX.Y.Z` for the version `prepare` computed, and with these changes only:
+  - each versioned manifest of `knope.toml`: its `"version"` line, to `X.Y.Z`;
+  - `CHANGELOG.md`: added lines;
+  - `.changeset/*.md`: deleted;
+  - `go.mod` and Go files: only when `X` is above the major of the module path, and then each
+    changed line only with the module path rewritten to the new major
+    (`packaging/release/prepare-go-major.sh`).
+
+  No file changes mode and no other file is added, changed or removed. The lines added to
+  `CHANGELOG.md` are free text and pass unchecked. Then the job pushes the commit to `main` and the
+  tag in one atomic, unforced push.
 
 `prepare` never sees the secret. It runs devbox, the web package's install scripts and knope, and
 any of those could otherwise reach a secret of a later step in the same job through `$GITHUB_ENV`,
 `$GITHUB_PATH`, the git configuration and its hooks, or a process left running. The checkouts do not
 persist the workflow token in `.git/config` (`persist-credentials: false`), and the push hands the
 token to the one `git push` through `GIT_CONFIG_*` environment variables.
-`packaging/release/release_push_test.py` keeps these properties.
+`packaging/release/release_push_test.py` and `packaging/release/check-release-commit_test.sh` keep
+these properties.
 
 Why this token passes the ruleset: a ruleset's bypass list can name repository roles, teams, GitHub
 Apps, Dependabot, deploy keys and, on repository rulesets, individual users
