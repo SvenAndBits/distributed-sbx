@@ -13,7 +13,7 @@ export const signaturesBranch = 'cla-signatures'
 export const signaturesPath = 'signatures/cla.json'
 // The account the workflow token comments as.
 export const commenter = 'github-actions[bot]'
-// The pulls commits API lists at most this many commits of a pull request.
+// The compare API lists at most this many commits without pagination.
 export const commitListLimit = 250
 // Attempts to write the signatures file when another run changed it meanwhile.
 const writeAttempts = 3
@@ -204,20 +204,17 @@ export async function run({ github, context, core }) {
   const number = context.payload.pull_request?.number ?? context.payload.issue.number
   const agreementUrl = `https://github.com/${repo.owner}/${repo.repo}/blob/${defaultBranch}/CLA.md`
 
-  // The head commit this run evaluates and reports on. A push after this read
-  // starts a newer run, which reports on the newer head.
+  // The head commit this run evaluates and reports on: the commits are those
+  // of this SHA, and the status goes to this SHA. A push after this read starts
+  // a newer run, which reports on the newer head.
   const { data: pull } = await github.rest.pulls.get({ ...repo, pull_number: number })
   const headSha = pull.head.sha
-  const commits = await github.paginate(github.rest.pulls.listCommits, {
+  const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
     ...repo,
-    pull_number: number,
-    per_page: 100,
+    basehead: `${pull.base.sha}...${headSha}`,
   })
-  const tooManyCommits = pull.commits > commitListLimit
-  if (!tooManyCommits && commits.at(-1)?.sha !== headSha) {
-    core.notice(`The head of pull request ${number} moved past ${headSha}; the newer run reports.`)
-    return
-  }
+  const commits = comparison.commits
+  const tooManyCommits = comparison.total_commits > commits.length
 
   let { signatures } = await readSignatures(github, repo)
   let result = evaluate({ pullAuthor: pull.user, commits, ownerId, signatures })

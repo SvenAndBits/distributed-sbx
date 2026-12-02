@@ -200,7 +200,6 @@ function fakeGitHub({ pull, commits, comments = [], branch = true, file, conflic
     rest: {
       pulls: {
         get: async () => ({ data: pull }),
-        listCommits: async () => ({ data: commits }),
       },
       issues: {
         listComments: async () => ({ data: comments }),
@@ -247,6 +246,17 @@ function fakeGitHub({ pull, commits, comments = [], branch = true, file, conflic
           state.fileSha = `file-${state.writes}`
         },
         createCommitStatus: async (s) => state.statuses.push(s),
+        // The compare API: at most 250 commits, the total beside them. A head
+        // that moved later has more commits than the SHA asked for.
+        compareCommitsWithBasehead: async ({ basehead }) => {
+          state.compared = basehead
+          const head = basehead.split('...')[1]
+          const end = commits.findIndex((c) => c.sha === head)
+          const listed = commits.slice(0, end + 1)
+          return {
+            data: { commits: listed.slice(0, 250), total_commits: listed.length },
+          }
+        },
       },
     },
   }
@@ -267,12 +277,12 @@ const context = (number) => ({
   },
 })
 const core = { info() {}, notice() {} }
-const pullOf = (user, head, count) => ({ user, head: { sha: head }, commits: count })
+const pullOf = (user, head) => ({ user, head: { sha: head }, base: { sha: 'base' } })
 const signing = { id: 50, user: alice, body: sentence, created_at: '2026-12-02T10:00:00Z' }
 
 test('run: a missing branch is created with the first signature', async () => {
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1', 1),
+    pull: pullOf(alice, 'h1'),
     commits: [commit('h1', alice)],
     comments: [signing],
     branch: false,
@@ -286,7 +296,7 @@ test('run: a missing branch is created with the first signature', async () => {
 
 test('run: a missing file on an existing branch is created', async () => {
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1', 1),
+    pull: pullOf(alice, 'h1'),
     commits: [commit('h1', alice)],
     comments: [signing],
   })
@@ -298,7 +308,7 @@ test('run: a missing file on an existing branch is created', async () => {
 
 test('run: a conflicting write is read and written again', async () => {
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1', 1),
+    pull: pullOf(alice, 'h1'),
     commits: [commit('h1', alice)],
     comments: [signing],
     file: { signatures: [signature(bob)] },
@@ -311,7 +321,7 @@ test('run: a conflicting write is read and written again', async () => {
 
 test('run: an unsigned author fails on the evaluated head and gets one comment', async () => {
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h2', 2),
+    pull: pullOf(alice, 'h2'),
     commits: [commit('h1', alice), commit('h2', alice)],
   })
   await run({ github, context: context(3), core })
@@ -325,7 +335,7 @@ test('run: an unsigned author fails on the evaluated head and gets one comment',
 
 test('run: the existing comment of the workflow account is updated, not another one', async () => {
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1', 1),
+    pull: pullOf(alice, 'h1'),
     commits: [commit('h1', alice)],
     comments: [
       { id: 60, user: { ...bot, login: 'other[bot]' }, body: '<!-- cla-check --> fake' },
@@ -343,9 +353,9 @@ test('run: the existing comment of the workflow account is updated, not another 
 })
 
 test('run: more than 250 commits fail on the head', async () => {
-  const commits = Array.from({ length: 250 }, (_, i) => commit(`c${i}`, alice))
+  const commits = Array.from({ length: 301 }, (_, i) => commit(`c${i}`, alice))
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'c300', 301),
+    pull: pullOf(alice, 'c300'),
     commits,
     file: { signatures: [signature(alice)] },
   })
@@ -356,12 +366,16 @@ test('run: more than 250 commits fail on the head', async () => {
   assert.match(state.created[0], /more than 250 commits/)
 })
 
-test('run: a head that moved after it was read gets no status from this run', async () => {
+test('run: a head that moved after it was read is not evaluated or reported here', async () => {
   const { github, state } = fakeGitHub({
-    pull: pullOf(alice, 'h1', 1),
-    commits: [commit('h1', alice), commit('h2', alice)],
+    pull: pullOf(alice, 'h1'),
+    commits: [commit('h1', alice), commit('h2', null)],
     file: { signatures: [signature(alice)] },
   })
   await run({ github, context: context(3), core })
-  assert.deepEqual(state.statuses, [])
+  assert.equal(state.compared, 'base...h1')
+  assert.deepEqual(
+    state.statuses.map((s) => [s.sha, s.state]),
+    [['h1', 'success']],
+  )
 })
