@@ -56,6 +56,25 @@ describe('the embedded fonts', () => {
     }
   })
 
+  it('licenses every Nerd Fonts glyph set the Nerd Font faces carry', () => {
+    const { glyphLicences } = provenance
+    const text = readFileSync(join(import.meta.dirname, glyphLicences.file))
+    expect(createHash('sha256').update(text).digest('hex')).toBe(glyphLicences.sha256)
+    const licensed = glyphLicences.sources.map((source) => source.set)
+    const nerdFaces: { file: string; glyphSets?: string[] }[] = provenance.sources
+      .filter((source) => source.url.includes('/nerd-fonts/'))
+      .flatMap((source) => source.faces)
+    // Precondition: `make fonts` recorded the sets it found in each face.
+    expect(nerdFaces).toHaveLength(8)
+    for (const face of nerdFaces) {
+      const sets = face.glyphSets ?? []
+      expect(sets.length).toBeGreaterThan(0)
+      for (const set of sets) expect(licensed).toContain(set)
+    }
+    for (const source of glyphLicences.sources)
+      expect(text.toString('utf8')).toContain(`${source.set}\nLicense: ${source.licence}\n`)
+  })
+
   it('parsed a face list worth asserting on', () => {
     expect(faces.length).toBeGreaterThanOrEqual(10)
   })
@@ -118,6 +137,7 @@ describe('the embedded fonts', () => {
     'LICENSE-jetbrains-mono',
     'LICENSE-caskaydia-mono-nf',
     'LICENSE-mononoki-nerd-font',
+    'LICENSE-nerd-fonts-glyphs',
   ])('ships the licence %s beside the vendored faces', (licence) => {
     expect(existsSync(join(import.meta.dirname, licence))).toBe(true)
   })

@@ -59,6 +59,7 @@ stage() {
 	# tree carries: links, never copies.
 	ln -sf libkrunfw.so.5.6.1 "$dir/lib/libkrunfw.so.5"
 	ln -sf libkrunfw.so.5 "$dir/lib/libkrunfw.so"
+	cp "$root"/packaging/runtime-notices/* "$dir/"
 }
 
 refuses() {
@@ -190,6 +191,17 @@ if ! "$verify" "$tmp/originrunpath" "$host_arch" >/dev/null; then
 	exit 1
 fi
 
+# A tree without the kernel's licence text, and one whose source notice names
+# another release: either would ship a GPL kernel without the right notice.
+stage "$tmp/nogpl" "$pin" amd64
+rm "$tmp/nogpl/LICENSE-GPL-2.0-only"
+refuses "a runtime without the kernel's licence text" "$tmp/nogpl" amd64 'LICENSE-GPL-2.0-only is missing'
+
+stage "$tmp/othernotice" "$pin" amd64
+sed -i.bak 's/^Runtime release: .*/Runtime release: v0.0.0-gitii.0 (gitii-labs\/microsandbox commit 0000000000000000000000000000000000000000)/' \
+	"$tmp/othernotice/SOURCE"
+refuses "a runtime whose source notice names another release" "$tmp/othernotice" amd64 'SOURCE does not name the pinned runtime'
+
 # And the accepting half, so this is a check of something rather than a script
 # that refuses everything.
 stage "$tmp/good" "$pin" amd64
@@ -228,6 +240,7 @@ stage_darwin() {
 	install -m 0644 "$elf" "$dir/lib/libmicrosandbox_go_ffi.dylib"
 	install -m 0644 "$elf" "$dir/lib/libkrunfw.5.dylib"
 	ln -sf libkrunfw.5.dylib "$dir/lib/libkrunfw.dylib"
+	cp "$root"/packaging/runtime-notices/* "$dir/"
 }
 
 # An Intel runtime in the Apple Silicon tarball: it packages perfectly and dies

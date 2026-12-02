@@ -101,7 +101,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH="$arch" \
 plugins="${PLUGIN_DIR:-bin/share/distributed}"
 mkdir -p "$staging/share/distributed/opencode-login"
 chmod 0755 "$staging/share/distributed" "$staging/share/distributed/opencode-login"
-for file in opencode-login/index.js opencode-login/package.json; do
+for file in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do
 	if [ ! -f "$plugins/$file" ]; then
 		echo "Missing OpenCode bundle $plugins/$file; run make plugins." >&2
 		exit 1

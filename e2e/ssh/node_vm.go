@@ -113,7 +113,7 @@ func NewProductionSandbox(t *testing.T, ctx context.Context, hub *Hub, slug, pat
 	// The guest's OpenCode login plugin, one of Make's plugins-present
 	// prerequisites. Resolve each file to defend fixture provenance even when a
 	// share directory is a symlink.
-	for _, bundle := range []string{"index.js", "package.json"} {
+	for _, bundle := range []string{"index.js", "package.json", "THIRD_PARTY_NOTICES.txt"} {
 		file, err := filepath.EvalSymlinks(filepath.Join(share, vm.OpenCodeLoginDirectory, bundle))
 		if err != nil {
 			t.Fatalf("required checkout plugin %s: %v; build it with devbox run -- make plugins", bundle, err)
