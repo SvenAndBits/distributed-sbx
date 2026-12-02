@@ -50,6 +50,8 @@ git -C "$fixture" config user.email test@example.invalid
 printf 'module example.com/tool/v5\n\ngo 1.26.0\n' >"$fixture/go.mod"
 printf 'package main\n\nimport _ "example.com/tool/v5/internal/platform"\n' >"$fixture/cmd/main.go"
 printf '//go:build darwin\n\npackage platform\n\nimport _ "example.com/tool/v5/cmd"\n' >"$fixture/internal/platform/darwin.go"
+# Paths in string literals, which gomajor leaves alone: a package for `go run`.
+printf 'package main\n\nvar run = []string{"go", "run", "example.com/tool/v5/cmd", "example.com/tool/v5"}\n' >"$fixture/cmd/run.go"
 git -C "$fixture" add .
 git -C "$fixture" commit -qm fixture
 
@@ -58,6 +60,7 @@ GOMAJOR="$tmp/gomajor" "$root/packaging/release/prepare-go-major.sh" 6.0.0 "$fix
 grep -qx 'module example.com/tool/v6' "$fixture/go.mod"
 grep -qF '"example.com/tool/v6/internal/platform"' "$fixture/cmd/main.go"
 grep -qF '"example.com/tool/v6/cmd"' "$fixture/internal/platform/darwin.go"
+grep -qF '"go", "run", "example.com/tool/v6/cmd", "example.com/tool/v6"}' "$fixture/cmd/run.go"
 
 before=$(git -C "$fixture" diff)
 GOMAJOR="$tmp/gomajor" "$root/packaging/release/prepare-go-major.sh" 6.1.0 "$fixture"
@@ -83,6 +86,7 @@ git -C "$plain" config user.email test@example.invalid
 printf 'module example.com/plain\n\ngo 1.26.0\n' >"$plain/go.mod"
 printf 'package main\n\nimport _ "example.com/plain/internal/platform"\n' >"$plain/cmd/main.go"
 printf 'package platform\n' >"$plain/internal/platform/platform.go"
+printf 'package main\n\nconst src = `import "example.com/plain/internal/platform"`\n' >"$plain/cmd/src.go"
 git -C "$plain" add .
 git -C "$plain" commit -qm fixture
 
@@ -92,3 +96,8 @@ test -z "$(git -C "$plain" status --porcelain)"
 GOMAJOR="$tmp/gomajor" "$root/packaging/release/prepare-go-major.sh" 2.0.0 "$plain"
 grep -qx 'module example.com/plain/v2' "$plain/go.mod"
 grep -qF '"example.com/plain/v2/internal/platform"' "$plain/cmd/main.go"
+grep -qF '`import "example.com/plain/v2/internal/platform"`' "$plain/cmd/src.go"
+if git -C "$plain" grep -q 'v2/v2' -- '*.go'; then
+  echo 'prepare-go-major rewrote a path that already had the new major' >&2
+  exit 1
+fi

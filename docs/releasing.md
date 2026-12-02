@@ -186,16 +186,18 @@ its checkout of the dispatched commit, which is already on `main`:
   tag, and runs `check-release-commit.sh` on them. The script accepts one commit whose only parent
   is the dispatched commit, with the subject `chore: release vX.Y.Z`, tagged `vX.Y.Z` with the
   message `vX.Y.Z` for the version `prepare` computed, and with these changes only:
-  - each versioned manifest of `knope.toml`: its `"version"` line, to `X.Y.Z`;
+  - each versioned manifest of `knope.toml`: its `"version"` line, replaced in place, to `X.Y.Z`;
   - `CHANGELOG.md`: added lines;
   - `.changeset/*.md`: deleted;
   - `go.mod` and Go files: only when `X` is above the major of the module path, and then each
     changed line only with the module path rewritten to the new major
-    (`packaging/release/prepare-go-major.sh`).
+    (`packaging/release/prepare-go-major.sh`). The module line must name the new path, and no Go
+    file may still name the old path in quotes.
 
-  No file changes mode and no other file is added, changed or removed. The lines added to
-  `CHANGELOG.md` are free text and pass unchecked. Then the job pushes the commit to `main` and the
-  tag in one atomic, unforced push.
+  The version is `X.Y.Z` without a pre-release suffix, which `prepare-go-major.sh` refuses as well.
+  No changed file may contain a NUL byte, no file changes mode and no other file is added, changed
+  or removed. The lines added to `CHANGELOG.md` are free text and pass unchecked. Then the job
+  pushes the commit to `main` and the tag in one atomic, unforced push.
 
 `prepare` never sees the secret. It runs devbox, the web package's install scripts and knope, and
 any of those could otherwise reach a secret of a later step in the same job through `$GITHUB_ENV`,
@@ -268,10 +270,12 @@ do, run `knope prepare-release --dry-run` in a clone of `main`.
 guarding nothing, and `knope --validate` in `make lint` would then resolve the version from tags and
 fail in every shallow checkout. Instead `packaging/release/prepare-go-major.sh` runs during
 `prepare-release`: when the next major differs from the module path (a path without a `/vN` suffix
-is major 1), pinned `gomajor` rewrites `go.mod` and imports, and the script's own postconditions
-(new module line, no old path in any tracked Go file) decide validity, since `gomajor`'s exit codes
-are not reliable. See [The protocol contract](../ARCHITECTURE.md#the-protocol-contract) for when the
-path carries a major suffix.
+is major 1), pinned `gomajor` rewrites `go.mod` and imports, the script rewrites the old path in the
+remaining quoted strings of Go files (package paths for `go run`, Go source embedded in tests), and
+its own postconditions (new module line, no old path in any tracked Go file) decide validity, since
+`gomajor`'s exit codes are not reliable. See
+[The protocol contract](../ARCHITECTURE.md#the-protocol-contract) for when the path carries a major
+suffix.
 
 ## The sandbox image
 
