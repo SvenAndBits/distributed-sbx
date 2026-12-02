@@ -34,22 +34,52 @@ check() {
 	fi
 }
 
-files=(
-	app/package.json
-	web/package.json
-	daemon/sandbox/opencodelogin/package.json
-	plugins/distributed/.claude-plugin/plugin.json
-	.claude-plugin/marketplace.json
-	packaging/nfpm/node.yaml
-	packaging/nfpm/hubd.yaml
-	packaging/nfpm/doctor.yaml
-	packaging/homebrew/distributed-node.rb.in
-	packaging/homebrew/distributed-hubd.rb.in
-	packaging/homebrew/distributed-doctor.rb.in
-	packaging/homebrew/distributed-claude-desktop.rb.in
-	packaging/docker/hubd.Dockerfile
-	packaging/sandbox-image/Dockerfile
+# Every tracked metadata file of these kinds is checked unless it is excluded
+# below, so a new package, formula or image has to state the licence or be
+# excluded here on purpose.
+patterns=(
+	'package.json'
+	'*/package.json'
+	'*.claude-plugin/plugin.json'
+	'*.claude-plugin/marketplace.json'
+	'packaging/nfpm/*.yaml'
+	'packaging/homebrew/*.rb.in'
+	'Dockerfile'
+	'*Dockerfile'
 )
+excluded=(
+	# The cask of the desktop app: Homebrew casks have no licence field.
+	packaging/homebrew/distributed.rb.in
+	# This repository's own sandbox image for development topics, not shipped.
+	.distributed/Dockerfile
+	# The image the sandbox smoke test builds, not shipped.
+	packaging/smoke-image/Dockerfile
+	# Test fixtures. Files under any testdata/ directory are skipped as well.
+	daemon/sandbox/projectimage/testdata/composition/Dockerfile
+)
+files=()
+while IFS= read -r file; do
+	case "$file" in */node_modules/* | */testdata/*) continue ;; esac
+	skip=0
+	for x in "${excluded[@]}"; do [ "$file" = "$x" ] && skip=1; done
+	[ "$skip" = 1 ] || files+=("$file")
+done < <(git -C "$root" ls-files -- "${patterns[@]}")
+# An exclusion that no longer matches a tracked file is stale.
+for x in "${excluded[@]}"; do
+	git -C "$root" ls-files --error-unmatch -- "$x" >/dev/null 2>&1 || {
+		echo "licence_test.sh: excluded file $x is not tracked; remove the exclusion" >&2
+		exit 1
+	}
+done
+# Precondition: the listing found the files the release ships.
+for required in app/package.json packaging/nfpm/node.yaml packaging/docker/hubd.Dockerfile; do
+	case " ${files[*]} " in *" $required "*) ;; *)
+		echo "licence_test.sh: $required is missing from the checked files" >&2
+		exit 1
+		;;
+	esac
+done
+
 failed=0
 for file in "${files[@]}"; do
 	check "$root/$file" || failed=1
