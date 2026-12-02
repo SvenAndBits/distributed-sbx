@@ -1,112 +1,126 @@
-"""The release push uses RELEASE_PUSH_TOKEN, and no other step of the release sees it.
+"""RELEASE_PUSH_TOKEN stays in the two release jobs that run no repository or third-party build code.
 
 The ruleset on `main` (.github/rulesets/main.json) refuses the workflow's own
-token, so the prepare job pushes the release commit with a dedicated secret
-(docs/releasing.md). The workflow is read as text: its steps are list items
-indented six spaces under `steps:`, and no YAML parser is available here.
+token, so the release commit is pushed with a dedicated secret
+(docs/releasing.md). `check-push-token` checks it before anything is built;
+`prepare` builds the release commit without it and hands it on as a bundle;
+`push` checks the bundle and pushes it. The workflow is parsed with Ruby's
+standard YAML library, which devbox provides; Python has no YAML parser here.
 """
 
+import json
 from pathlib import Path
 import re
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/release.yml"
-SECRET = "${{ secrets.RELEASE_PUSH_TOKEN }}"
-CHECK = "Check the release push token"
-PUSH = "Push the release commit and tag"
+SECRET = "secrets.RELEASE_PUSH_TOKEN"
+TOKEN_JOBS = {"check-push-token", "push"}
+ALLOWED_ACTIONS = {"actions/checkout", "actions/download-artifact"}
+# A program or script that is not part of the runner image's git and shell.
+BUILD_CODE = re.compile(r"(packaging/|\./|\.sh\b|\bmake\b|\bdevbox\b|\bpnpm\b|\bnpm\b|\bnpx\b|\bknope\b|\bgh\b)")
+TO_JSON = "require 'yaml'; require 'json'; puts JSON.generate(YAML.safe_load_file(ARGV[0]))"
 
 
-def jobs(text):
-    """Each job's lines by job name: keys indented two spaces under `jobs:`."""
-    body = text.split("\njobs:\n", 1)[1]
-    found = {}
-    name = None
-    for line in body.splitlines():
-        match = re.match(r"^  ([A-Za-z0-9_-]+):$", line)
-        if match:
-            name = match.group(1)
-            found[name] = []
-        elif name is not None:
-            found[name].append(line)
-    return found
+def load(path):
+    out = subprocess.run(["ruby", "-e", TO_JSON, str(path)], check=True, capture_output=True, text=True, timeout=30)
+    return json.loads(out.stdout)
 
 
-def steps(job_lines):
-    """The job's steps as (name, text), in order; unnamed steps by their `uses`."""
-    found = []
-    current = None
-    for line in job_lines:
-        if line.startswith("      - "):
-            current = [line]
-            found.append(current)
-        elif current is not None and (line.startswith("        ") or not line.strip()):
-            current.append(line)
-        else:
-            current = None
-    named = []
-    for lines in found:
-        text = "\n".join(lines)
-        match = re.search(r"^\s*-?\s*(?:name|uses): (.+)$", text, re.MULTILINE)
-        named.append((match.group(1).strip(), text))
-    return named
+def needs(job):
+    value = job.get("needs", [])
+    return [value] if isinstance(value, str) else value
 
 
 class ReleasePushTokenTests(unittest.TestCase):
     def setUp(self):
         self.text = WORKFLOW.read_text()
-        self.jobs = jobs(self.text)
-        self.assertIn("prepare", self.jobs)
-        self.prepare = steps(self.jobs["prepare"])
-        self.names = [name for name, _ in self.prepare]
-        self.assertIn(CHECK, self.names)
-        self.assertIn(PUSH, self.names)
+        self.jobs = load(WORKFLOW)["jobs"]
+        for name in ("check-push-token", "prepare", "push"):
+            self.assertIn(name, self.jobs)
 
-    def step(self, name):
-        return dict(self.prepare)[name]
+    def steps(self, job):
+        return self.jobs[job]["steps"]
 
-    def test_only_the_check_and_the_push_see_the_secret(self):
-        holders = [name for name, text in self.prepare if "RELEASE_PUSH_TOKEN }}" in text]
-        self.assertEqual(holders, [CHECK, PUSH])
-        # Nowhere else: not in another job, not in a job or workflow `env`.
-        self.assertEqual(self.text.count("secrets.RELEASE_PUSH_TOKEN"), 2)
-        for name in holders:
-            self.assertIn(f"RELEASE_PUSH_TOKEN: {SECRET}", self.step(name))
+    def step(self, job, name):
+        found = [step for step in self.steps(job) if step.get("name") == name]
+        self.assertEqual(len(found), 1, name)
+        return found[0]
 
-    def test_the_push_step_pushes_with_the_secret(self):
-        push = self.step(PUSH)
-        self.assertIn('git push --atomic --no-verify origin HEAD:refs/heads/main "refs/tags/$TAG"', push)
-        self.assertIn('GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"', push)
-        self.assertIn("x-access-token:%s' \"$RELEASE_PUSH_TOKEN\"", push)
-        self.assertNotIn("github.token", push)
-        self.assertNotIn("GITHUB_TOKEN", push)
-        # It runs no repository script while it holds the token.
-        self.assertNotRegex(push, r"(packaging/|make |devbox |knope )")
-        pushes = [name for name, text in self.prepare if "git push" in text]
-        self.assertEqual(pushes, [PUSH])
+    def test_only_the_check_and_push_jobs_see_the_secret(self):
+        holders = {name for name, job in self.jobs.items() if SECRET in json.dumps(job)}
+        self.assertEqual(holders, TOKEN_JOBS)
+        for name in TOKEN_JOBS:
+            job = self.jobs[name]
+            self.assertNotIn(SECRET, json.dumps(job.get("env", {})), name)
+            with_secret = [step.get("name") for step in job["steps"] if SECRET in json.dumps(step)]
+            self.assertEqual(len(with_secret), 1, name)
+        self.assertEqual(
+            self.step("push", "Push the release commit and tag")["env"],
+            {"RELEASE_PUSH_TOKEN": "${{ secrets.RELEASE_PUSH_TOKEN }}"},
+        )
 
-    def test_the_checkout_leaves_no_token_in_the_git_config(self):
-        checkout = self.prepare[0][1]
-        self.assertIn("actions/checkout@", checkout)
-        self.assertIn("persist-credentials: false", checkout)
+    def test_no_expression_exposes_every_secret(self):
+        for pattern in (r"toJSON\(\s*secrets\s*\)", r"secrets\s*:\s*inherit", r"secrets\s*\["):
+            self.assertNotRegex(self.text, re.compile(pattern, re.IGNORECASE))
 
-    def test_the_check_runs_before_any_build_work(self):
-        check = self.step(CHECK)
+    def test_token_jobs_run_no_build_code(self):
+        for name in TOKEN_JOBS:
+            for step in self.steps(name):
+                if "uses" in step:
+                    action, _, ref = step["uses"].partition("@")
+                    self.assertIn(action, ALLOWED_ACTIONS, name)
+                    self.assertRegex(ref, r"^[0-9a-f]{40}$", step["uses"])
+                    if action == "actions/checkout":
+                        self.assertIs(step["with"]["persist-credentials"], False, name)
+                else:
+                    self.assertNotRegex(step["run"], BUILD_CODE, f"{name}: {step.get('name')}")
+        self.assertFalse(any("uses" in step for step in self.steps("check-push-token")))
+
+    def test_prepare_has_no_secret_and_reads_only(self):
+        prepare = self.jobs["prepare"]
+        self.assertEqual(prepare["permissions"], {"contents": "read"})
+        self.assertNotIn("RELEASE_PUSH_TOKEN", json.dumps(prepare))
+        self.assertIs(prepare["steps"][0]["with"]["persist-credentials"], False)
+        self.assertEqual(self.jobs["check-push-token"]["permissions"], {})
+        self.assertEqual(self.jobs["push"]["permissions"], {"contents": "read"})
+
+    def test_the_check_runs_first_and_proves_push_access(self):
+        self.assertEqual(needs(self.jobs["prepare"]), ["check-push-token"])
+        self.assertEqual(needs(self.jobs["check-push-token"]), [])
+        check = self.step("check-push-token", "Check the release push token")["run"]
         self.assertIn('if [ -z "$RELEASE_PUSH_TOKEN" ]; then', check)
-        self.assertIn("exit 1", check)
-        build = self.names.index("Free runner disk space")
-        self.assertLess(self.names.index(CHECK), build)
-        for name in self.names[: self.names.index(CHECK)]:
-            code = "\n".join(
-                line for line in self.step(name).splitlines() if not line.lstrip().startswith("#")
-            )
-            self.assertNotRegex(code, r"(devbox|make |knope)")
+        self.assertIn("push --dry-run", check)
 
-    def test_prepare_does_not_write_with_the_workflow_token(self):
-        prepare = "\n".join(self.jobs["prepare"])
-        permissions = prepare.split("    permissions:\n", 1)[1].split("    outputs:", 1)[0]
-        self.assertIn("contents: read", permissions)
-        self.assertNotIn("write", permissions)
+    def test_push_checks_the_bundle_before_pushing(self):
+        names = [step.get("name") for step in self.steps("push")]
+        self.assertLess(names.index("Check the release commit"), names.index("Push the release commit and tag"))
+        verify = self.step("push", "Check the release commit")["run"]
+        for check in (
+            'git bundle verify --quiet "$bundle"',
+            '[ "$TAG" = "v$VERSION" ]',
+            '[ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$commit" ]',
+            '[ "$(git rev-list --parents -n 1 "$commit")" = "$commit $GITHUB_SHA" ]',
+            '*) fail "the release commit changes',
+        ):
+            self.assertIn(check, verify)
+        push = self.step("push", "Push the release commit and tag")["run"]
+        self.assertIn('GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"', push)
+        self.assertIn("git push --atomic --no-verify", push)
+        self.assertNotIn("--force", push)
+        pushes = [name for name, job in self.jobs.items() if "git push" in json.dumps(job)]
+        self.assertEqual(set(pushes) - {"check-push-token"}, {"push", "publish"})
+
+    def test_every_build_job_waits_for_the_push(self):
+        self.assertEqual(needs(self.jobs["push"]), ["prepare"])
+        for name, job in self.jobs.items():
+            if name in {"check-push-token", "prepare", "push"}:
+                continue
+            with self.subTest(job=name):
+                self.assertIn("push", needs(job))
+                self.assertIn("prepare", needs(job))
 
 
 if __name__ == "__main__":

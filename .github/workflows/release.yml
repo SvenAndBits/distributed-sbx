@@ -2,10 +2,12 @@
 # schedule. `docs/releasing.md` describes the run, the secrets and the
 # repository settings it needs.
 #
-# 1. `prepare` folds `.changeset/` into CHANGELOG.md and the manifests with
-#    knope, commits that to `main` as `chore: release vX.Y.Z` and tags it. It
-#    is the only commit the workflow adds, pushed with RELEASE_PUSH_TOKEN
-#    rather than the workflow's own token. Every later job builds the tag.
+# 1. `check-push-token` fails the run early when RELEASE_PUSH_TOKEN cannot
+#    push. `prepare` folds `.changeset/` into CHANGELOG.md and the manifests
+#    with knope, commits that as `chore: release vX.Y.Z` and tags it; `push`
+#    checks that commit and pushes it and the tag to `main` with
+#    RELEASE_PUSH_TOKEN. It is the only commit the workflow adds. Every later
+#    job builds the tag.
 # 2. Builds, each on the cheapest GitHub-hosted runner that can produce it:
 #    the sandbox-capable node is cgo against the target's own system libraries
 #    and is built natively per platform outside devbox (`make sandbox-node`):
@@ -40,14 +42,50 @@ concurrency:
 permissions: {}
 
 jobs:
-  prepare:
+  # The release fails here, before anything is built, when RELEASE_PUSH_TOKEN
+  # is missing or cannot push. Its own job: RELEASE_PUSH_TOKEN never shares a
+  # job with code from the repository or from third-party actions.
+  check-push-token:
     # A release is cut from `main` and nowhere else.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # A dry run asks the repository's receive-pack for its refs, which
+      # GitHub answers only for a credential with write access, and sends
+      # nothing: no ref is created or changed.
+      - name: Check the release push token
+        env:
+          RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_PUSH_TOKEN" ]; then
+            echo "The RELEASE_PUSH_TOKEN secret is not set; it pushes the release commit to main (docs/releasing.md)." >&2
+            exit 1
+          fi
+          auth="$(printf 'x-access-token:%s' "$RELEASE_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          probe="$RUNNER_TEMP/probe"
+          git init --quiet "$probe"
+          tree="$(git -C "$probe" hash-object -w -t tree /dev/null)"
+          commit="$(git -C "$probe" -c user.name=probe -c user.email=probe@localhost commit-tree "$tree" -m probe)"
+          if ! GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git -C "$probe" push --dry-run --no-verify --quiet \
+            "https://github.com/$GITHUB_REPOSITORY.git" "${commit}:refs/heads/release-push-token-check"; then
+            echo "The RELEASE_PUSH_TOKEN secret cannot push to $GITHUB_REPOSITORY (docs/releasing.md)." >&2
+            exit 1
+          fi
+
+  prepare:
+    needs: check-push-token
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      # Read only: the release commit and the tag are pushed with
-      # RELEASE_PUSH_TOKEN, not with the workflow's own token.
+      # Read only: the push job pushes the release commit and the tag with
+      # RELEASE_PUSH_TOKEN, which this job never sees.
       contents: read
     outputs:
       version: ${{ steps.release.outputs.version }}
@@ -59,9 +97,6 @@ jobs:
           # check-version-base.sh compute the version from the newest
           # reachable `v*` tag.
           fetch-depth: 0
-          # No token in .git/config: the build steps below run repository
-          # scripts, and only the push step authenticates, with
-          # RELEASE_PUSH_TOKEN.
           persist-credentials: false
 
       # The formulae, the doctor and the container images name one
@@ -97,28 +132,6 @@ jobs:
             exit 1
           fi
 
-      # Checked before anything is built: the ruleset on `main` refuses the
-      # workflow's own token, so the release commit and the tag are pushed
-      # with RELEASE_PUSH_TOKEN, a fine-grained token of the repository admin
-      # (docs/releasing.md).
-      - name: Check the release push token
-        env:
-          RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "$RELEASE_PUSH_TOKEN" ]; then
-            echo "The RELEASE_PUSH_TOKEN secret is not set; it pushes the release commit to main (docs/releasing.md)." >&2
-            exit 1
-          fi
-          if ! push="$(GH_TOKEN="$RELEASE_PUSH_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --jq .permissions.push)"; then
-            echo "The RELEASE_PUSH_TOKEN secret cannot read $GITHUB_REPOSITORY (docs/releasing.md)." >&2
-            exit 1
-          fi
-          if [ "$push" != true ]; then
-            echo "The RELEASE_PUSH_TOKEN secret has no write access to $GITHUB_REPOSITORY (docs/releasing.md)." >&2
-            exit 1
-          fi
-
       # Restoring the cached Nix store needs room for the archive and for what
       # it unpacks to; without this the root disk fills, as in the package job.
       - name: Free runner disk space
@@ -142,6 +155,9 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           devbox run -- knope prepare-release
 
+      # The release commit and its tag go to the push job as a bundle: the
+      # commit and the tag object, with the dispatched commit as the only
+      # prerequisite.
       - name: Tag the release commit
         id: release
         run: |
@@ -154,28 +170,102 @@ jobs:
           tag="v$version"
           git tag --annotate "$tag" --message "$tag"
           packaging/release/check-release-tag.sh "$tag" . HEAD
+          mkdir -p "$RUNNER_TEMP/release-bundle"
+          git bundle create "$RUNNER_TEMP/release-bundle/release.bundle" "^$GITHUB_SHA" HEAD "refs/tags/$tag"
 
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
 
-      # With the check above, the only step that sees RELEASE_PUSH_TOKEN. It
-      # runs no repository script: `--no-verify` skips a pre-push hook. The
-      # token reaches git through the environment of this one command, not
-      # through the command line or .git/config.
+      # Not `release-*`: the publish job collects those as release assets.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-release-commit
+          path: ${{ runner.temp }}/release-bundle/release.bundle
+          if-no-files-found: error
+          retention-days: 7
+          # "Re-run all jobs" prepares the release again and replaces it.
+          overwrite: true
+
+  # Pushes the release commit and its tag to `main` with RELEASE_PUSH_TOKEN, on
+  # a fresh runner that runs nothing from the repository or from third-party
+  # actions other than checkout and download-artifact, so no code that ran in
+  # prepare can reach the token. The ruleset on `main` refuses the workflow's
+  # own token (docs/releasing.md).
+  push:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      # The dispatched commit, the bundle's prerequisite.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle-release-commit
+          path: ${{ runner.temp }}/release-bundle
+
+      # Only a release commit is pushed: one commit on the dispatched commit,
+      # tagged vVERSION, changing only what knope.toml's prepare-release
+      # changes. Go files and go.mod change only on a new major
+      # (packaging/release/prepare-go-major.sh).
+      - name: Check the release commit
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/release-bundle/release.bundle"
+          fail() { echo "The release bundle is refused: $*" >&2; exit 1; }
+
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || fail "'$VERSION' is not a version"
+          [ "$TAG" = "v$VERSION" ] || fail "tag '$TAG' is not v$VERSION"
+          git bundle verify --quiet "$bundle"
+
+          refs="$(git bundle list-heads "$bundle" | cut -d' ' -f2 | sort | paste -sd' ' -)"
+          [ "$refs" = "HEAD refs/tags/$TAG" ] || fail "it holds '$refs', expected HEAD and refs/tags/$TAG"
+          commit="$(git bundle list-heads "$bundle" HEAD | cut -d' ' -f1)"
+          git fetch --quiet --no-tags "$bundle" "refs/tags/$TAG:refs/tags/$TAG"
+
+          [ "$(git for-each-ref --format='%(objecttype) %(tag)' "refs/tags/$TAG")" = "tag $TAG" ] \
+            || fail "refs/tags/$TAG is not an annotated tag named $TAG"
+          [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$commit" ] || fail "$TAG does not point at HEAD"
+          [ "$(git rev-list --parents -n 1 "$commit")" = "$commit $GITHUB_SHA" ] \
+            || fail "HEAD is not a single commit on $GITHUB_SHA"
+
+          while IFS=$'\t' read -r status path; do
+            case "$status $path" in
+              "M CHANGELOG.md" | "A CHANGELOG.md") ;;
+              "M web/package.json" | "M app/package.json" | "M plugins/distributed/.claude-plugin/plugin.json") ;;
+              "D .changeset/"*.md) ;;
+              "M go.mod" | "M "*.go) ;;
+              *) fail "the release commit changes '$path' ($status)" ;;
+            esac
+          done < <(git diff --no-renames --name-status "$GITHUB_SHA" "$commit")
+
+      # The only step of the job that sees RELEASE_PUSH_TOKEN. The token
+      # reaches git through the environment of this one command, not through
+      # the command line or .git/config; `--no-verify` skips a pre-push hook.
       - name: Push the release commit and tag
         env:
           RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
-          TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
+          commit="$(git rev-parse "refs/tags/$TAG^{commit}")"
           auth="$(printf 'x-access-token:%s' "$RELEASE_PUSH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
           # Both or neither: a pushed commit without its tag would be a
-          # release commit no build ever ran for.
+          # release commit no build ever ran for. Not forced: if `main` moved
+          # since the dispatch, the push is refused.
           GIT_CONFIG_COUNT=1 \
             GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
-            git push --atomic --no-verify origin HEAD:refs/heads/main "refs/tags/$TAG"
+            git push --atomic --no-verify "https://github.com/$GITHUB_REPOSITORY.git" \
+            "${commit}:refs/heads/main" "refs/tags/${TAG}:refs/tags/${TAG}"
 
   # The sandbox-capable Linux node: cgo, because the microsandbox SDK reaches
   # its runtime through an FFI, and linked against the glibc of the machine
@@ -184,7 +274,7 @@ jobs:
   # write nix's glibc into the binary; `packaging/node-verify.sh` refuses such
   # a node.
   sandbox-node-linux:
-    needs: prepare
+    needs: [prepare, push]
     strategy:
       matrix:
         include:
@@ -251,7 +341,7 @@ jobs:
   # with the macOS 26 SDK that the 26.0 deployment target needs. No devbox:
   # these binaries link the platform's own frameworks with /usr/bin/clang.
   macos:
-    needs: prepare
+    needs: [prepare, push]
     runs-on: macos-26
     timeout-minutes: 45
     permissions:
@@ -331,7 +421,7 @@ jobs:
   # and cross-build inside devbox where mkfs.ext4 is pinned. debs.sh and
   # tarballs.sh verify every hand-in again before packaging it.
   package:
-    needs: [prepare, sandbox-node-linux, macos]
+    needs: [prepare, push, sandbox-node-linux, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -447,7 +537,7 @@ jobs:
   # The build stage cross-compiles; only the runtime stage's package install
   # runs under qemu. `latest` moves in `publish`.
   images:
-    needs: prepare
+    needs: [prepare, push]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -495,7 +585,7 @@ jobs:
   # the registry (publication.sh). A failure here does not hold the release
   # back.
   sandbox-image-version:
-    needs: prepare
+    needs: [prepare, push]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -531,7 +621,7 @@ jobs:
   # images at its host's architecture, and the image is built and checked
   # natively, never through qemu.
   sandbox-image-build:
-    needs: [prepare, sandbox-image-version]
+    needs: [prepare, push, sandbox-image-version]
     if: needs.sandbox-image-version.outputs.publish == 'true'
     strategy:
       matrix:
@@ -647,7 +737,7 @@ jobs:
   # The multi-architecture index under X.Y.Z and `latest`, over the two
   # per-architecture images the build jobs pushed and checked.
   sandbox-image-publish:
-    needs: [prepare, sandbox-image-version, sandbox-image-build]
+    needs: [prepare, push, sandbox-image-version, sandbox-image-build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -700,7 +790,7 @@ jobs:
   # The release becomes visible here, only after every asset and the hubd
   # image built.
   publish:
-    needs: [prepare, package, macos, images]
+    needs: [prepare, push, package, macos, images]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
