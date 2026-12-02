@@ -71,21 +71,6 @@ func Compose(file, hub []byte, catalog *Catalog) (*Config, error) {
 // ComposeRetainingBuild substitutes applied immutable declarations before
 // validation and catalog expansion, so new build settings cannot affect entry.
 func ComposeRetainingBuild(file, hub []byte, catalog *Catalog, applied *Config) (*Config, error) {
-	return composeForImage(file, hub, catalog, applied, nil)
-}
-
-// ComposeForImage validates a fresh topic against its pinned default image or
-// its custom image declaration before composing login services.
-func ComposeForImage(file, hub []byte, catalog *Catalog, defaultHarnesses []string) (*Config, error) {
-	// Caller validation: a missing inventory for a fresh default image is
-	// an error, not the unpinned probe path.
-	if defaultHarnesses == nil {
-		defaultHarnesses = []string{}
-	}
-	return composeForImage(file, hub, catalog, nil, defaultHarnesses)
-}
-
-func composeForImage(file, hub []byte, catalog *Catalog, applied *Config, defaultHarnesses []string) (*Config, error) {
 	cfg, err := Merge(file, hub)
 	if err != nil {
 		return nil, err
@@ -96,12 +81,6 @@ func composeForImage(file, hub []byte, catalog *Catalog, applied *Config, defaul
 	if err := cfg.validateFields(false); err != nil {
 		return nil, err
 	}
-	// Probes and applied profiles are not fresh default-image selections.
-	if defaultHarnesses != nil {
-		if err := cfg.resolveImageHarnesses(defaultHarnesses); err != nil {
-			return nil, err
-		}
-	}
 	if err := cfg.validateServices(catalog); err != nil {
 		return nil, err
 	}
@@ -110,23 +89,6 @@ func composeForImage(file, hub []byte, catalog *Catalog, applied *Config, defaul
 	}
 	if err := cfg.validateRelay(); err != nil {
 		return nil, err
-	}
-	return cfg, nil
-}
-
-// DecodeAppliedConfig restores declaration semantics from a previously validated
-// effective stamp. Canonical yaml.Marshal writes implicit baseline harnesses
-// as harnesses: []; successful validation proves that this was not an explicit
-// empty declaration. Custom images/builds always require a nonempty list.
-// Desired documents must use Decode/Merge/Compose instead: their empty lists
-// remain invalid. The stamp bytes and their pre-feature hashes are unchanged.
-func DecodeAppliedConfig(raw []byte) (*Config, error) {
-	cfg, err := Decode(raw)
-	if err != nil {
-		return nil, err
-	}
-	if cfg.Image.IsZero() && cfg.Build == nil && len(cfg.Harnesses) == 0 {
-		cfg.Harnesses = nil
 	}
 	return cfg, nil
 }

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -38,13 +37,6 @@ func opencodeSeedCommand() *cobra.Command {
 				}
 			}
 			location, err := opencodeserver.Locate(cmd.Context(), os.Environ(), nil)
-			// Caller validation: --config-dir reports a guest without opencode on
-			// its PATH as empty output, so the node skips the OpenCode package
-			// install for an image that ships no OpenCode. An opencode that is
-			// present but unsupported still fails.
-			if configOnly && errors.Is(err, exec.ErrNotFound) {
-				return nil
-			}
 			if err != nil {
 				return fmt.Errorf("resolve OpenCode guest store: %w", err)
 			}
@@ -70,7 +62,7 @@ func opencodeSeedCommand() *cobra.Command {
 			return nil
 		},
 	})
-	command.Flags().BoolVar(&configOnly, "config-dir", false, "Print the native configuration directory, or nothing when opencode is not on PATH")
+	command.Flags().BoolVar(&configOnly, "config-dir", false, "Print the native configuration directory")
 	command.Flags().BoolVar(&versionOnly, "check-version", false, "Check the guest OpenCode version without opening its store")
 	return command
 }

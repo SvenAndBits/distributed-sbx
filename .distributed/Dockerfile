@@ -1,6 +1,9 @@
-# Extend the shipped guest so both harnesses, managed Docker and guest init
-# retain the same contract as ordinary sandboxed projects.
-ARG BASE_IMAGE=ghcr.io/svenandbits/distributed-sandbox:2.2.0
+# Extend the shipped guest so managed Docker and guest init retain the same
+# contract as ordinary sandboxed projects. The default image carries no agent
+# (docs/adr/0062-ship-no-agent-in-the-default-sandbox-image.md): this project
+# image installs Claude Code and OpenCode itself and declares both in
+# .distributed/sandbox.yaml.
+ARG BASE_IMAGE=ghcr.io/svenandbits/distributed-sandbox:3.0.0
 FROM ${BASE_IMAGE} AS base
 # Read the guest's updated trust store, including its per-boot proxy CA.
 ENV NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
@@ -14,6 +17,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && fc-cache -f \
     && mkdir -p /etc/nix \
     && printf 'build-users-group =\nsandbox = false\nexperimental-features = nix-command flakes\nfilter-syscalls = false\n' > /etc/nix/nix.conf
+
+# The agents land on the system PATH, installed once as root, so they are the
+# image's and not any one user's: a home-relative install would vanish under
+# the non-root user preparation runs as. OpenCode is the checksum-pinned native
+# CLI; the Claude installer resolves its current version.
+COPY packaging/opencode/install.sh /tmp/install-opencode.sh
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN bash /tmp/install-opencode.sh /usr/local/bin/opencode \
+    && rm /tmp/install-opencode.sh \
+    && curl -fsSL https://claude.ai/install.sh | bash \
+    && install -m 0755 /root/.local/bin/claude /usr/local/bin/claude \
+    && rm -rf /root/.local /root/.claude*
 
 # Match the CI runner's pinned installers. Populate Nix as the guest user;
 # copying its store into the final stage avoids retaining installer layers.

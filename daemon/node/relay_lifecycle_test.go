@@ -118,7 +118,7 @@ func (*relayTestSSH) ApplySSH(_ context.Context, _ string, binding sshkeys.Bindi
 
 func TestGuestRelayBootstrapPrecedesReadyAndRecoversConsumedExpiry(t *testing.T) {
 	const topic = "tpc_0123456789abcdef"
-	checkout, _ := gitSandboxCheckout(t, "harnesses: [claude-code]\nrelay:\n  leases:\n    - {key: app, port: 3000}\n")
+	checkout, _ := gitSandboxCheckout(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nrelay:\n  leases:\n    - {key: app, port: 3000}\n")
 	driver := &relayBootstrapDriver{recordingSandbox: newRecordingSandbox(), called: make(chan string, 8), release: make(chan struct{}, 8)}
 	n := nodeWith(t, node.Config{})
 	n.UseSandbox(driver, catalog(t), tokenFor("clone-token"), registryFor("registry-token"))

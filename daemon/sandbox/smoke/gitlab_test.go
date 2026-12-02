@@ -84,7 +84,7 @@ func TestGitLabSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Project, cfg.RepositorySource, cfg.ResolvedImage = project, source, smokeImage
+	cfg.Project, cfg.RepositorySource, cfg.ResolvedImage, cfg.Harnesses = project, source, smokeImage, smokeHarnesses
 	cpus, memory := smokeCPUs, smokeMemory
 	cfg.CPUs, cfg.Memory = &cpus, &memory
 	manager := vm.NewManager()
@@ -173,7 +173,7 @@ func TestGitLabSmoke(t *testing.T) {
 		}
 		return []byte(out.Stdout()), nil
 	}
-	if err := vm.Prepare(ctx, guest, cfg, src, nil, vm.OpenCodeWork(cfg.Harnesses, nil), false, progress.report); err != nil {
+	if err := vm.Prepare(ctx, guest, cfg, src, nil, vm.OpenCodeWork(cfg.Harnesses), false, progress.report); err != nil {
 		sandboxdiagnostics.Fail(t, err, observeFailure)
 	}
 	must(`test -f "$HOME/gitlab-topic/README.md"`)
@@ -249,7 +249,7 @@ func TestGitLabSmoke(t *testing.T) {
 		if err != nil || setup.ExitCode() != 0 {
 			t.Fatal("could not configure the private invalid store fixture")
 		}
-		failed := vm.Prepare(ctx, guest, cfg, src, nil, true, false, nil)
+		failed := vm.Prepare(ctx, guest, cfg, src, nil, vm.OpenCodeWork(cfg.Harnesses), false, nil)
 		if failed == nil {
 			t.Fatal("native initialization accepted a directory as its store")
 		}

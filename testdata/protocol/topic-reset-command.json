@@ -45,5 +45,6 @@
     ]
   },
   "imageTag": "2.1.0",
-  "mcp": true
+  "mcp": true,
+  "claudeDesktop": true
 }

@@ -1470,7 +1470,7 @@ func TestAWithheldHarnessLoginSaysSoOnTheRecord(t *testing.T) {
 	// The shape an operator on an API key writes, and the shape the e2e-vm
 	// suite plants: a Claude Code topic whose own secret goes to Anthropic.
 	checkout := sandboxedCheckoutWithConfig(t,
-		"harnesses: [claude-code]\nsecrets:\n  sources: [.secrets.env]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n")
+		"image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  sources: [.secrets.env]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\n")
 	if err := os.WriteFile(filepath.Join(checkout, ".secrets.env"),
 		[]byte("ANTHROPIC_API_KEY=sk-ant-the-real-thing\n"), 0o600); err != nil {
 		t.Fatalf("write the secret source: %v", err)

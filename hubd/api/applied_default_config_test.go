@@ -15,7 +15,7 @@ import (
 )
 
 func TestDefaultImageAppliedBaselineSupportsRestartAndDrift(t *testing.T) {
-	const pin = "2.0.0"
+	const pin = "3.0.0"
 	for _, mode := range []string{"prepare-success", "recovered-prepare", "unknown-build-restart"} {
 		t.Run(mode, func(t *testing.T) {
 			h := newHub(t, "")
@@ -76,7 +76,9 @@ func TestDefaultImageAppliedBaselineSupportsRestartAndDrift(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := []string{"anthropic", "opencode-anthropic", "openai", "xai"}
+				// A default-image configuration declares no harness, so it
+				// selects no login.
+				var want []string
 				if command.ImageTag != pin || !slices.Equal(cfg.Secrets.Services, want) {
 					t.Fatalf("%s pin = %q, grants = %v, want %s and %v", command.Kind, command.ImageTag, cfg.Secrets.Services, pin, want)
 				}

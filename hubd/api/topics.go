@@ -59,10 +59,14 @@ type CreateTopicRequest struct {
 	Fleet []string `json:"fleet,omitempty"`
 	// MCP enables hub tools in this sandbox.
 	MCP bool `json:"mcp,omitempty"`
+	// ClaudeDesktop opens the destinations Claude Desktop's own Claude Code
+	// reaches, as ordinary egress with no credential (IDL 0114). Absent is
+	// on; false closes them for this topic.
+	ClaudeDesktop *bool `json:"claudeDesktop,omitempty"`
 	// MCPOverrides names explicit tool levels; only inherited-level differences
 	// become live override rows, while the exact request is retained for retries.
 	MCPOverrides map[string]string `json:"mcpOverrides,omitempty"`
-	// ImageTag is the combined default sandbox image version this topic is
+	// ImageTag is the default sandbox image version this topic is
 	// pinned to for the whole of its life. Absent takes the current version,
 	// which the hub resolves here from the registry; a named one has to be a
 	// version the registry publishes. Every topic carries one, even one whose
@@ -265,6 +269,7 @@ func (a *API) createTopic(w http.ResponseWriter, r *http.Request) {
 		Dir:             strings.TrimSpace(req.Dir),
 		NameSource:      source,
 		Docker:          req.Docker,
+		ClaudeDesktop:   req.ClaudeDesktop == nil || *req.ClaudeDesktop,
 		Vault:           req.Vault,
 		ImageTag:        imageTag,
 		// Only recover the topic whose committed create let us skip validation.
@@ -392,14 +397,14 @@ type ResetTopicRequest struct {
 	// ExpectedRevision fences the reset to the lifecycle snapshot the operator
 	// acted on. A stale dialog receives the current snapshot and starts no work.
 	ExpectedRevision uint64 `json:"expectedRevision"`
-	// ImageTag moves the topic's combined default image pin as part of the
+	// ImageTag moves the topic's default image pin as part of the
 	// rebuild, which only a hard reset can do: a soft reset boots the disk it
 	// kept, from the image that disk was already built from. Absent keeps the
 	// pin — Destroy & recreate never changes the version on its own.
 	ImageTag string `json:"imageTag,omitempty"`
 }
 
-// topicImageTag settles which combined default image version a create pins a
+// topicImageTag settles which default image version a create pins a
 // topic to, and writes the refusal itself when it cannot. A topic that names
 // none takes the current version.
 func (a *API) topicImageTag(
@@ -1238,6 +1243,33 @@ func (a *API) topicDenials(w http.ResponseWriter, r *http.Request) {
 	}
 	// A recreated environment needs its own report, even with identical rules.
 	changesPending = changesPending || hasLifecycle && state.Generation != applied.EnvironmentGeneration
+	// The Claude Desktop switch is applied at boot like the rest of the policy.
+	// The node adds its hosts, so they are never in the composed allowlist.
+	claudeDesktopPending, err := a.Store.ClaudeDesktopRestartPending(r.Context(), topic.ID)
+	if err != nil {
+		a.fail(w, r, "could not read the topic's Claude Desktop switch", err)
+		return
+	}
+	changesPending = changesPending || claudeDesktopPending
+	if current.ClaudeDesktop, err = a.Store.TopicClaudeDesktop(r.Context(), topic.ID); err != nil {
+		a.fail(w, r, "could not read the topic's Claude Desktop switch", err)
+		return
+	}
+	bootedSwitch, err := a.Store.AppliedSandboxConfig(r.Context(), topic.ID)
+	if err != nil {
+		a.fail(w, r, "could not read the topic's applied sandbox configuration", err)
+		return
+	}
+	current.ClaudeDesktopBooted = bootedSwitch != nil && bootedSwitch.ClaudeDesktop
+	catalog, err := sandbox.DefaultCatalog()
+	if err != nil {
+		a.fail(w, r, "could not read the service catalog", err)
+		return
+	}
+	if current.ClaudeDesktopHosts, err = catalog.ClaudeDesktopHosts(); err != nil {
+		a.fail(w, r, "could not read the Claude Desktop hosts", err)
+		return
+	}
 	silence, err := a.networkSilenceRules(r.Context(), topic.ProjectID)
 	if err != nil {
 		a.fail(w, r, "could not read silence rules", err)
@@ -1279,10 +1311,19 @@ func (a *API) topicDenials(w http.ResponseWriter, r *http.Request) {
 	auth.WriteJSON(w, http.StatusOK, response)
 }
 
+// claudeDesktopReason says why a denied Claude Desktop host gets no allow rule.
+const claudeDesktopReason = "Opened per topic by the Claude Desktop switch."
+
 type hubPolicy struct {
 	Generation int64
 	Allow      []string
 	FleetAllow []string
+	// ClaudeDesktopHosts are the hosts the node opens for the topic's Claude
+	// Desktop switch; ClaudeDesktop is the switch now, ClaudeDesktopBooted
+	// the switch the last successful boot applied.
+	ClaudeDesktopHosts  []string
+	ClaudeDesktop       bool
+	ClaudeDesktopBooted bool
 }
 
 func classifyDenial(
@@ -1328,6 +1369,21 @@ func classifyDenial(
 	}
 	if coversNetworkRule(current.Allow, rule) {
 		view.State = "pending-restart"
+		return
+	}
+	// The topic's Claude Desktop switch governs its hosts: no project-wide
+	// rule is offered for them, so the switch stays the one control.
+	if coversNetworkRule(current.ClaudeDesktopHosts, rule) {
+		switch {
+		case !current.ClaudeDesktop:
+			view.State = "claude-desktop-off"
+		case !current.ClaudeDesktopBooted:
+			view.State = "pending-restart"
+		case denial.LastSeen.After(applied.AppliedAt):
+			view.State = "denied-again"
+		default:
+			view.State = "rule-active"
+		}
 		return
 	}
 	view.State = "denied"

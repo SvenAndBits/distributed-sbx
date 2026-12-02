@@ -42,7 +42,7 @@ reference. It deliberately has no project-specific default below. `BASE_IMAGE` s
 distributed-sbx base; explicit saved build arguments override Dockerfile defaults, so pin those too.
 
 ```dockerfile
-ARG BASE_IMAGE=ghcr.io/svenandbits/distributed-sandbox:2.3.0
+ARG BASE_IMAGE=ghcr.io/svenandbits/distributed-sandbox:3.0.0
 ARG DEVBOX_IMAGE
 FROM ${DEVBOX_IMAGE} AS toolchain
 FROM ${BASE_IMAGE}
@@ -94,3 +94,34 @@ uncompressed OCI export, local staging, runtime import and VM startup remain dis
 base-only swap can reuse identical linked payload blobs while still transferring a nonempty archive.
 Only a verified unchanged runtime-cache hit avoids export and import; do not treat a base update as
 a manifest-only end-to-end operation.
+
+## Install an agent in a project image
+
+The default image carries no agent. A project image installs the agent as root, puts it on the
+system `PATH` and returns to the image's user, and `harnesses` in `.distributed/sandbox.yaml` names
+it. The node then checks the program on `PATH` at preparation and restart and brokers its logins.
+
+```dockerfile
+ARG BASE_IMAGE=ghcr.io/svenandbits/distributed-sandbox:3.0.0
+FROM ${BASE_IMAGE}
+
+USER root
+RUN curl -fsSL https://claude.ai/install.sh | bash \
+  && install -m 0755 /root/.local/bin/claude /usr/local/bin/claude \
+  && rm -rf /root/.local /root/.claude* \
+  && claude --version
+USER agent
+```
+
+```yaml
+build:
+  dockerfile: .distributed/Dockerfile
+harnesses:
+  - claude-code
+```
+
+Install the agent into `/usr/local/bin` as root, not into the home of one user: a home-relative
+install is not on the `PATH` of the user the node prepares the topic as. The installer resolves its
+current version when the image is built; pin a version if builds must be reproducible. For OpenCode
+install an `opencode` binary the same way and declare `opencode`. A declared harness whose binary is
+not on `PATH` fails preparation. `harnesses` is valid only with `image` or `build`.

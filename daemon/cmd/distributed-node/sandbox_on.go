@@ -560,7 +560,7 @@ func (r realManager) Prepare(
 	if err := beforeSetup(ctx); err != nil {
 		return err
 	}
-	return vm.Prepare(ctx, sb, cfg, src, oauth, vm.OpenCodeWork(cfg.Harnesses, oauth), hubMCP, report)
+	return vm.Prepare(ctx, sb, cfg, src, oauth, vm.OpenCodeWork(cfg.Harnesses), hubMCP, report)
 }
 
 func (r realManager) ProvisionSSH(ctx context.Context, topic string, generation uint64, snapshot sshkeys.Snapshot) (vm.SSHUser, error) {
@@ -628,7 +628,7 @@ func (r realManager) SoftReset(
 	if err := vm.ConfigureGrantHelper(ctx, sb, src); err != nil {
 		return err
 	}
-	return vm.RefreshGuestHarness(ctx, sb, cfg, vm.OpenCodeWork(cfg.Harnesses, oauth), hubMCP, report, oauth...)
+	return vm.RefreshGuestHarness(ctx, sb, cfg, vm.OpenCodeWork(cfg.Harnesses), hubMCP, report, oauth...)
 }
 
 func (r realManager) State(ctx context.Context, topic string, generation uint64) (vm.State, error) {

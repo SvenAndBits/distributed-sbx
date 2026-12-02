@@ -127,10 +127,26 @@ func (a *API) projectDenials(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	catalog, err := sandbox.DefaultCatalog()
+	if err != nil {
+		a.fail(w, r, "could not read the service catalog", err)
+		return
+	}
+	claudeDesktopHosts, err := catalog.ClaudeDesktopHosts()
+	if err != nil {
+		a.fail(w, r, "could not read the Claude Desktop hosts", err)
+		return
+	}
+
 	destinations := make([]ProjectDenialView, 0, len(denials))
 	for _, denial := range denials {
 		rule, reason := denialAllowRule(denial.DenialDestination)
 		allow, known := knownAllowRule(rule)
+		// Each topic's Claude Desktop switch governs these hosts; a project
+		// rule would open them on topics whose switch is off.
+		if reason == "" && coversNetworkRule(claudeDesktopHosts, rule) {
+			allow, reason = "", claudeDesktopReason
+		}
 		view := ProjectDenialView{
 			SilenceMatches: denial.SilenceMatches, SilenceRule: suggestedSilenceRule(rule),
 			Direction: denial.Direction, Protocol: denial.Protocol, PeerKind: denial.PeerKind,
@@ -147,7 +163,7 @@ func (a *API) projectDenials(w http.ResponseWriter, r *http.Request) {
 				Allowed: coversNetworkRule(rules, rule), Reachable: reachable,
 			})
 		}
-		if len(view.SilenceMatches) == 0 && slices.ContainsFunc(view.Nodes, func(node ProjectDenialNodeView) bool { return node.Reachable && !node.Allowed }) {
+		if view.Allow != "" && len(view.SilenceMatches) == 0 && slices.ContainsFunc(view.Nodes, func(node ProjectDenialNodeView) bool { return node.Reachable && !node.Allowed }) {
 			view.BatchAllow = safeBatchRule(rule, known, classifier)
 		}
 		destinations = append(destinations, view)

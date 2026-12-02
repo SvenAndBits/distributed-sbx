@@ -120,7 +120,7 @@ var (
 	guestSSHDNoticeMissing = &guestSSHDNoticeKind{key: "missing", title: "Sandbox image has no sshd", detail: "Install openssh-server in the image."}
 	guestSSHDNoticeLocked  = &guestSSHDNoticeKind{
 		key: "locked", title: "Sandbox image login user is locked for SSH",
-		detail: "Rebuild the image from distributed-sandbox 2.3.0, or run usermod -p '*' on the login user in its Dockerfile.",
+		detail: "Rebuild the image from distributed-sandbox 3.0.0, or run usermod -p '*' on the login user in its Dockerfile.",
 	}
 )
 

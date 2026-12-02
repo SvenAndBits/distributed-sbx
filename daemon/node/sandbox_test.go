@@ -19,11 +19,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/SvenAndBits/distributed-sbx/daemon/opencodetest"
 
+	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
 	"github.com/SvenAndBits/distributed-sbx/daemon/node"
 	"github.com/SvenAndBits/distributed-sbx/daemon/oauthgrant"
 	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
@@ -963,9 +965,7 @@ func TestAStaticServiceComposesItsValueAndGrantsNoOAuth(t *testing.T) {
 		Env: "ACME_TOKEN", Inject: []sandbox.Inject{{Domain: "api.acme.dev", Scheme: sandbox.SchemeBearer}},
 	}}
 	// A second entry nothing selects, so the "support hosts follow selection"
-	// half below has something to be false about. It cannot be a harness's own
-	// login any more: every shipped harness signs in through anthropic, so
-	// every sandboxed topic opens that entry's support host.
+	// half below has something to be false about.
 	cat.Services["unpicked"] = sandbox.Service{
 		Network: sandbox.ServiceNetwork{Allow: []string{"support.unpicked.dev"}},
 		Static:  &sandbox.StaticService{Env: "UNPICKED_TOKEN"},
@@ -1046,7 +1046,7 @@ func TestPreparationAllowsAHarnessLoginsSupportWithoutInjectingThere(t *testing.
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), nil, mintStoreAt(t, stateDir))
 
 	prepareSandboxLifecycle(t, n, "tpc_anthropic_support",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"))
 
 	if allows := <-fake.allows; !slices.Contains(allows, "downloads.claude.ai") {
 		t.Fatalf("selected anthropic support host is missing from %v", allows)
@@ -1063,7 +1063,11 @@ func TestPreparationAllowsAHarnessLoginsSupportWithoutInjectingThere(t *testing.
 	awaitPrep(t, n, "tpc_anthropic_support", "ready")
 }
 
-func TestPinnedDefaultProfileGrantsOnlyTheOriginalHarnessesOnPrepareAndRestart(t *testing.T) {
+// A default-image topic declares no harness, so neither its preparation nor
+// its Restart composes a login or opens a login's support host (ADR 0062). The
+// node host has an OpenCode store and, on macOS, no Claude Keychain item: the
+// topic prepares anyway, because neither is consulted.
+func TestADefaultImageTopicGrantsNoLoginOnPrepareAndRestart(t *testing.T) {
 	t.Parallel()
 	manager := newRecordingSandbox()
 	n := nodeWith(t, node.Config{})
@@ -1077,7 +1081,22 @@ func TestPinnedDefaultProfileGrantsOnlyTheOriginalHarnessesOnPrepareAndRestart(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	grants := opencodeGrantStore(t, "{}")
+	keychain := &missingClaudeKeychain{}
+	grants, err := oauthgrant.NewStore(services, t.TempDir(), keychain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(t.TempDir(), "opencode.db")
+	opencodetest.Store(t, database)
+	var resolved atomic.Int32
+	grants.ResolveOpenCodeDatabase = func(context.Context) (string, error) {
+		resolved.Add(1)
+		return database, nil
+	}
+	grants.ReadOpenCodeBinding = func(context.Context, string) (oauthgrant.OpenCodeBinding, bool, error) {
+		return oauthgrant.OpenCodeBinding{}, false, nil
+	}
+	grants.PersistOpenCodeBinding = func(string, oauthgrant.OpenCodeBinding) error { return nil }
 	n.UseSandbox(manager, services, tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
 	n.UseSandboxOAuth(sentinels, filepath.Join(state, "oauth.sock"), grants, mintStoreAt(t, state))
 
@@ -1089,11 +1108,11 @@ func TestPinnedDefaultProfileGrantsOnlyTheOriginalHarnessesOnPrepareAndRestart(t
 		for _, grant := range awaitCall(t, manager.oauth) {
 			got = append(got, grant.Service)
 		}
-		if want := []string{"anthropic", "opencode-anthropic", "openai", "xai"}; !slices.Equal(got, want) {
-			t.Fatalf("broker grants = %v, want %v", got, want)
+		if len(got) != 0 {
+			t.Fatalf("broker grants = %v, want none", got)
 		}
-		if allow := awaitCall(t, manager.allows); !slices.Contains(allow, "downloads.claude.ai") || slices.Contains(allow, unselectedHost) {
-			t.Fatalf("composed egress = %v, want Claude support and no unselected service", allow)
+		if allow := awaitCall(t, manager.allows); slices.Contains(allow, "downloads.claude.ai") || slices.Contains(allow, unselectedHost) {
+			t.Fatalf("composed egress = %v, want no login support host", allow)
 		}
 	}
 	prepareSandboxLifecycle(t, n, topic, checkout, services)
@@ -1102,6 +1121,25 @@ func TestPinnedDefaultProfileGrantsOnlyTheOriginalHarnessesOnPrepareAndRestart(t
 	awaitCall(t, manager.softResets)
 	awaitPrep(t, n, topic, "ready")
 	assertGrants()
+	if got := resolved.Load(); got != 0 {
+		t.Errorf("the node host's OpenCode store was resolved %d times, want none", got)
+	}
+	if got := keychain.reads.Load(); got != 0 {
+		t.Errorf("the Claude Keychain was read %d times, want none", got)
+	}
+}
+
+// missingClaudeKeychain is a macOS node with no Claude Keychain item: every
+// read fails, and reads are counted.
+type missingClaudeKeychain struct{ reads atomic.Int32 }
+
+func (k *missingClaudeKeychain) ReadNative(claudecredentials.Profile) (claudecredentials.Item, error) {
+	k.reads.Add(1)
+	return claudecredentials.Item{}, errors.New("the Claude Keychain item could not be found")
+}
+
+func (k *missingClaudeKeychain) UpdateOAuth(claudecredentials.Item, map[string]json.RawMessage) error {
+	return errors.New("the Claude Keychain item could not be found")
 }
 
 // TestPreparationGrantsTheRepoServiceWhenListed: a project that explicitly
@@ -1167,7 +1205,7 @@ func TestPreparationGrantsTheRequestedOperatorOAuthService(t *testing.T) {
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), nil, mintStoreAt(t, stateDir))
 
 	prepareSandboxLifecycle(t, n, "tpc_operator_oauth",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\nsecrets:\n  services: [operator-oauth]\n"), operatorCatalog)
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [operator-oauth]\n"), operatorCatalog)
 	grants := <-fake.oauth
 	// Two: the anthropic login the claude-code harness signs in through, and
 	// the operator's own entry the project selected.
@@ -1222,7 +1260,7 @@ func TestPreparationComposesOneGrantPerSelectedOAuthService(t *testing.T) {
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), nil, mintStoreAt(t, stateDir))
 
 	prepareSandboxLifecycle(t, n, "tpc_two_grants",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\nsecrets:\n  services: [acme-models]\n"), twoProviders)
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\nsecrets:\n  services: [acme-models]\n"), twoProviders)
 
 	grants := <-fake.oauth
 	if len(grants) != 2 {
@@ -1317,7 +1355,7 @@ func TestPreparationCarriesTheCatalogsMintEndpoints(t *testing.T) {
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), nil, mintStoreAt(t, stateDir))
 
 	prepareSandboxLifecycle(t, n, "tpc_mint",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"))
 
 	grants := <-fake.oauth
 	if len(grants) != 1 {
@@ -1355,7 +1393,7 @@ func TestPreparationSeedsTheHostDocumentsExpiry(t *testing.T) {
 }`), mintStoreAt(t, stateDir))
 
 	prepareSandboxLifecycle(t, n, "tpc_seed_expiry",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"))
 
 	grants := <-fake.oauth
 	if len(grants) != 1 {
@@ -1387,7 +1425,7 @@ func TestPreparationFailsOnAnUnreadableHostCredentialFile(t *testing.T) {
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), grantStoreWith(t, "{not json"), mintStoreAt(t, stateDir))
 
 	acceptSandboxPreparation(t, n, "tpc_bad_source",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"))
 
 	failed := awaitPrep(t, n, "tpc_bad_source", "failed")
 	if !strings.Contains(failed.Failure, "anthropic") ||
@@ -1422,7 +1460,7 @@ func TestPreparationSeedsZeroWhenTheNodeHasNoHostDocumentYet(t *testing.T) {
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), store, mintStoreAt(t, stateDir))
 
 	prepareSandboxLifecycle(t, n, "tpc_no_document",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"))
 
 	grants := <-fake.oauth
 	if len(grants) != 1 || grants[0].ExpiresAt != 0 {
@@ -1545,7 +1583,7 @@ func openCodeHarnessAllow(t *testing.T, topic string, store *oauthgrant.Store) (
 	}
 	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), store, mintStoreAt(t, stateDir))
-	prepareSandboxLifecycle(t, n, topic, sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\n"))
+	prepareSandboxLifecycle(t, n, topic, sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\n"))
 	awaitPrep(t, n, topic, "ready")
 	return awaitCall(t, fake.oauth), awaitCall(t, fake.allows)
 }
@@ -1621,7 +1659,7 @@ func TestPreparationFailsWhenOpenCodeDatabaseResolutionFails(t *testing.T) {
 	}
 	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor("dckr_pat_test"))
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), store, mintStoreAt(t, stateDir))
-	acceptSandboxPreparation(t, n, "tpc_unresolved", sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\n"))
+	acceptSandboxPreparation(t, n, "tpc_unresolved", sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\n"))
 
 	failed := awaitPrep(t, n, "tpc_unresolved", "failed")
 	if !strings.Contains(failed.Failure, "OpenCode database path is not a regular file") {
@@ -1660,7 +1698,7 @@ func TestPreparationSeedsZeroForAProviderWithNoRefreshGrant(t *testing.T) {
 	// at all is the missing-object rule at this seam: they are services nobody
 	// has signed in to, and they are composed rather than failing the topic.
 	prepareSandboxLifecycle(t, n, "tpc_no_refresh",
-		sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\nsecrets:\n  services: [github-copilot]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\nsecrets:\n  services: [github-copilot]\n"))
 
 	grant := grantFor(t, <-fake.oauth, "github-copilot")
 	// The precondition the assertion below would otherwise pass without: the
@@ -1701,7 +1739,7 @@ func TestPreparationCarriesTheDeviceFlowAndAJWTSentinel(t *testing.T) {
 	// document above holds an object for it alone — the other two logins this
 	// topic composes are services nobody has signed in to.
 	prepareSandboxLifecycle(t, n, "tpc_device",
-		sandboxedCheckoutWithConfig(t, "harnesses: [opencode]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [opencode]\n"))
 
 	grant := grantFor(t, <-fake.oauth, "xai")
 	if grant.ID != "tpc_device-g1/xai" {
@@ -1738,7 +1776,7 @@ func TestPreparationRejectsAnthropicOAuthWithoutAnAuthoritativeSource(t *testing
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), nil, mintStoreAt(t, stateDir))
 
 	acceptSandboxPreparation(t, n, "tpc_oauth_no_source",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"))
 	failed := awaitPrep(t, n, "tpc_oauth_no_source", "failed")
 	if !strings.Contains(failed.Failure, "no authoritative source") {
 		t.Fatalf("preparation failure = %q, want missing authoritative source", failed.Failure)
@@ -1829,10 +1867,10 @@ func TestCloneTokenNeverReachesTheLog(t *testing.T) {
 	}
 }
 
-// TestTheCombinedDefaultImageIsBooted: a config with no image of its own boots
-// the one combined default image — the exact reference, nothing resolved — and
+// TestTheDefaultImageIsBooted: a config with no image of its own boots
+// the one default image — the exact reference, nothing resolved — and
 // carries the operator's ghcr.io credential into Prepare beside it.
-func TestTheCombinedDefaultImageIsBooted(t *testing.T) {
+func TestTheDefaultImageIsBooted(t *testing.T) {
 	t.Parallel()
 
 	fake := newRecordingSandbox()
@@ -2169,7 +2207,7 @@ func TestCleanupTopicWaitsForPreparationAndDeletesItsGeneration(t *testing.T) {
 	n.UseSandboxOAuth(sentinels, filepath.Join(stateDir, "oauth.sock"), nil, mintStoreAt(t, stateDir))
 
 	acceptSandboxPreparation(t, n, "tpc_racing_delete",
-		sandboxedCheckoutWithConfig(t, "harnesses: [claude-code]\n"))
+		sandboxedCheckoutWithConfig(t, "image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"))
 	<-fake.prepareStarted
 
 	vmID, err := vm.SandboxName("tpc_racing_delete", 1)
@@ -3141,7 +3179,7 @@ func TestHardResetDeletesThenPrepares(t *testing.T) {
 	// the release default image, pulled with the hub's registry credential,
 	// and the clone token is fetched again.
 	if got := <-fake.images; got != testDefaultImage {
-		t.Fatalf("reset prepared image %q, want the combined default", got)
+		t.Fatalf("reset prepared image %q, want the default image", got)
 	}
 	if got := <-fake.auths; got == nil || got.Password != "dckr_pat_test" {
 		t.Fatalf("reset prepared without the registry credential: %+v", got)
@@ -3229,7 +3267,7 @@ func TestHardResetOfATopicWithNoVMStillPrepares(t *testing.T) {
 		t.Fatalf("prepared %q, want tpc_reset_cold", got)
 	}
 	if got := <-fake.images; got != testDefaultImage {
-		t.Fatalf("prepared image %q, want the combined default", got)
+		t.Fatalf("prepared image %q, want the default image", got)
 	}
 	awaitPrep(t, n, "tpc_reset_cold", "ready")
 }
@@ -3303,11 +3341,10 @@ func TestGenerationOneHardResetRefusesMissingOrIncorrectLegacyCustody(t *testing
 	assertQuiet(t, fake.prepared)
 }
 
-// TestHardResetWithoutAHarnessBootsTheCombinedDefault: a topic arrives with no
-// harness, and that no longer matters — the
-// combined default image carries every shipped harness, so the preparation
-// runs rather than failing over a word only image selection ever used.
-func TestHardResetWithoutAHarnessBootsTheCombinedDefault(t *testing.T) {
+// TestHardResetWithoutAHarnessBootsTheDefaultImage: a hard reset of a topic
+// that declares no harness prepares and boots the default image, which
+// carries no agent.
+func TestHardResetWithoutAHarnessBootsTheDefaultImage(t *testing.T) {
 	t.Parallel()
 
 	fake := newRecordingSandbox()
@@ -3323,7 +3360,7 @@ func TestHardResetWithoutAHarnessBootsTheCombinedDefault(t *testing.T) {
 
 	awaitPrep(t, n, "tpc_reset_noharness", "ready")
 	if image := <-fake.images; image != testDefaultImage {
-		t.Fatalf("the reset booted %q, want the combined default image", image)
+		t.Fatalf("the reset booted %q, want the default image", image)
 	}
 }
 

@@ -171,10 +171,10 @@ describe('which nodes can take the topic', () => {
 
 describe('the image versions a new sandboxed topic can be pinned to', () => {
   it('offers the current version first, by the version it resolves to', () => {
-    expect(imageOptions({ current: '2.1.0', versions: ['2.2.0', '2.1.0', '2.0.0'] })).toEqual([
-      { value: '2.1.0', label: 'Current (2.1.0)' },
-      { value: '2.2.0', label: '2.2.0' },
-      { value: '2.0.0', label: '2.0.0' },
+    expect(imageOptions({ current: '3.1.0', versions: ['3.2.0', '3.1.0', '3.0.0'] })).toEqual([
+      { value: '3.1.0', label: 'Current (3.1.0)' },
+      { value: '3.2.0', label: '3.2.0' },
+      { value: '3.0.0', label: '3.0.0' },
     ])
   })
 })

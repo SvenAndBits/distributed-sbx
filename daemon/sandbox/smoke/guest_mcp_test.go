@@ -57,7 +57,7 @@ func readGuestJSON(t *testing.T, s *smoke, path string) map[string]any {
 // instruction hooks are there in both cases.
 func stepGuestMCPConfig(t *testing.T, s *smoke) {
 	requireGuestMCP(t, s, true)
-	if err := vm.RefreshGuestHarness(s.ctx, s.sandbox(t), s.cfg, vm.OpenCodeWork(s.cfg.Harnesses, nil), false, nil); err != nil {
+	if err := vm.RefreshGuestHarness(s.ctx, s.sandbox(t), s.cfg, vm.OpenCodeWork(s.cfg.Harnesses), false, nil); err != nil {
 		t.Fatal(err)
 	}
 	requireGuestMCP(t, s, false)

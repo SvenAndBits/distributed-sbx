@@ -138,13 +138,15 @@ export interface TopicResetCommand {
   /** Exact old-generation resources a hard reset removes first; every category empty for soft. */
   cleanup: TopicResources
   /**
-   * The combined default image version the rebuilt VM boots, from the hub's
+   * The default image version the rebuilt VM boots, from the hub's
    * topic row. A soft reset carries none: it boots the snapshot of the disk it
    * kept, from the image that disk was built from.
    */
   imageTag?: string
   /** The topic's MCP setting; the rebuilt guest registers the hub MCP server when true. */
   mcp: boolean
+  /** The topic's Claude Desktop switch; the rebuilt VM opens the catalog's claude-desktop hosts when true. */
+  claudeDesktop: boolean
 }
 
 /**
@@ -613,6 +615,7 @@ const topicResetCommandShape: Shape = {
   cleanup: isTopicResources,
   imageTag: optional(isString),
   mcp: isBoolean,
+  claudeDesktop: isBoolean,
 }
 
 const browserReportShape: Shape = {
@@ -1191,7 +1194,7 @@ export interface LifecycleOperation {
 }
 
 /**
- * Which combined default image versions a topic may be pinned to: every plain
+ * Which default image versions a topic may be pinned to: every plain
  * `X.Y.Z` tag of the private `ghcr.io/svenandbits/distributed-sandbox` repository at or
  * above the contract floor, newest first, and which of them `latest` currently
  * resolves to. The repository and the floor are hubd's (`protocol` in Go);
@@ -1202,15 +1205,13 @@ export interface SandboxImages {
   current: string
   /** Every selectable version, sorted descending by semver. */
   versions: string[]
-  /** The verified harness inventory keyed by selectable version. */
-  harnesses: Record<string, Harness[]>
 }
 
 /**
- * What a sandboxed topic runs in. `harnesses` is the applied inventory (or the
- * original Claude Code/OpenCode pair when omitted for the default image).
- * `image` carries the evaluated reference; `dockerfile` is the build recipe
- * path. Expressions never cross the wire.
+ * What a sandboxed topic runs in. `harnesses` is what the project image
+ * declares it installs; omitted means none. `image` carries the evaluated
+ * reference; `dockerfile` is the build recipe path. Expressions never cross
+ * the wire.
  */
 export interface ExecutionProfile {
   image?: string
@@ -1231,7 +1232,7 @@ export interface TopicLifecycle {
   /** Resolved image digest of the last Sandbox preparation. */
   digest?: string
   /**
-   * The exact combined-default-image version this topic is pinned to. Every
+   * The exact default-image version this topic is pinned to. Every
    * topic carries one from creation.
    * It is what boots when the project declares no image and no build, and the
    * pin a Destroy & recreate keeps.
@@ -1358,7 +1359,7 @@ export interface LifecycleCommand {
   /** Exact older-generation resources a recreate must remove first; every category empty otherwise. */
   cleanup: TopicResources
   /**
-   * The combined default image version this topic is pinned to, from the hub's
+   * The default image version this topic is pinned to, from the hub's
    * topic row. The node composes the reference from it when the project
    * declares no image and no build; every command carries it, and an empty one is refused.
    */
@@ -1369,6 +1370,12 @@ export interface LifecycleCommand {
    * configuration when true and removes it when false.
    */
   mcp: boolean
+  /**
+   * The topic's Claude Desktop switch, stamped on a sandboxed prepare, restart
+   * and recreate. The node opens the catalog's claude-desktop hosts in the VM's
+   * network policy when true, as ordinary egress with no credential.
+   */
+  claudeDesktop: boolean
 }
 
 /** The node's own 202: the command is durably held. */
@@ -1751,6 +1758,7 @@ const lifecycleCommandShape: Shape = {
   cleanup: isTopicResources,
   imageTag: optional(isString),
   mcp: isBoolean,
+  claudeDesktop: isBoolean,
 }
 
 const lifecycleCommandAcceptedShape: Shape = {

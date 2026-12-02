@@ -455,3 +455,41 @@ it('keeps pending and failed removal on the same hostname when shared-address qu
   await until(() => !remove.disabled && changes === 1)
   expect(row('second.example.com').textContent).not.toContain('removal unavailable')
 })
+
+it('names the Claude Desktop switch for a closed Claude Desktop host and offers no allow', async () => {
+  const api = await setup((_request, response) => json(response, 200, { rules: [] }))
+  const view = {
+    nodeId: 'node',
+    nodeName: 'Node',
+    projectId: repository.projectId,
+    topic: { id: 'topic', repo: repository.namespace },
+  } as TopicView
+  await act(async () =>
+    root.render(
+      <NetworkPanel
+        view={view}
+        landing={undefined}
+        onLanded={() => {}}
+        denials={{
+          api,
+          report: [
+            {
+              ...denial,
+              peer: 'api.anthropic.com',
+              hostname: 'api.anthropic.com',
+              state: 'claude-desktop-off',
+              silenceRule: undefined,
+            },
+          ],
+          saturation: undefined,
+          failed: '',
+          busy: false,
+          allow: () => {},
+        }}
+      />,
+    ),
+  )
+  expect(host.textContent).toContain('api.anthropic.com')
+  expect(host.textContent).toContain('Claude Desktop switch off')
+  expect(host.textContent).not.toContain('Allow')
+})

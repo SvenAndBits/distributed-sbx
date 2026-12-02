@@ -37,6 +37,7 @@ it.each([0, 7])(
       [`${topicPath}/notices`]: { notices: [] },
       [`${topicPath}/fleet`]: { revision: 0, shares: [] },
       [`${topicPath}/mcp`]: { enabled: false, overrides: {} },
+      [`${topicPath}/claude-desktop`]: { enabled: true, restartPending: false },
       [`${topicPath}/mounts`]: [],
       [`${topicPath}/vault`]: { revision: 0, enabled: false, grants: [] },
       '/api/nodes/node/sandbox-probes': {

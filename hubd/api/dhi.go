@@ -30,7 +30,7 @@ const (
 )
 
 // dhiHost is the one registry whose validation resolves the retired
-// per-harness template manifests rather than pinging. The combined default
+// per-harness template manifests rather than pinging. The default
 // image retired what this path proves; it is deleted with the private-base
 // work the ledger's SBX-24.2 row records, and until then a dhi.io credential
 // is still validated the way it was stored.

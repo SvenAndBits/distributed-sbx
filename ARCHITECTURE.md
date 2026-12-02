@@ -121,8 +121,9 @@ runtime state and managed Docker disks and manifests. Those files are not backed
 
 ## Terminals
 
-Hubd starts no agent. An operator opens a topic terminal and starts Claude Code or OpenCode in it by
-hand ([ADR 0057](docs/adr/0057-replace-agent-sessions-with-topic-scoped-operator-terminals.md)).
+Hubd starts no agent. An operator opens a topic terminal and, where the project image installs
+Claude Code or OpenCode, starts it by hand
+([ADR 0057](docs/adr/0057-replace-agent-sessions-with-topic-scoped-operator-terminals.md)).
 
 The hub polls pending Fleet requests and MCP approvals separately from the overview. An MCP approval
 names the calling topic, not a process inside it.
@@ -198,13 +199,14 @@ Preparation separately composes and applies the configuration. Ad-hoc topics nee
 healthy sandbox-capable node and probe no checkout.
 
 Hubd composes repository and hub project layers; the node executes the stamped result. Fresh
-preparation resolves the sandbox harnesses from the pinned default image version or custom image
-declaration. The default image, 2.3.0, also carries `openssh-server`, with `ssh.service` and
-`ssh.socket` masked and no host key, and `bubblewrap`; its `agent` user is unlocked for key login.
-Restart and automatic login grants use the applied sandbox profile, not the list of known harness
-names. Preparation checks the image contract and declared harnesses, clones fresh in the guest, and
-runs setup there. Only explicitly exposed checkout paths are mounted read-only from the host; the
-host working tree is not otherwise the guest's working tree. A project Dockerfile is an explicit
+preparation takes the sandbox harnesses from the declaration of the project image; the default
+image, 3.0.0, carries no agent and a topic on it has no harness. The default image also carries
+`openssh-server`, with `ssh.service` and `ssh.socket` masked and no host key, and `bubblewrap`; its
+`agent` user is unlocked for key login. Restart and automatic login grants use the applied sandbox
+profile, not the list of known harness names; a harness that is not declared gets no login.
+Preparation checks the image contract and declared harnesses, clones fresh in the guest, and runs
+setup there. Only explicitly exposed checkout paths are mounted read-only from the host; the host
+working tree is not otherwise the guest's working tree. A project Dockerfile is an explicit
 exception to guest execution: build `RUN` steps execute through host Docker, with a filtered context
 and restricted build options ([Sandbox builds](docs/sandbox-builds.md)). An ad-hoc sandbox uses the
 shared ad-hoc layer, starts in guest home, and has no checkout-relative inputs, custom build or
@@ -341,6 +343,14 @@ the login it started with is still in place; `logout` moves the login aside unde
 it removes anything. The helper ships as the Homebrew formula `distributed-claude-desktop` with a
 `sync` service; the doctor treats it as an optional macOS component. See
 [Claude Desktop](docs/claude-desktop.md).
+
+**Claude Desktop's destinations are a per-topic switch.** Hubd stores it on the topic (on unless
+creation turns it off) and stamps it on every prepare, restart and recreate command as
+`claudeDesktop`; the node then adds the hosts of the catalog's network-only `claude-desktop` entry
+to the boot's egress, beside and independent of any harness login
+([IDL 0114](docs/idl/0114-open-claude-desktops-destinations-through-a-per-topic-switch.md)). The
+last successful boot's value is kept with its applied configuration, so a changed switch is reported
+as a pending network change until the next restart.
 
 ## File access
 

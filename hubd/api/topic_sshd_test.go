@@ -259,7 +259,7 @@ func TestTheGuestSSHDRoutesRefuseBrowsersCookiesAndBadKeys(t *testing.T) {
 
 // sshdLockedMessage is the node's refusal for an image whose login user is
 // locked for SSH login.
-const sshdLockedMessage = "start guest sshd in topic " + sshdLocked + ": the image's login user agent is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' agent in its Dockerfile"
+const sshdLockedMessage = "start guest sshd in topic " + sshdLocked + ": the image's login user agent is locked for SSH login; rebuild the image from distributed-sandbox 3.0.0 or run usermod -p '*' agent in its Dockerfile"
 
 // Unknown topic, node offline, sandbox not ready, an image without sshd and an
 // image with a locked login user are distinct statuses, on both routes and

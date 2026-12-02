@@ -224,14 +224,37 @@ func TestRuntimeConfigHashNormalizesOnlyEquivalentEmptyCollections(t *testing.T)
 		"{}", "network: {}", "network: {silence: []}", "network: {silence: [example.com]}",
 		"env: {vars: {}, files: []}", "secrets: {allow: {}, sources: [], services: []}",
 		"integrations: {profiles: {}, registries: [], secrets: []}", "build: null", "setup: []", "host: {expose: []}",
+		"harnesses: []",
 	} {
 		if got, err := RuntimeConfigHash([]byte(document)); err != nil || got != want {
 			t.Fatalf("equivalent empty config %s changed fingerprint: %v", document, err)
 		}
 	}
-	for _, document := range []string{"harnesses: []", "image: ''", "build: {}", "cpus: 0", "memory: 0", "env: {vars: {VERSION: ''}}"} {
+	for _, document := range []string{"image: ''", "build: {}", "cpus: 0", "memory: 0", "env: {vars: {VERSION: ''}}"} {
 		if got, err := RuntimeConfigHash([]byte(document)); err != nil || got == want {
 			t.Fatalf("meaningful presence in %s was erased: %v", document, err)
+		}
+	}
+}
+
+// Fingerprints recorded before harnesses meant what a project image carries
+// stay valid: a configuration that declares harnesses, and a canonical stamp
+// with an empty list, hash as they did. The values were taken from the
+// previous RuntimeConfigHash.
+func TestRuntimeConfigHashKeepsRecordedFingerprints(t *testing.T) {
+	t.Parallel()
+
+	for document, want := range map[string]string{
+		"image: ghcr.io/acme/dev:1\nharnesses: [claude-code, opencode]\n":       "v1:4652b8ca294a7fbe4a7221fcc7a85c751714a0913207f455df1b388ecfeb3d3d",
+		"build: {dockerfile: .distributed/Dockerfile}\nharnesses: [opencode]\n": "v1:e6e6f10b3a802cf0795e9620e07ba782c0140fd98fb27ff85c3cc35d40a92c5a",
+		"network: {allow: [api.example.com]}\nharnesses: []\n":                  "v1:590a24f16036c9eccc5f9bbfeb6efa4fab2283fb8f9a72900f9770990ba55cab",
+	} {
+		got, err := RuntimeConfigHash([]byte(document))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("RuntimeConfigHash(%q) = %s, want %s", document, got, want)
 		}
 	}
 }
