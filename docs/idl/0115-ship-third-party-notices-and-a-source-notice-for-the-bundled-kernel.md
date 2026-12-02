@@ -33,8 +33,7 @@ notice naming that release's commit gives the same access as the download.
   sandbox image downloads) are declared by hand with the licence their own file states; the
   allowlist does not apply to them.
 - Every package with the runtime carries the GPL-2.0 and LGPL-2.1 texts and a notice naming the
-  runtime release, the fork commit of the kernel and its patches, and where to get them. The fork's
-  runtime archive gains the same texts.
+  runtime release, the fork commit of the kernel and its patches, and where to get them.
 - The app build copies the font and icon licences into the bundle.
 - The image documentation says where the source of the Debian packages in an image is obtained.
 - The copyright holder keeps the fork commit of every released runtime available.
