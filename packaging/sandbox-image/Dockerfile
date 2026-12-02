@@ -222,7 +222,6 @@ RUN dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source
 COPY packaging/sandbox-image/third-party-notices/ /tmp/third-party-notices/
 RUN { \
     echo 'Third-party software downloaded into the distributed-sandbox image outside apt'; \
-    cat /tmp/third-party-notices/opencode; \
     cat /tmp/third-party-notices/glab; \
     cat /tmp/third-party-notices/docker-buildx; \
     cat /tmp/third-party-notices/nushell; \

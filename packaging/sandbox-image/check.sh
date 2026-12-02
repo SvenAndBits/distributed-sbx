@@ -80,7 +80,6 @@ notice() {
     exit 1
   fi
 }
-notice 'opencode 2.2.6'
 notice 'glab 1.128.0'
 notice 'docker-buildx 0.38.2'
 notice 'nushell 0.116.1'
