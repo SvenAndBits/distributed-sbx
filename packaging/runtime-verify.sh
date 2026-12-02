@@ -154,6 +154,31 @@ if [ "$got_ref" != "$want_ref" ]; then
 fi
 echo "  fork commit ${got_ref:0:12}"
 
+# The licence material of the runtime (IDL 0115): the release archive carries
+# none, so `packaging/runtime-fetch.sh` adds the files of
+# `packaging/runtime-notices/` to the tree, and every package that copies the
+# tree carries them. The notices name the release and commit they were written
+# for; a tree whose notices name another one would ship the wrong kernel source
+# notice.
+want_tag=$(grep -oE 'MicrosandboxRuntimeTag = "[^"]+"' setup/microsandbox.go | cut -d'"' -f2)
+release_line="Runtime release: $want_tag (gitii-labs/microsandbox commit $want_ref)"
+for notice in LICENSE LICENSE-GPL-2.0-only LICENSE-LGPL-2.1-only SOURCE THIRD_PARTY_NOTICES COPYRIGHT-rust-library.html; do
+	if [ ! -f "$dir/$notice" ]; then
+		echo "$dir/$notice is missing: a runtime tree carries the licence texts and source" >&2
+		echo "notice of packaging/runtime-notices/. Fetch it with packaging/runtime-fetch.sh." >&2
+		exit 1
+	fi
+done
+for notice in SOURCE THIRD_PARTY_NOTICES; do
+	if ! grep -Fxq "$release_line" "$dir/$notice"; then
+		echo "$dir/$notice does not name the pinned runtime: it lacks the line" >&2
+		echo "  $release_line" >&2
+		echo "Regenerate packaging/runtime-notices/ with packaging/runtime-notices.py." >&2
+		exit 1
+	fi
+done
+echo "  licence texts and source notice for $want_tag"
+
 if [ ! -x "$msb" ]; then
 	echo "$msb is not executable, and the runtime spawns it." >&2
 	exit 1

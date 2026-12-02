@@ -34,6 +34,7 @@ class DistributedClaudeDesktop < Formula
 
   def install
     bin.install "distributed-claude-desktop"
+    doc.install "THIRD_PARTY_NOTICES"
   end
 
   def caveats

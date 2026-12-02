@@ -11,6 +11,14 @@ for the doctor on amd64 and arm64, the desktop app's `.deb` for Linux amd64, bin
 Linux and macOS, and the desktop app's `.dmg` for Apple Silicon. `SHA256SUMS` says what should have
 arrived. `make deb`, `make tarball` and `make brew` build the same things locally, into `dist/`.
 
+Each package carries the licences of the third-party code in it: `THIRD_PARTY_NOTICES` at the top of
+a tarball, under `/usr/share/doc/<package>/` from a `.deb` and in the formula's `share/doc` from
+Homebrew. The sandbox runtime in the node's packages carries its own in its directory —
+`/usr/lib/distributed/runtime` from the `.deb`, `runtime/` in the tarball and under the formula's
+`libexec`: the Apache-2.0, GPL-2.0 and LGPL-2.1 texts, the notices of its Rust crates, and `SOURCE`,
+which names the runtime release, the commits its Linux kernel and kernel patches are built from, and
+where that source is downloaded.
+
 All Mac components require macOS 26 or later, including the doctor and helpers installed from
 tarballs. The Mac node ships for Apple Silicon only; Intel Macs get the hub and the doctor.
 
@@ -383,8 +391,8 @@ io.github.svenandbits.distributed-sbx.managed=hubd`. `install` does not start hu
 the hubd image has no data-encryption key unless `DISTRIBUTED_HUB_DEK` names a key file, and the
 doctor installs hubd only where the TPM or the Keychain holds that key.
 
-The hub's image is the binary and nothing else — no shell, no package manager, and an unprivileged
-user. It listens on 29300 inside the container, and its password goes to the log on the first start.
+The hub's image is the binary on a Debian slim base, run as an unprivileged user. It listens on
+29300 inside the container, and its password goes to the log on the first start.
 
 ```sh
 docker run -d --name distributed-hubd -p 127.0.0.1:29300:29300 \
@@ -395,7 +403,7 @@ docker logs distributed-hubd | grep 'shown once'
 ```
 
 If that line has already scrolled away, set a new one against the same volume rather than starting
-over. The `ENTRYPOINT` takes a verb, so this works on an image with no shell in it:
+over. The `ENTRYPOINT` takes a verb:
 
 ```sh
 docker stop distributed-hubd

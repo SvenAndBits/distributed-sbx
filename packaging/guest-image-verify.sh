@@ -85,7 +85,7 @@ done
 # Defends the shipped OpenCode login plugin, with exactly the bytes produced by
 # this checkout.
 plugins="${PLUGIN_DIR:-$(dirname "$0")/../bin/share/distributed}"
-for name in opencode-login/index.js opencode-login/package.json; do
+for name in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do
 	file="/share/distributed/$name"
 	if ! debugfs -R "dump $file $extracted/bundle" "$image" >/dev/null 2>&1 ||
 		! cmp -s "$plugins/$name" "$extracted/bundle"; then
@@ -115,10 +115,10 @@ fi
 # Defends the support-only layout: no extra auto-discovered plugin or package member.
 for path in /share/distributed /share/distributed/opencode-login; do
 	listing=$(debugfs -R "ls -p $path" "$image" 2>/dev/null |
-		awk -F/ 'NF>3 && $6 != "" && $6 != "." && $6 != ".." { print $6 }' | sort)
+		awk -F/ 'NF>3 && $6 != "" && $6 != "." && $6 != ".." { print $6 }' | LC_ALL=C sort)
 	case "$path" in
 	/share/distributed) expected=$(printf 'opencode-login\n') ;;
-	*) expected=$(printf 'index.js\npackage.json\n') ;;
+	*) expected=$(printf 'THIRD_PARTY_NOTICES.txt\nindex.js\npackage.json\n') ;;
 	esac
 	if [ "$listing" != "$expected" ]; then
 		echo "$image's $path holds something other than the OpenCode bundles." >&2

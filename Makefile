@@ -1,6 +1,6 @@
 # `app` is also a directory, so it has to be said out loud: without this, make
 # looks at app/, finds it newer than nothing, and declares it up to date.
-.PHONY: help setup fmt lint plugins plugins-present vet-tags test build guest-image runtime app darwin-hubd sandbox-node deb tarball brew image ci e2e-update-releases e2e-vm-update e2e-vm-install e2e-sandbox-package e2e-browser e2e-checkout sandbox-smoke sandbox-docker sandbox-build sandbox-import doctor-docker change golden icons fonts clean
+.PHONY: help setup fmt lint plugins plugins-present vet-tags licence-check test build guest-image runtime app darwin-hubd sandbox-node deb tarball brew image ci e2e-update-releases e2e-vm-update e2e-vm-install e2e-sandbox-package e2e-browser e2e-checkout sandbox-smoke sandbox-docker sandbox-build sandbox-import doctor-docker change golden icons fonts clean
 
 # Where the Go is. The local x/vt module is patched here because resize reflow
 # needs emulator state its public API does not expose. gofumpt takes directories
@@ -155,6 +155,7 @@ lint: plugins web-build ## Format check, vet, lint, typecheck
 	  echo "lint: both, and a release is where you would find out."; exit 1; }
 # govet covers the default Go vet analyzers in each golangci-lint run below.
 	$(MAKE) vet-tags
+	$(MAKE) licence-check
 	# Worktrees share golangci-lint's lock; wait for another runner without skipping lint.
 	golangci-lint run --allow-serial-runners
 # vt's lint config excludes upstream files; keep vet coverage for those files.
@@ -201,6 +202,12 @@ macos-golden-clone-test: ## Prove native clonefile and ext4 growth on macOS (req
 	done; \
 	PATH="$$keg/sbin:$$PATH" CC=/usr/bin/clang CGO_ENABLED=1 DISTRIBUTED_REQUIRE_NATIVE_CLONE=1 \
 		go test $(GO_RACE_FLAGS) -count=1 -v -run '^TestCloneExt4$$' ./daemon/sandbox/storage
+
+# Every Go module linked into a shipped command, on every shipped platform and
+# build-tag set, has a licence file with an allowed licence (IDL 0115). The
+# packaging writes the same texts into every package as THIRD_PARTY_NOTICES.
+licence-check: ## Check the licences of the Go modules linked into shipped commands
+	packaging/third-party-notices.sh --check
 
 vet-tags: ## go vet every sandbox build-tag combination
 	@for tags in $(SANDBOX_TAGS); do \
@@ -406,9 +413,12 @@ test: plugins test-names browser-fixture-test ## Run all tests (two cores overni
 	packaging/darwin-hubd-verify_test.sh
 	PYTHONDONTWRITEBYTECODE=1 python3 packaging/macos-minimum_test.py
 	PYTHONDONTWRITEBYTECODE=1 python3 packaging/pnpm-native_test.py
+	PYTHONDONTWRITEBYTECODE=1 python3 packaging/runtime-notices_test.py
 	packaging/node-verify_test.sh
 	packaging/runtime-verify_test.sh
 	packaging/runtime-fetch_test.sh
+	packaging/runtime-notices_test.sh
+	packaging/third-party-notices_test.sh
 	packaging/ci-cores_test.sh
 	bash packaging/clean-worktree_test.sh
 	packaging/race-flags_test.sh
@@ -485,7 +495,7 @@ plugins: $(LOGIN_PLUGIN_MODULES) ## Bundle the guest OpenCode login plugin into 
 # a suite that prepared a VM without the plugin would fail inside the guest,
 # minutes later, saying something else entirely.
 plugins-present:
-	@for bundle in opencode-login/index.js opencode-login/package.json; do \
+	@for bundle in opencode-login/index.js opencode-login/package.json opencode-login/THIRD_PARTY_NOTICES.txt; do \
 	  test -f "$(PLUGIN_DIR)/$$bundle" || { \
 	    echo "$(PLUGIN_DIR)/$$bundle is not there, and this target does not build it."; \
 	    echo "It is esbuild's output over"; \

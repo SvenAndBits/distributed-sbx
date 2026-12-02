@@ -4,6 +4,7 @@
 # The fork publishes the runtime as a release, one tarball per platform, whose
 # root is the tree a node boots through: bin/msb, libkrunfw and the Go FFI under
 # lib/, and distributed-runtime.commit naming the fork commit it was built from.
+# The licence texts and notices of packaging/runtime-notices/ are added to it.
 # This downloads the tarball for the release `setup/microsandbox.go` pins,
 # checks it against `packaging/runtime.sha256`, unpacks it and asks
 # `packaging/runtime-verify.sh` whether it is the tree this node is built
@@ -61,6 +62,11 @@ fi
 # which mean nothing here and which tar run as root would otherwise apply.
 mkdir "$work/tree"
 tar -xzf "$work/$asset" --no-same-owner -C "$work/tree"
+# The release archive carries no licence files. The licence texts, the crate
+# notices and the source notice of the kernel this release bundles are written
+# by packaging/runtime-notices.py for the pinned release and added here, so
+# every package that copies the tree carries them (IDL 0115).
+install -m 0644 packaging/runtime-notices/* "$work/tree/"
 packaging/runtime-verify.sh "$work/tree" "$arch"
 
 rm -rf "$dest"
