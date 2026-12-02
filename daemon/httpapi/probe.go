@@ -56,8 +56,8 @@ type sandboxProbeAnswer struct {
 	// capability report's words, which the dialog shows. Absent on every
 	// other answer.
 	Reason string `json:"reason,omitempty"`
-	// Harnesses is the project's image declaration or default-image narrowing.
-	// The hub provides the selected default image's inventory separately.
+	// Harnesses is what the project's image declares it installs; empty for
+	// the default image, which carries no agent.
 	Harnesses []protocol.Harness `json:"harnesses,omitempty"`
 	// Dockerfile is the project's declared Dockerfile path, absent when it
 	// declares none. The dialog says what creating this topic will do only

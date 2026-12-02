@@ -14,8 +14,9 @@ access.
    shipped catalog reads Claude Code's `anthropic` from its native Keychain item on macOS and
    `~/.claude/.credentials.json` on Linux. OpenCode's `opencode-anthropic`, `openai`,
    `github-copilot`, and `xai` use native V2 SQLite credentials in the node account's OpenCode
-   database. The two Anthropic grants have separate authorities, including in a topic that runs both
-   harnesses. An operator-defined catalog can choose different sources.
+   database. The two Anthropic grants have separate authorities, including in a topic that declares
+   both harnesses. A login is brokered only for a harness the topic's project image declares. An
+   operator-defined catalog can choose different sources.
 3. If login is needed, sign in through a flow that updates that source:
    - On Linux with Claude Code's default configuration, use `claude auth login` for `anthropic`. A
      custom `CLAUDE_CONFIG_DIR` changes where Claude writes; the login must update the file

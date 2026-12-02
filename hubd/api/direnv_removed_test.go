@@ -16,7 +16,7 @@ func TestTopicCreationRefusesADirenvField(t *testing.T) {
 	var refusal map[string]string
 	h.call(http.MethodPost, "/api/topics", map[string]any{
 		"nodeId": node.record.ID, "requestId": requestID,
-		"imageTag": "2.0.0", "direnv": true,
+		"imageTag": "3.0.0", "direnv": true,
 	}, http.StatusBadRequest, &refusal)
 	if refusal["error"] != `unknown field "direnv"` {
 		t.Fatalf("direnv refusal = %v", refusal)

@@ -214,7 +214,7 @@ func TestGuestSSHDEnsureWithALockedUserIsErrGuestSSHDUserLocked(t *testing.T) {
 	if !errors.Is(err, ErrGuestSSHDUserLocked) {
 		t.Fatalf("err = %v, want ErrGuestSSHDUserLocked", err)
 	}
-	if want := "login user " + current.Username + " is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' " + current.Username; !strings.Contains(err.Error(), want) {
+	if want := "login user " + current.Username + " is locked for SSH login; rebuild the image from distributed-sandbox 3.0.0 or run usermod -p '*' " + current.Username; !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %q, want it to contain %q", err, want)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "sshd")); !os.IsNotExist(err) {

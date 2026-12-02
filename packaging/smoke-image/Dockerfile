@@ -1,3 +1,7 @@
+# The smoke's fixture project image. It installs OpenCode itself, as any
+# project image that declares a harness does: the smoke declares opencode, so
+# preparation checks the native version, installs the login plugin and opens
+# the guest store against a real musl CLI.
 FROM alpine:3.24.4 AS opencode
 RUN apk add --no-cache bash ca-certificates curl libstdc++
 COPY packaging/opencode/install.sh /tmp/install-opencode.sh
@@ -17,7 +21,5 @@ RUN set -eu; \
     tar -xzf /tmp/glab.tar.gz -C /usr/local bin/glab; \
     rm /tmp/glab.tar.gz; \
     glab --version
-# Preparation checks the native version even when the project does not narrow
-# its harnesses. Carry the real musl CLI so the smoke exercises that contract.
 COPY --from=opencode /usr/local/bin/opencode /usr/local/bin/opencode
 RUN test "$(opencode --version)" = "opencode v2.2.6"

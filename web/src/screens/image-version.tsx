@@ -10,7 +10,7 @@ import type { ImageChoice } from './new-topic.tsx'
 import { LifecycleQuestion } from './operation-progress.tsx'
 
 /**
- * Moving a sandboxed topic from one version of the combined default image to
+ * Moving a sandboxed topic from one version of the default image to
  * another.
  *
  * Two pages rather than one dialog, because this is two questions and only the

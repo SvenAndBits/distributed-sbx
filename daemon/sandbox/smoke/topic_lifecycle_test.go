@@ -180,14 +180,15 @@ func runSandboxRealLifecycle(t *testing.T, root setup.DataRoot, adhoc bool) {
 	if err := os.Mkdir(filepath.Join(main, ".distributed"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// A project-owned fixture key withholds automatic host-login brokering.
-	// No model endpoint is called, and no operator provider account is read.
+	// A project-owned fixture key on the default image, which declares no
+	// harness and so brokers no login. No model endpoint is called, and no
+	// operator provider account is read.
 	if err := os.WriteFile(filepath.Join(main, ".distributed", "proof.env"), []byte("ANTHROPIC_API_KEY=snapshot-proof-no-model-service\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	config := fmt.Sprintf("image: %s\nharnesses: [claude-code]\ncpus: 2\nmemory: 1024\nsecrets:\n  sources: [.distributed/proof.env]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\nnetwork:\n  allow:\n    - %s\n    - %s\n    - %s\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
+	config := fmt.Sprintf("image: %s\ncpus: 2\nmemory: 1024\nsecrets:\n  sources: [.distributed/proof.env]\n  allow:\n    ANTHROPIC_API_KEY: [api.anthropic.com]\nnetwork:\n  allow:\n    - %s\n    - %s\n    - %s\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
 	if adhoc {
-		config = fmt.Sprintf("image: %s\nharnesses: [claude-code]\ncpus: 2\nmemory: 1024\nenv:\n  vars: {ADHOC_CONFIG_REVISION: first}\nnetwork:\n  allow: [%s, %s, %s]\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
+		config = fmt.Sprintf("image: %s\ncpus: 2\nmemory: 1024\nenv:\n  vars: {ADHOC_CONFIG_REVISION: first}\nnetwork:\n  allow: [%s, %s, %s]\n", snapshotImage, strings.TrimPrefix(source.url, "https://"), strings.TrimPrefix(source.guestURL, "http://"), guestAllow)
 		if _, err := hub.Store.PutAdhocSandboxConfig(ctx, store.AdhocSandboxConfig{YAML: config}); err != nil {
 			t.Fatal(err)
 		}
@@ -526,7 +527,7 @@ func (m *snapshotManager) Prepare(ctx context.Context, topic string, generation 
 		src.WorkDir = path.Base(checkout)
 		src.Placeholder = secret.Placeholder()
 	}
-	return vm.Prepare(ctx, sb, cfg, src, oauth, vm.OpenCodeWork(cfg.Harnesses, oauth), hubMCP, report)
+	return vm.Prepare(ctx, sb, cfg, src, oauth, vm.OpenCodeWork(cfg.Harnesses), hubMCP, report)
 }
 
 func (m *snapshotManager) SoftReset(ctx context.Context, topic string, generation uint64, cfg *sandbox.Config, checkout, token string, before vm.BeforeSetup, oauth []sandbox.OAuthGrant, service *sandbox.StaticService, static []*vm.StaticSecret, level protocol.SandboxLogLevel, hubMCP bool, report vm.ProgressFunc) error {
@@ -547,7 +548,7 @@ func (m *snapshotManager) SoftReset(ctx context.Context, topic string, generatio
 	if err != nil {
 		return err
 	}
-	return vm.RefreshGuestHarness(ctx, sb, cfg, vm.OpenCodeWork(cfg.Harnesses, oauth), hubMCP, report, oauth...)
+	return vm.RefreshGuestHarness(ctx, sb, cfg, vm.OpenCodeWork(cfg.Harnesses), hubMCP, report, oauth...)
 }
 
 func (m *snapshotManager) Sandboxed(topic string, generation uint64) bool {

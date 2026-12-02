@@ -77,21 +77,48 @@ topic's name; renaming the topic renames the entry. A deleted topic's entry is r
 Connecting to a topic that is not running fails with `topic <id> is not running: start it in the
 hub`. Connecting does not start the topic.
 
-A Claude Code session that Claude Desktop starts in a topic receives the sandbox's
+Claude Desktop installs its own Claude Code in the topic's guest; the default image carries no agent
+and needs none. That Claude Code reaches the Anthropic API and the Claude download host through the
+topic's **Claude Desktop** switch; see
+[Claude Desktop's destinations](#claude-desktops-destinations). A Claude Code session that Claude
+Desktop starts in a topic receives the sandbox's
 [agent instructions](sandboxing.md#agent-instructions), as one started in a topic terminal does.
 
 The topic's sandbox image needs an OpenSSH server (`sshd`) and a login user that is not locked. The
-default image 2.3.0 has both. A project that builds its own image installs `openssh-server` and
-unlocks its login user with `usermod -p '*' <user>`; `useradd` locks a new user by default, and the
-images built from 2.2.0 or older have a locked `agent`. Connecting to a topic whose image lacks
-either fails with `the sandbox image of topic <id> cannot run the SSH server:` followed by the cause
-the node reports, `sandbox image has no sshd; install openssh-server in the image` or `the image's
-login user <user> is locked for SSH login; ...`, and the topic shows a notice.
+default image 3.0.0 has both. A project that builds its own image installs `openssh-server` and
+unlocks its login user with `usermod -p '*' <user>`; `useradd` locks a new user by default.
+Connecting to a topic whose image lacks either fails with `the sandbox image of topic <id> cannot
+run the SSH server:` followed by the cause the node reports, `sandbox image has no sshd; install
+openssh-server in the image` or `the image's login user <user> is locked for SSH login; ...`, and
+the topic shows a notice.
 
 The SSH user is the image's user. Until the helper has connected to a topic once, its configuration
 uses `agent`, the default image's user. A topic whose image has another user fails its first
 connection with `topic <id> logs in as <user>, not agent`; the next `sync`, within 10 seconds,
 writes the right user.
+
+### Claude Desktop's destinations
+
+The **Claude Desktop** switch opens `api.anthropic.com`, `downloads.claude.ai` and
+`platform.claude.com` in the topic's sandbox as ordinary egress. The switch brings no credential:
+Claude Desktop's Claude Code uses the login Claude Desktop brings. The hosts are the
+`claude-desktop` entry of the service catalog.
+
+The switch is on for a new topic. Turn it off in **New topic** under Integrations, or on the topic's
+**Claude Desktop** card, to keep the sandbox from reaching these hosts. MCP's `create_topic` takes
+`claudeDesktop: false`, and `set_topic_claude_desktop` changes it on a topic.
+
+The switch is the only control for these hosts. A denied request to one of them shows `Claude
+Desktop switch off` in the topic's Network tab while the switch is off, and `pending restart` after
+it is turned on until the next boot. Neither the topic's nor the project's denied destinations offer
+an Allow rule for them.
+
+A change on a running topic applies at its next **Restart**. Until then the card shows `Network
+changes pending · restart to apply`.
+
+The switch and a declared `claude-code` harness are independent. A topic that declares `claude-code`
+reaches the hosts of its brokered login whether the switch is on or off, and the login still
+substitutes the node's credential on `api.anthropic.com` when the switch opens the same host.
 
 ## Files
 

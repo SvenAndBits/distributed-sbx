@@ -147,7 +147,7 @@ func TestProjectConfigCompanionValidation(t *testing.T) {
 		{"custom path", "build: {dockerfile: build/Recipe}\nharnesses: [claude-code]", "FROM alpine", true, true},
 		{"missing path", "harnesses: [claude-code]", "FROM alpine", true, false},
 		{"blank path", "build: {dockerfile: ' '}\nharnesses: [claude-code]", "FROM alpine", true, false},
-		{"missing harness", "build: {dockerfile: Dockerfile}", "FROM alpine", true, false},
+		{"no harness", "build: {dockerfile: Dockerfile}", "FROM alpine", true, true},
 		{"invalid harness", "build: {dockerfile: Dockerfile}\nharnesses: [unknown]", "FROM alpine", true, false},
 		{"invalid path", "build: {dockerfile: ../Dockerfile}\nharnesses: [claude-code]", "FROM alpine", true, false},
 		{"empty recipe", "build: {dockerfile: Dockerfile}\nharnesses: [claude-code]", " \n", true, false},

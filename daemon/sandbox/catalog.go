@@ -24,6 +24,27 @@ var defaultServices []byte
 // data in the catalog.
 const RepoService = "github"
 
+// ClaudeDesktopService names the catalog's network-only entry for the
+// destinations Claude Desktop's own Claude Code reaches. A topic's Claude
+// Desktop switch opens its hosts; a project cannot select it.
+const ClaudeDesktopService = "claude-desktop"
+
+// ClaudeDesktopHosts is the network allowlist of the Claude Desktop entry.
+func (c *Catalog) ClaudeDesktopHosts() ([]string, error) {
+	// Configuration integrity: a node without its loaded catalog has no
+	// hosts to open.
+	if c == nil {
+		return nil, errors.New("sandbox service catalog is not configured")
+	}
+	service, ok := c.Services[ClaudeDesktopService]
+	// Configuration integrity: a switch that is on must open hosts, not boot
+	// a guest whose Claude Desktop session is denied without a reason.
+	if !ok || len(service.Network.Allow) == 0 {
+		return nil, fmt.Errorf("the service catalog has no %s entry with network.allow hosts", ClaudeDesktopService)
+	}
+	return slices.Clone(service.Network.Allow), nil
+}
+
 // ForProject synthesizes the selected GitLab deployment's repository service
 // before YAML validation. The shared catalog and GitHub declarations are unchanged.
 func (c *Catalog) ForProject(project projectidentity.Descriptor) (*Catalog, error) {
@@ -59,7 +80,7 @@ type Catalog struct {
 }
 
 // Service is one catalog entry. Exactly one of Static, OAuth and Refused is
-// set.
+// set, or none of them on a network-only entry that carries only Network.
 type Service struct {
 	// Network permits ordinary egress needed to use the selected service. It
 	// never authorizes credential injection; only Inject does that.
@@ -429,6 +450,9 @@ func (c *Catalog) Validate() error {
 			// the strength of an entry that exists to say no.
 			return fmt.Errorf("services.%s: is refused and also allows network; a refused service opens nothing", name)
 		case refused != "":
+		case svc.Static == nil && svc.OAuth == nil && len(svc.Network.Allow) > 0:
+			// A network-only entry: ordinary egress with no credential, which
+			// the topic's Claude Desktop switch opens.
 		case svc.Static != nil && svc.OAuth != nil:
 			return fmt.Errorf("services.%s: has both static and oauth; a service is one or the other", name)
 		case svc.Static != nil:
@@ -443,7 +467,7 @@ func (c *Catalog) Validate() error {
 				return fmt.Errorf("services.%s.oauth.%w", name, err)
 			}
 		default:
-			return fmt.Errorf("services.%s: is neither static, oauth nor refused", name)
+			return fmt.Errorf("services.%s: is neither static, oauth, refused nor network-only", name)
 		}
 	}
 	return c.checkGuestVariables()

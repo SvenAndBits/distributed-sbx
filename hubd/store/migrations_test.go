@@ -55,8 +55,8 @@ func TestAFreshDatabaseHoldsTheBaselineSchema(t *testing.T) {
 	store := openAt(t, filepath.Join(t.TempDir(), "hub.sqlite"))
 
 	version, err := userVersion(ctx, store.writer)
-	if err != nil || version != 1 {
-		t.Fatalf("user_version = %d, %v; want 1", version, err)
+	if err != nil || version != SchemaVersion() {
+		t.Fatalf("user_version = %d, %v; want %d", version, err, SchemaVersion())
 	}
 	var id int64
 	if err := store.writer.QueryRowContext(ctx, "PRAGMA application_id").Scan(&id); err != nil || id != ApplicationID {

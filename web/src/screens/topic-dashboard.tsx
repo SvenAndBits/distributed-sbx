@@ -57,6 +57,7 @@ import { OpenPort } from './open-port.tsx'
 import { type PreparationView, preparationOf, storageOperation } from './operation-progress.tsx'
 import { SandboxHealthStatus } from './sandbox-health.tsx'
 import { type SidebarActions, topicStopped } from './sidebar.tsx'
+import { TopicClaudeDesktop } from './topic-claude-desktop.tsx'
 import { TopicFleet } from './topic-fleet.tsx'
 import { TopicDocker, TopicStorage, useTopicStorage } from './topic-storage.tsx'
 import {
@@ -494,7 +495,7 @@ export function TopicDashboard({
             </Fact>
             <Fact name="starts in">{view.topic.dir || '—'}</Fact>
             {/*
-              The version of the combined default image this topic is
+              The version of the default image this topic is
               pinned to, and the one way it moves.
             */}
             <Fact name="image">
@@ -522,6 +523,11 @@ export function TopicDashboard({
           restartPending={networkPending}
         />
         <TopicMCP key={`mcp/${api.origin}/${view.topic.id}`} api={api} topicId={view.topic.id} />
+        <TopicClaudeDesktop
+          key={`claude-desktop/${api.origin}/${view.topic.id}`}
+          api={api}
+          topicId={view.topic.id}
+        />
         <TopicDocker storage={storage} />
         <TopicStorage storage={storage} />
         {cloudIntegrations ? (
@@ -1107,6 +1113,8 @@ export function NetworkPanel({
             action = <span className="font-mono text-2xs text-waiting-ink">pending restart</span>
           } else if (denial.state === 'denied-again') {
             action = <span className="font-mono text-2xs text-bad">denied again</span>
+          } else if (denial.state === 'claude-desktop-off') {
+            action = <span className="font-mono text-2xs text-dim">Claude Desktop switch off</span>
           } else if (denial.allow) {
             const entry = denial.allow
             const button = (

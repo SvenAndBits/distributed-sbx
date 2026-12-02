@@ -529,7 +529,7 @@ jobs:
             exit 1
           fi
 
-      # --no-cache, so the harness installers resolve their current versions.
+      # --no-cache, so the apt packages resolve their current versions.
       - name: Build the image
         run: docker build --no-cache --platform "linux/$ARCH" -t "$CANDIDATE" -f packaging/sandbox-image/Dockerfile .
 
@@ -558,8 +558,6 @@ jobs:
         run: |
           set -euo pipefail
           versions="$(docker run --rm "$CANDIDATE" cat /etc/distributed-sandbox/versions)"
-          claude="$(sed -n 's/^claude-code=//p' <<<"$versions")"
-          opencode="$(sed -n 's/^opencode=//p' <<<"$versions")"
           engine="$(sed -n 's/^docker-ce=//p' <<<"$versions")"
           systemd="$(sed -n 's/^systemd=//p' <<<"$versions")"
           compose="$(sed -n 's/^docker-compose-plugin=//p' <<<"$versions")"
@@ -569,8 +567,6 @@ jobs:
             --label "org.opencontainers.image.title=distributed-sandbox" \
             --label "org.opencontainers.image.version=$VERSION" \
             --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
-            --label "com.distributed.harness.claude-code=$claude" \
-            --label "com.distributed.harness.opencode=$opencode" \
             --label "com.distributed.sandbox.contract=2" \
             --label "com.distributed.sandbox.docker=$engine" \
             --label "com.distributed.sandbox.systemd=$systemd" \

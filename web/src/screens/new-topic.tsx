@@ -65,6 +65,8 @@ export interface Start {
    * decides, and keeps deciding for as long as nobody says otherwise here.
    */
   docker?: boolean
+  /** Whether the topic opens the destinations Claude Desktop's own Claude Code reaches. */
+  claudeDesktop: boolean
   vault?: VaultSelection
   fleet?: string[]
   /** The sandbox image version the topic is pinned to for its life. */
@@ -404,6 +406,7 @@ export function NewTopic({
   const [docker, setDocker] = useState<boolean>()
   const [vault, setVault] = useState(emptyVaultSelection)
   const [mcp, setMCP] = useState(false)
+  const [claudeDesktop, setClaudeDesktop] = useState(true)
   const [mcpOverrides, setMCPOverrides] = useState<MCPOverrides>({})
   const [fleet, setFleet] = useState<{ nodeId: string; ids: string[] }>({ nodeId: '', ids: [] })
   // The image versions, and the one chosen.
@@ -575,6 +578,7 @@ export function NewTopic({
         mcp: asked.mcp,
         mcpOverrides: asked.mcpOverrides,
         docker: asked.docker,
+        claudeDesktop: asked.claudeDesktop,
         imageTag: asked.imageTag,
       })
       setPendingCreate(undefined)
@@ -724,6 +728,14 @@ export function NewTopic({
               disabled={sealed}
             />
           )}
+          {/* Claude Desktop's destinations, open unless the operator closes them. */}
+          <Switch
+            name="claude-desktop"
+            label="Claude Desktop"
+            checked={claudeDesktop}
+            disabled={sealed}
+            onChange={setClaudeDesktop}
+          />
           <NewTopicMCP
             api={api}
             enabled={mcp}
@@ -866,6 +878,7 @@ export function NewTopic({
                     mcp,
                     mcpOverrides,
                     docker,
+                    claudeDesktop,
                     vault: repo !== ADHOC ? vault : undefined,
                     fleet: fleet.nodeId === node.id ? fleet.ids : [],
                     imageTag,

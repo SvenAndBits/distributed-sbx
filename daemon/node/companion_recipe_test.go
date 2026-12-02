@@ -48,7 +48,7 @@ func TestProbeUsesCompanionRecipeWithoutLocalFile(t *testing.T) {
 	if _, err := n.ProbeSandbox(t.Context(), checkout, stamp); err == nil {
 		t.Fatal("oversized companion accepted")
 	}
-	stamp.YAML = []byte("harnesses: [claude-code]\n")
+	stamp.YAML = []byte("image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n")
 	stamp.Dockerfile.Bytes = []byte("FROM scratch\n")
 	if _, err := n.ProbeSandbox(t.Context(), checkout, stamp); err == nil {
 		t.Fatal("companion without build declaration accepted")

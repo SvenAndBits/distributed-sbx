@@ -35,8 +35,11 @@ func stepPrepare(t *testing.T, s *smoke) {
 		t.Fatalf("the working directory already holds %q before preparation", out)
 	}
 	provideGH(t, s)
+	if !vm.OpenCodeWork(s.cfg.Harnesses) {
+		t.Fatalf("the smoke declares %q, want opencode so preparation does OpenCode work", s.cfg.Harnesses)
+	}
 	if got := strings.TrimSpace(s.must(t, "opencode --version")); got != "opencode v2.2.6" {
-		t.Fatalf("the smoke image must carry the pinned native OpenCode CLI, got %q", got)
+		t.Fatalf("the smoke's project image must carry the pinned native OpenCode CLI, got %q", got)
 	}
 
 	// Settings identity is provisioned before project setup even without keys
@@ -59,7 +62,7 @@ func stepPrepare(t *testing.T, s *smoke) {
 	// Keys a login wrote before preparation, which the hub MCP registration
 	// keeps (stepGuestMCPConfig).
 	seedGuestMCPDocuments(t, s)
-	if err := vm.Prepare(s.ctx, s.sandbox(t), s.cfg, src, nil, vm.OpenCodeWork(s.cfg.Harnesses, nil), true, rec.report); err != nil {
+	if err := vm.Prepare(s.ctx, s.sandbox(t), s.cfg, src, nil, vm.OpenCodeWork(s.cfg.Harnesses), true, rec.report); err != nil {
 		t.Fatalf("preparing %s: %v", smokeTopic, err)
 	}
 
@@ -278,7 +281,7 @@ func stepGuestLayer(t *testing.T, s *smoke) {
 	// resets PATH: an absolute path proves nothing about that.
 	sb := s.sandbox(t)
 	for range 2 { // Initial preparation and the retained-disk refresh share the installer.
-		if err := vm.RefreshGuestHarness(s.ctx, sb, s.cfg, vm.OpenCodeWork(s.cfg.Harnesses, nil), false, nil); err != nil {
+		if err := vm.RefreshGuestHarness(s.ctx, sb, s.cfg, vm.OpenCodeWork(s.cfg.Harnesses), false, nil); err != nil {
 			t.Fatal(err)
 		}
 		out, err := sb.Exec(s.ctx, "/bin/sh", []string{"-lc", `test "$(id -u)" = 65534 && test "$(command -v distributed-vault)" = /usr/local/bin/distributed-vault && distributed-vault --version`},

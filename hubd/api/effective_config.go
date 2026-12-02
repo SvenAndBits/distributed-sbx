@@ -116,7 +116,7 @@ func (a *API) composeSourceConfigOnNode(ctx context.Context, topic store.Topic, 
 			// validated runtime baseline, whether a build established it or a
 			// Restart did. Reuse does not establish build history; promotion
 			// keeps a Restart baseline's BuildKnown false.
-			retained, err = sandbox.DecodeAppliedConfig(applied.Stamp.YAML)
+			retained, err = sandbox.Decode(applied.Stamp.YAML)
 			if err != nil {
 				return nil, file, fmt.Errorf("decode applied build declaration: %w", err)
 			}
@@ -197,11 +197,7 @@ func (a *API) composeSourceConfigOnNode(ctx context.Context, topic store.Topic, 
 	switch {
 	case retained != nil:
 		cfg, err = sandbox.ComposeRetainingBuild(base, layer, catalog, retained)
-	case topic.ImageTag != "":
-		cfg, err = sandbox.ComposeForImage(base, layer, catalog, defaultImageHarnesses(topic.ImageTag))
 	default:
-		// A pre-topic probe has no selected version. It returns the
-		// declaration, which the dialog checks against the selected pin.
 		cfg, err = sandbox.Compose(base, layer, catalog)
 	}
 	if err != nil {

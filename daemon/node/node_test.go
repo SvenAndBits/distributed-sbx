@@ -72,7 +72,7 @@ func diagnosticsAt(diagnostics protocol.SandboxDiagnostics) node.SandboxDiagnost
 	return func(context.Context) (protocol.SandboxDiagnostics, error) { return diagnostics, nil }
 }
 
-// The combined default image a fixture topic is pinned to, and the reference
+// The default image a fixture topic is pinned to, and the reference
 // the node composes from it. Every sandboxed lifecycle command carries a
 // version — the hub pins one at creation — and a preparation that boots the
 // default image refuses without it.

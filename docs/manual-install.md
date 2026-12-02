@@ -218,7 +218,7 @@ host's namespace.
 Two units, and the choice is yours:
 
 - **the user unit**, for a machine you log into. The node runs as you and brokers your own Claude
-  Code and OpenCode logins into the sandboxes.
+  Code and OpenCode logins into the sandboxes of topics whose project image declares them.
 
   ```sh
   distributed-node setup --project-dir ~/projects
@@ -249,8 +249,8 @@ Two units, and the choice is yours:
   runs the `docker` command and `docker buildx` as its user, so that user must be allowed to run
   Docker. Without `docker` on the `PATH`, the node refuses the first project Dockerfile.
 - **OpenCode**, optional. Without `opencode` on the node's `PATH`, OpenCode logins are not brokered
-  into sandboxes, and OpenCode in the sandbox signs in by itself. `distributed-doctor check` reports
-  this as a pass.
+  into sandboxes, and OpenCode in the sandbox signs in by itself. A topic that does not declare
+  `opencode` has no OpenCode login either way. `distributed-doctor check` reports this as a pass.
 
 Both node units carry CPUWeight=1000 and delegate their cgroup so the node can give terminal
 processes and sandbox VMs a lower CPU weight and a higher OOM score than the daemon.

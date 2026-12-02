@@ -323,7 +323,7 @@ const test = base
     }
     expect(probe.dir, 'the probe must reuse the checkout holding the local config').toBe(project)
 
-    // Pinned to the current version of the combined default image, the way the
+    // Pinned to the current version of the default image, the way the
     // dialog pins a new topic.
     const images = await hub.api.sandboxImages()
     const topic = await hub.api.createTopic({

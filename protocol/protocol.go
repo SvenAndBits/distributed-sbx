@@ -601,7 +601,7 @@ type TopicResetCommand struct {
 	// itself is always on the wire.
 	Cleanup TopicResources `json:"cleanup"`
 
-	// ImageTag is the combined default image version the rebuilt VM boots,
+	// ImageTag is the default image version the rebuilt VM boots,
 	// from the hub's topic row. A soft reset carries none: it boots the
 	// snapshot of the disk it kept, from the image that disk was built from.
 	ImageTag string `json:"imageTag,omitempty"`
@@ -610,6 +610,11 @@ type TopicResetCommand struct {
 	// runs. The rebuilt guest's harness configuration registers the hub MCP
 	// server exactly when it is true.
 	MCP bool `json:"mcp"`
+
+	// ClaudeDesktop is the topic's Claude Desktop switch, from the lifecycle
+	// command this reset runs. The rebuilt VM's network policy opens the
+	// catalog's claude-desktop hosts exactly when it is true.
+	ClaudeDesktop bool `json:"claudeDesktop"`
 }
 
 // DeniedHost is one destination a topic's sandbox was blocked from reaching,
@@ -922,23 +927,23 @@ type LifecycleOperation struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// The combined default sandbox image, split so that nothing composes a moving
+// The default sandbox image, split so that nothing composes a moving
 // reference: the repository is where every managed sandbox image lives, and the
 // tag is per topic — chosen by the hub at creation, stored on the topic row and
 // carried on every lifecycle command.
 const (
 	// SandboxImageRepository is the GitHub Container Registry repository
-	// holding the combined default image. The package is private, so the
+	// holding the default image. The package is private, so the
 	// operator's exact-host ghcr.io credential from Hub Settings is what
 	// reaches it.
 	SandboxImageRepository = "ghcr.io/svenandbits/distributed-sandbox"
 	// SandboxImageFloor is the oldest image version this release will boot: the
-	// first one published against managed contract 2. It moves when the contract
-	// does, together with the node's contract check.
-	SandboxImageFloor = "2.0.0"
+	// first one published without a bundled agent (ADR 0062). It moves when the
+	// image's contract does, together with the node's contract check.
+	SandboxImageFloor = "3.0.0"
 )
 
-// SandboxImages is the hub's answer about which combined default image versions
+// SandboxImages is the hub's answer about which default image versions
 // an operator may pin a topic to: every plain X.Y.Z tag in the repository at or
 // above SandboxImageFloor, newest first, and which of them `latest` currently
 // resolves to.
@@ -947,14 +952,12 @@ type SandboxImages struct {
 	Current string `json:"current"`
 	// Versions is every selectable version, sorted descending by semver.
 	Versions []string `json:"versions"`
-	// Harnesses is the verified harness inventory keyed by selectable version.
-	Harnesses map[string][]Harness `json:"harnesses"`
 }
 
-// ExecutionProfile is what a sandboxed topic runs in. Harnesses is the
-// applied inventory (or the original Claude Code/OpenCode pair when omitted
-// for the default image). Image carries the evaluated reference; Dockerfile
-// is the build recipe path. Expressions never cross the wire.
+// ExecutionProfile is what a sandboxed topic runs in. Harnesses is what the
+// project image declares it installs; omitted means none. Image carries the
+// evaluated reference; Dockerfile is the build recipe path. Expressions never
+// cross the wire.
 type ExecutionProfile struct {
 	Image      string    `json:"image,omitempty"`
 	Dockerfile string    `json:"dockerfile,omitempty"`
@@ -994,7 +997,7 @@ type TopicLifecycle struct {
 	Revision   uint64         `json:"revision"`
 	// Digest is the resolved image digest of the last Sandbox preparation.
 	Digest string `json:"digest,omitempty"`
-	// ImageTag is the exact combined-default-image version this sandboxed topic
+	// ImageTag is the exact default-image version this sandboxed topic
 	// is pinned to, under SandboxImageRepository. Every topic carries one from
 	// creation. It is what boots when the
 	// project declares no image and no build, and the pin a Destroy & recreate
@@ -1056,7 +1059,7 @@ type LifecycleCommand struct {
 	// restart, activate and force-stop have empty manifests.
 	Cleanup        TopicResources         `json:"cleanup"`
 	SandboxStorage *SandboxStorageCommand `json:"sandboxStorage,omitempty"`
-	// ImageTag is the combined default image version this topic is pinned to,
+	// ImageTag is the default image version this topic is pinned to,
 	// from the hub's topic row. The node composes
 	// SandboxImageRepository + ":" + ImageTag and boots exactly that when the
 	// project declares no image and no build. Every command for a sandboxed
@@ -1068,6 +1071,12 @@ type LifecycleCommand struct {
 	// the guest-wide harness configuration when it is true and removes it when
 	// it is false.
 	MCP bool `json:"mcp"`
+
+	// ClaudeDesktop is the topic's Claude Desktop switch, stamped by the hub on
+	// a sandboxed prepare, restart and recreate. The node opens the catalog's
+	// claude-desktop hosts in the VM's network policy when it is true, as
+	// ordinary egress with no credential.
+	ClaudeDesktop bool `json:"claudeDesktop"`
 }
 
 // LifecycleCommandAccepted is the node's own 202: the command is durably

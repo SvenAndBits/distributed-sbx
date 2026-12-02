@@ -371,23 +371,19 @@ func TestOpenCodeGuestRejectsSymlinkDirectedWrites(t *testing.T) {
 	}
 }
 
-func TestOpenCodeWorkIsDeclaredOrGranted(t *testing.T) {
+func TestOpenCodeWorkIsOnlyADeclaredOpenCode(t *testing.T) {
 	t.Parallel()
-	claude := []string{string(protocol.HarnessClaudeCode)}
-	openCodeGrant := sandbox.OAuthGrant{OAuth: sandbox.OAuthService{OpenCode: &sandbox.OpenCodeCredential{Integration: "anthropic"}}}
 	for _, tc := range []struct {
 		name     string
 		declared []string
-		grants   []sandbox.OAuthGrant
 		want     bool
 	}{
-		{"claude-code alone", claude, nil, false},
-		{"claude-code with a non-OpenCode grant", claude, []sandbox.OAuthGrant{{Service: "anthropic"}}, false},
-		{"default image", nil, nil, true},
-		{"declared opencode", []string{string(protocol.HarnessOpenCode)}, nil, true},
-		{"OpenCode grant", claude, []sandbox.OAuthGrant{openCodeGrant}, true},
+		{"no harness declared", nil, false},
+		{"claude-code alone", []string{string(protocol.HarnessClaudeCode)}, false},
+		{"declared opencode", []string{string(protocol.HarnessOpenCode)}, true},
+		{"both", []string{string(protocol.HarnessClaudeCode), string(protocol.HarnessOpenCode)}, true},
 	} {
-		if got := OpenCodeWork(tc.declared, tc.grants); got != tc.want {
+		if got := OpenCodeWork(tc.declared); got != tc.want {
 			t.Errorf("%s: OpenCodeWork = %t, want %t", tc.name, got, tc.want)
 		}
 	}

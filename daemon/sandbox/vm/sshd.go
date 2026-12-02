@@ -56,7 +56,7 @@ var ErrGuestSSHDUserLocked = errors.New("sandbox image login user is locked for 
 type GuestSSHDUserLockedError struct{ User string }
 
 func (e GuestSSHDUserLockedError) Error() string {
-	return fmt.Sprintf("the image's login user %s is locked for SSH login; rebuild the image from distributed-sandbox 2.3.0 or run usermod -p '*' %s in its Dockerfile", e.User, e.User)
+	return fmt.Sprintf("the image's login user %s is locked for SSH login; rebuild the image from distributed-sandbox 3.0.0 or run usermod -p '*' %s in its Dockerfile", e.User, e.User)
 }
 
 func (GuestSSHDUserLockedError) Is(target error) bool { return target == ErrGuestSSHDUserLocked }

@@ -215,7 +215,7 @@ type launchDocument struct {
 }
 
 // openCodeLaunchNode is a node with a ready generation 7 of tpc_env whose stamp
-// selects openai and opencode-anthropic. brokered mints both services'
+// declares opencode and selects openai and opencode-anthropic. brokered mints both services'
 // sentinels for that generation, as preparation does for a brokered grant;
 // without it the services were skipped (IDL 0111) and hold none.
 func openCodeLaunchNode(t *testing.T, brokered bool) (*Node, *openCodeCleanupVM) {
@@ -242,7 +242,7 @@ func openCodeLaunchNode(t *testing.T, brokered bool) (*Node, *openCodeCleanupVM)
 		t.Fatal(err)
 	}
 	manager := &openCodeCleanupVM{}
-	stamp := &protocol.EffectiveSandboxConfig{YAML: []byte("secrets:\n  services: [openai, opencode-anthropic]\n")}
+	stamp := &protocol.EffectiveSandboxConfig{YAML: []byte("image: ghcr.io/acme/dev:1\nharnesses: [opencode]\nsecrets:\n  services: [openai, opencode-anthropic]\n")}
 	n := &Node{prep: map[string]*sandboxPrep{"tpc_env": {status: prepReady, generation: 7, effective: stamp}}}
 	n.UseSandbox(manager, catalog, nil, nil)
 	n.UseSandboxOAuth(sentinels, "", nil, nil)
@@ -267,6 +267,21 @@ func TestOpenCodeGuestLaunchOfASkippedTopicPinsNothing(t *testing.T) {
 	}
 	if len(document.Plugins) != 0 {
 		t.Fatalf("a skipped opencode-anthropic service pinned plugins: %+v", document.Plugins)
+	}
+}
+
+// A topic that declares no opencode launches with the project's inline
+// document byte for byte: the node prepares no OpenCode for it (ADR 0062).
+func TestOpenCodeGuestLaunchWithoutDeclaredOpenCodeLeavesTheInlineDocument(t *testing.T) {
+	n, manager := openCodeLaunchNode(t, true)
+	n.prep["tpc_env"].effective = &protocol.EffectiveSandboxConfig{YAML: []byte("secrets:\n  services: [github]\n")}
+	const inline = `{"providers":{"openai":{"settings":{"transport":"websocket"}}}}`
+	env := map[string]string{"HOME": t.TempDir(), "OPENCODE_CONFIG_CONTENT": inline}
+	if _, err := n.guestArgvIn("tpc_env", 7, []string{"opencode"}, "project", "", env); err != nil {
+		t.Fatal(err)
+	}
+	if got := manager.launch["OPENCODE_CONFIG_CONTENT"]; got != inline {
+		t.Fatalf("OPENCODE_CONFIG_CONTENT = %s, want the project's document unchanged", got)
 	}
 }
 

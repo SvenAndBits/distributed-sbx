@@ -1205,7 +1205,7 @@ func TestLostBootAcknowledgementRedeliversEntirePinnedCommandAfterInvalidConfig(
 }
 
 // TestHardResetIsForwardedWithTheTopicsDir pins the whole command since the
-// combined default image retired its harness: topic id, mode and the hub's
+// default image retired its harness: topic id, mode and the hub's
 // own checkout directory, and nothing else.
 func TestHardResetIsForwardedWithTheTopicsDir(t *testing.T) {
 	t.Parallel()
@@ -2523,15 +2523,15 @@ func TestASandboxedTopicIsCreatedPinnedToAnImageVersion(t *testing.T) {
 	var older protocol.TopicCreateAccepted
 	h.call(http.MethodPost, "/api/topics", map[string]any{
 		"nodeId": node.record.ID, "name": "older work", "projectId": h.projectID(t, "acme/payments-api"),
-		"dir": "/srv/projects/payments-api", "imageTag": "2.0.0",
+		"dir": "/srv/projects/payments-api", "imageTag": "3.0.0",
 	}, http.StatusAccepted, &older)
-	if older.Lifecycle.ImageTag != "2.0.0" {
+	if older.Lifecycle.ImageTag != "3.0.0" {
 		t.Errorf("image tag = %q, want the version asked for", older.Lifecycle.ImageTag)
 	}
 
 	var read protocol.TopicLifecycle
 	h.call(http.MethodGet, "/api/topics/"+older.Topic.ID+"/lifecycle", nil, http.StatusOK, &read)
-	if read.ImageTag != "2.0.0" {
+	if read.ImageTag != "3.0.0" {
 		t.Errorf("lifecycle image tag = %q, want the stored pin", read.ImageTag)
 	}
 }
@@ -2556,7 +2556,7 @@ func TestTopicCreationRefusesAnImageVersionItCannotHonour(t *testing.T) {
 	// A version below the contract floor is published, and still not offered.
 	h.call(http.MethodPost, "/api/topics", map[string]any{
 		"nodeId": node.record.ID, "name": "too old", "projectId": h.projectID(t, "acme/payments-api"),
-		"dir": "/srv/projects/payments-api", "imageTag": "1.9.0",
+		"dir": "/srv/projects/payments-api", "imageTag": "2.9.0",
 	}, http.StatusBadRequest, nil)
 
 	if topics, err := h.store.Topics(t.Context()); err != nil || len(topics) != 0 {
@@ -2574,7 +2574,7 @@ func TestTopicCreationRefusesAHarnessField(t *testing.T) {
 	var refusal map[string]string
 	h.call(http.MethodPost, "/api/topics", map[string]any{
 		"nodeId": node.record.ID, "requestId": requestID,
-		"imageTag": "2.0.0", "harness": "claude-code",
+		"imageTag": "3.0.0", "harness": "claude-code",
 	}, http.StatusBadRequest, &refusal)
 	if refusal["error"] != `unknown field "harness"` {
 		t.Fatalf("harness refusal = %v", refusal)
@@ -2620,7 +2620,7 @@ func TestHardResetMovesTheImagePinAndSoftResetCannot(t *testing.T) {
 
 	var refused map[string]string
 	h.call(http.MethodPost, "/api/topics/top_vm/reset",
-		map[string]any{"mode": "soft", "expectedRevision": 2, "imageTag": "2.0.0"},
+		map[string]any{"mode": "soft", "expectedRevision": 2, "imageTag": "3.0.0"},
 		http.StatusBadRequest, &refused)
 	if !strings.Contains(refused["error"], "Destroy & recreate") {
 		t.Errorf("error = %q, want the restart's refusal", refused["error"])
@@ -2631,20 +2631,20 @@ func TestHardResetMovesTheImagePinAndSoftResetCannot(t *testing.T) {
 		http.StatusBadRequest, nil)
 
 	h.call(http.MethodPost, "/api/topics/top_vm/reset",
-		map[string]any{"mode": "hard", "expectedRevision": 2, "imageTag": "2.0.1"},
+		map[string]any{"mode": "hard", "expectedRevision": 2, "imageTag": "3.0.1"},
 		http.StatusNoContent, nil)
 	sent := catcher.held()
 	if len(sent) != 1 {
 		t.Fatalf("the node saw %d resets, want 1", len(sent))
 	}
-	if sent[0].ImageTag != "2.0.1" {
+	if sent[0].ImageTag != "3.0.1" {
 		t.Errorf("command image tag = %q, want the version the reset named", sent[0].ImageTag)
 	}
 	topic, _, err := h.store.FindTopic(t.Context(), "top_vm")
 	if err != nil {
 		t.Fatalf("read the topic: %v", err)
 	}
-	if topic.ImageTag != "2.0.1" {
+	if topic.ImageTag != "3.0.1" {
 		t.Errorf("stored pin = %q, want the version the reset named", topic.ImageTag)
 	}
 

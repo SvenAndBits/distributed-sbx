@@ -18,9 +18,8 @@ class SandboxToolchainTests(unittest.TestCase):
     def test_current_base_and_executed_fixture_images(self):
         sandbox = source("packaging/sandbox-image/Dockerfile")
         base = "debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2"
-        self.assertEqual(sandbox.count("FROM " + base), 2)
+        self.assertEqual(sandbox.count("FROM " + base), 1)
         smoke = source("packaging/smoke-image/Dockerfile")
-        self.assertIn("FROM alpine:3.24.4 AS opencode", smoke)
         self.assertIn("FROM alpine/git:2.54.0\n", smoke)
         proof = source("packaging/sandbox-image/prove.sh")
         self.assertEqual(proof.count("alpine:3.24.4"), 5)
@@ -30,6 +29,19 @@ class SandboxToolchainTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertIn(image, source(path))
+
+    def test_default_image_carries_no_agent(self):
+        code = "\n".join(
+            line for line in source("packaging/sandbox-image/Dockerfile").splitlines()
+            if not line.lstrip().startswith("#")
+        )
+        for agent in ("claude", "opencode"):
+            with self.subTest(agent=agent):
+                self.assertNotIn(agent, code.lower())
+        self.assertEqual(source("packaging/sandbox-image/VERSION").strip(), "3.0.0")
+        release = source(".github/workflows/release.yml")
+        self.assertNotIn("com.distributed.harness", release)
+        self.assertIn("for agent in claude opencode", source("packaging/sandbox-image/check.sh"))
 
     def test_glab_archives_match_development_pin_and_real_cli_proofs(self):
         flake = source("packaging/devbox/glab/flake.nix")

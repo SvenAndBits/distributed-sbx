@@ -147,6 +147,17 @@ services:
       inject:
         - { domain: console.opencode.ai, scheme: bearer }
       fields: { access: access_token, refresh: refresh_token }
+  # Network only, no credential: the destinations Claude Desktop's own Claude
+  # Code reaches from inside a sandbox with the login it brings. The topic's
+  # Claude Desktop switch opens them; a project cannot select this entry.
+  # Provisional: the anthropic entry's hosts until measured in a sandbox
+  # (IDL 0114).
+  claude-desktop:
+    network:
+      allow:
+        - api.anthropic.com
+        - downloads.claude.ai
+        - platform.claude.com
   # The repo service — git and gh — not a model provider.
   github:
     static:
