@@ -31,6 +31,9 @@ version=${3:?usage: check-release-commit.sh BASE TAG VERSION}
 # knope.toml's versioned_files.
 manifests=(web/package.json app/package.json plugins/distributed/.claude-plugin/plugin.json)
 
+# The module path rewrite prepare-go-major.sh applies, from the same checkout.
+rewrite="$(cd "$(dirname "$0")" && pwd)/rewrite-module-path.pl"
+
 fail() {
   echo "check-release-commit: $*" >&2
   exit 1
@@ -98,30 +101,37 @@ esac
 target=${module%/v"$module_major"}/v$major
 
 # Each hunk removes as many lines as it adds, and each added line is the
-# removed line with the module path rewritten, as gomajor does.
+# removed line as gomajor and rewrite-module-path.pl rewrite it: go.mod's
+# module line, or the quoted module path in a Go file.
 check_go() {
-  local path=$1 diff line i expected
-  local -a removed=() added=()
-  diff=$(hunks "$path")
+  local path=$1 diff line i hunk_removed=0 hunk_added=0
+  local -a removed=() added=() expected=()
   [ "$major" -gt "$module_major" ] || fail "$path changes, but the release keeps major $module_major"
+  diff=$(hunks "$path")
   while IFS= read -r line; do
     case "$line" in
-      -*) removed+=("${line#-}") ;;
-      +*) added+=("${line#+}") ;;
+      -*)
+        removed+=("${line#-}")
+        hunk_removed=$((hunk_removed + 1))
+        ;;
+      +*)
+        added+=("${line#+}")
+        hunk_added=$((hunk_added + 1))
+        ;;
       @@*)
-        [ "${#removed[@]}" -eq "${#added[@]}" ] || fail "$path adds or removes lines"
-        for i in "${!removed[@]}"; do
-          expected=${removed[$i]//\"$module\"/\"$target\"}
-          expected=${expected//\"$module\//\"$target\/}
-          [ "${removed[$i]}" != "module $module" ] || expected="module $target"
-          [ "$expected" != "${removed[$i]}" ] && [ "${added[$i]}" = "$expected" ] \
-            || fail "$path changes a line other than the module path $module"
-        done
-        removed=() added=()
+        [ "$hunk_removed" -eq "$hunk_added" ] || fail "$path adds or removes lines"
+        hunk_removed=0 hunk_added=0
         ;;
       *) fail "$path: unexpected diff line '$line'" ;;
     esac
   done <<<"$diff"$'\n@@ end'
+  mapfile -t expected < <(printf '%s\n' "${removed[@]}" | perl "$rewrite" "$module" "$target")
+  [ "${#expected[@]}" -eq "${#removed[@]}" ] || fail "$path: could not compute the rewritten lines"
+  for i in "${!removed[@]}"; do
+    [ "$path" != go.mod ] || [ "${removed[$i]}" != "module $module" ] || expected[i]="module $target"
+    [ "${expected[$i]}" != "${removed[$i]}" ] && [ "${added[$i]}" = "${expected[$i]}" ] \
+      || fail "$path changes a line other than the module path $module"
+  done
 }
 
 # A new major renames the whole module: the module line and every quoted
@@ -130,8 +140,8 @@ check_go_complete() {
   local named left
   named=$(git show "$commit:go.mod" | sed -n 's/^module //p')
   [ "$named" = "$target" ] || fail "go.mod names $named, expected $target for $version"
-  left=$(git grep -nF -e "\"$module\"" -e "\"$module/" "$commit" -- '*.go' \
-    | grep -vF -e "\"$target\"" -e "\"$target/" || true)
+  named=$(git grep -nF -e "\"$module\"" -e "\"$module/" "$commit" -- '*.go' || true)
+  left=$(perl "$rewrite" --find "$module" "$target" <<<"$named")
   [ -z "$left" ] || fail "Go files still name $module: $left"
 }
 

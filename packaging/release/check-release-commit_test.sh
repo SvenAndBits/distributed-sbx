@@ -32,7 +32,20 @@ base_repo() {
 	printf -- '---\ndefault: minor\n---\n\nA change.\n' >.changeset/a_change.md
 	printf 'module example.com/m\n\ngo 1.26\n' >go.mod
 	printf 'package main\n\nimport "example.com/m/pkg"\n\nfunc main() { pkg.Run() }\n' >main.go
-	printf 'package pkg\n\n// Self is the package path, for `go run`.\nconst Self = "example.com/m/pkg"\n\n// Run runs.\nfunc Run() {}\n' >pkg/pkg.go
+	# String literals: the package path for `go run`, the bare module path, and
+	# a line naming the old and the new path.
+	cat >pkg/pkg.go <<-'EOF'
+		package pkg
+
+		const Self = "example.com/m/pkg"
+
+		const Module = "example.com/m"
+
+		var Both = []string{"example.com/m/pkg", "example.com/m/v2/pkg"}
+
+		// Run runs.
+		func Run() {}
+	EOF
 	git add -A
 	git commit -qm base
 }
@@ -49,7 +62,8 @@ release() { # version mutate [subject] [tag message]
 	if [ "${version%%.*}" = 2 ]; then
 		sed -i.bak 's|^module example.com/m$|module example.com/m/v2|' go.mod && rm go.mod.bak
 		for file in main.go pkg/pkg.go; do
-			sed -i.bak 's|"example.com/m/pkg"|"example.com/m/v2/pkg"|' "$file" && rm "$file.bak"
+			sed -i.bak -e 's|"example.com/m"|"example.com/m/v2"|g' -e 's|"example.com/m/pkg"|"example.com/m/v2/pkg"|g' "$file"
+			rm "$file.bak"
 		done
 	fi
 	"$mutate"
@@ -72,6 +86,7 @@ go_other_line() { sed -i.bak 's/pkg.Run()/pkg.Run(); println("x")/' main.go && r
 go_wrong_path() { sed -i.bak 's|"example.com/m/v2/pkg"|"example.com/other/pkg"|' main.go && rm main.go.bak; }
 go_added_line() { printf '\nvar _ = "example.com/m/v2"\n' >>main.go; }
 partial_rewrite() { sed -i.bak 's|"example.com/m/v2/pkg"|"example.com/m/pkg"|' pkg/pkg.go && rm pkg/pkg.go.bak; }
+partial_both() { git checkout -q HEAD -- pkg/pkg.go && sed -i.bak -e 's|"example.com/m"|"example.com/m/v2"|g' -e 's|const Self = "example.com/m/pkg"|const Self = "example.com/m/v2/pkg"|' pkg/pkg.go && rm pkg/pkg.go.bak; }
 no_go_change() { git checkout -q HEAD -- go.mod main.go pkg/pkg.go; }
 nul_changelog() { printf -- '- Entry\000hidden.\n' >>CHANGELOG.md; }
 nul_go() { perl -pi -e 's|("example.com/m/v2/pkg")|$1\000; os.Exit(1)|' main.go; }
@@ -107,6 +122,7 @@ check refuse 2.0.0 go_other_line
 check refuse 2.0.0 go_added_line
 check refuse 2.0.0 go_wrong_path
 check refuse 2.0.0 partial_rewrite
+check refuse 2.0.0 partial_both
 check refuse 2.0.0 no_go_change
 check refuse 1.2.0 nul_changelog
 check refuse 2.0.0 nul_go

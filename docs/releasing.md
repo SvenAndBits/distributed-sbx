@@ -173,8 +173,9 @@ creates under **Settings → Developer settings → Personal access tokens → F
 Store it as the repository secret `RELEASE_PUSH_TOKEN`.
 
 Two jobs receive the secret. `check-push-token` runs only the runner's `git`; `push` runs only
-`actions/checkout`, `actions/download-artifact` and `packaging/release/check-release-commit.sh` from
-its checkout of the dispatched commit, which is already on `main`:
+`actions/checkout`, `actions/download-artifact` and `packaging/release/check-release-commit.sh` with
+the `rewrite-module-path.pl` beside it, both from its checkout of the dispatched commit, which is
+already on `main`:
 
 - `check-push-token` runs first and fails the release before anything is built when the secret is
   missing or Git cannot push with it. The check is a dry-run push to a branch name that does not
@@ -270,12 +271,12 @@ do, run `knope prepare-release --dry-run` in a clone of `main`.
 guarding nothing, and `knope --validate` in `make lint` would then resolve the version from tags and
 fail in every shallow checkout. Instead `packaging/release/prepare-go-major.sh` runs during
 `prepare-release`: when the next major differs from the module path (a path without a `/vN` suffix
-is major 1), pinned `gomajor` rewrites `go.mod` and imports, the script rewrites the old path in the
-remaining quoted strings of Go files (package paths for `go run`, Go source embedded in tests), and
-its own postconditions (new module line, no old path in any tracked Go file) decide validity, since
-`gomajor`'s exit codes are not reliable. See
-[The protocol contract](../ARCHITECTURE.md#the-protocol-contract) for when the path carries a major
-suffix.
+is major 1), pinned `gomajor` rewrites `go.mod` and imports,
+`packaging/release/rewrite-module-path.pl` rewrites the old path in the remaining quoted strings of
+Go files (package paths for `go run`, Go source embedded in tests), and its own postconditions (new
+module line, no old path in any tracked Go file) decide validity, since `gomajor`'s exit codes are
+not reliable. See [The protocol contract](../ARCHITECTURE.md#the-protocol-contract) for when the
+path carries a major suffix.
 
 ## The sandbox image
 

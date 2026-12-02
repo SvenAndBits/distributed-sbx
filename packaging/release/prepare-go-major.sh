@@ -47,30 +47,22 @@ if [ "$actual" != "$target" ]; then
 fi
 
 # gomajor rewrites imports, not string literals such as a package path handed
-# to `go run` or Go source embedded in a test. Every quoted occurrence of the
-# old path, or of a package below it, becomes the new path, so the release
-# commit names one module. An unsuffixed path is a prefix of its /vN
-# successor, so occurrences of the new path are left alone.
+# to `go run` or Go source embedded in a test. rewrite-module-path.pl, which
+# check-release-commit.sh expects, rewrites every quoted occurrence of the old
+# path that is left, so the release commit names one module.
+rewrite="$(cd "$(dirname "$0")" && pwd)/rewrite-module-path.pl"
 quoted_old_path() {
   git -C "$module_dir" grep -lF -e "\"$module\"" -e "\"$module/" -- '*.go' || true
 }
 while IFS= read -r file; do
   [ -n "$file" ] || continue
-  # The new path is skipped where it extends the old one (base to base/vN).
-  OLD="$module" NEW="$target" perl -pi -e '
-    BEGIN {
-      $old = quotemeta $ENV{OLD};
-      $new = $ENV{NEW};
-      $skip = index($new, "$ENV{OLD}/") == 0 ? quotemeta(substr($new, length $ENV{OLD})) : "(?!)";
-    }
-    s{"$old(?=["/])(?!$skip["/])}{"$new}g;
-  ' \
-    "$module_dir/$file"
+  perl "$rewrite" "$module" "$target" "$module_dir/$file"
 done <<<"$(quoted_old_path)"
 
-# An occurrence of the old path, or of a package below it, that is left.
-stale=$(git -C "$module_dir" grep -nF -e "\"$module\"" -e "\"$module/" -- '*.go' \
-  | grep -vF -e "\"$target\"" -e "\"$target/" || true)
+# An occurrence of the old path, or of a package below it, that is left: a
+# line the rewrite would still change.
+named=$(git -C "$module_dir" grep -nF -e "\"$module\"" -e "\"$module/" -- '*.go' || true)
+stale=$(perl "$rewrite" --find "$module" "$target" <<<"$named")
 if [ -n "$stale" ]; then
   printf '%s\n' "$stale" >&2
   echo "prepare-go-major: tracked Go files still name $module" >&2

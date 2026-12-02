@@ -133,6 +133,20 @@ class ReleasePushTokenTests(unittest.TestCase):
                 self.assertIn("push", needs(job))
                 self.assertIn("prepare", needs(job))
 
+    def test_the_check_script_runs_only_the_shared_rewrite(self):
+        # check-release-commit.sh comes from the checkout of the dispatched
+        # commit; so does the one file it runs, from its own directory.
+        script = (ROOT / "packaging/release/check-release-commit.sh").read_text()
+        self.assertIn('rewrite="$(cd "$(dirname "$0")" && pwd)/rewrite-module-path.pl"', script)
+        code = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+        # Its own name appears only in its usage message.
+        self.assertEqual(
+            set(re.findall(r"[\w./-]+\.(?:sh|pl|py)\b", code)), {"/rewrite-module-path.pl", "check-release-commit.sh"}
+        )
+        self.assertEqual(code.count('perl "$rewrite"'), 2)
+        self.assertNotRegex(code, r"(packaging/|\bmake\b|\bdevbox\b|\bpnpm\b|\bknope\b|\bsource\b|^\s*\. )")
+        self.assertTrue((ROOT / "packaging/release/rewrite-module-path.pl").is_file())
+
     def test_the_check_script_knows_every_versioned_file(self):
         knope = tomllib.loads((ROOT / "knope.toml").read_text())
         versioned = [entry if isinstance(entry, str) else entry["path"] for entry in knope["package"]["versioned_files"]]

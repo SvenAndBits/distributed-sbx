@@ -87,6 +87,7 @@ printf 'module example.com/plain\n\ngo 1.26.0\n' >"$plain/go.mod"
 printf 'package main\n\nimport _ "example.com/plain/internal/platform"\n' >"$plain/cmd/main.go"
 printf 'package platform\n' >"$plain/internal/platform/platform.go"
 printf 'package main\n\nconst src = `import "example.com/plain/internal/platform"`\n' >"$plain/cmd/src.go"
+printf 'package main\n\nconst mod = "example.com/plain"\n\nvar both = []string{"example.com/plain/cmd", "example.com/plain/v2/cmd"}\n' >"$plain/cmd/paths.go"
 git -C "$plain" add .
 git -C "$plain" commit -qm fixture
 
@@ -97,6 +98,8 @@ GOMAJOR="$tmp/gomajor" "$root/packaging/release/prepare-go-major.sh" 2.0.0 "$pla
 grep -qx 'module example.com/plain/v2' "$plain/go.mod"
 grep -qF '"example.com/plain/v2/internal/platform"' "$plain/cmd/main.go"
 grep -qF '`import "example.com/plain/v2/internal/platform"`' "$plain/cmd/src.go"
+grep -qxF 'const mod = "example.com/plain/v2"' "$plain/cmd/paths.go"
+grep -qxF 'var both = []string{"example.com/plain/v2/cmd", "example.com/plain/v2/cmd"}' "$plain/cmd/paths.go"
 if git -C "$plain" grep -q 'v2/v2' -- '*.go'; then
   echo 'prepare-go-major rewrote a path that already had the new major' >&2
   exit 1
