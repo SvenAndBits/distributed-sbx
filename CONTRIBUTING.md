@@ -2,23 +2,36 @@
 
 ## Contributor agreement
 
-Every author of a commit in a pull request signs the [contributor agreement](CLA.md) once. The
-agreement grants the copyright holder a licence to your contribution, including the right to license
-it under terms other than the repository's licence, `AGPL-3.0-only`. You keep the copyright.
+The author of a pull request signs the [contributor agreement](CLA.md) once, and so does every other
+account a commit in it is attributed to. The agreement grants the copyright holder a licence to your
+contribution, including the right to license it under terms other than the repository's licence,
+`AGPL-3.0-only`. You keep the copyright.
 
-To sign, post this sentence, alone, as a comment on your pull request:
+To sign, post this sentence, alone, as a comment on the pull request:
 
 ```
 I have read the CLA Document and I hereby sign the CLA
 ```
 
-The `CLA` status of a pull request fails until every commit author has signed, and a pull request is
-reviewed only after it passes. The check comments on the pull request with the agreement, the
-sentence and the accounts that have not signed. Your signature is recorded with your GitHub account
-in `signatures/cla.json` on the `cla-signatures` branch. Comment `recheck` to run the check again.
+The `CLA` status of a pull request fails until the agreement covers every commit, and a pull request
+is reviewed only after it passes. The check comments on the pull request with the agreement, the
+sentence and what is missing. A signature is recorded with your GitHub account in
+`signatures/cla.json` on the `cla-signatures` branch, and counts for the agreement version you
+signed; a new version of `CLA.md` is signed again. Comment `recheck` to run the check again.
 
-Each commit's author email must be linked to a GitHub account. The check fails on a commit whose
-author email is not linked to any account.
+GitHub attributes a commit to the account that owns its author email, which anyone can write into a
+commit. The check therefore anchors on the pull request's author:
+
+- Your own commits are covered by your signature.
+- A commit attributed to another account counts once that account has signed; as the pull request
+  author, you vouch for it with your own signature as well.
+- A commit attributed to the repository owner or a bot in your pull request counts only when GitHub
+  shows it as verified.
+- A commit whose author email is not linked to any GitHub account fails.
+- Co-authors in `Co-authored-by:` trailers cannot be verified, and you vouch for them. A co-author
+  who wants to be recorded signs by posting the same comment.
+
+The repository owner's and bots' own pull requests need no signature.
 
 ## Changes
 

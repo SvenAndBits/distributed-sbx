@@ -3,36 +3,64 @@
 // branch, never from the pull request.
 
 export const sentence = 'I have read the CLA Document and I hereby sign the CLA'
+// The version of CLA.md and the SHA-256 of its text. check.test.mjs fails when
+// CLA.md changes and these do not: a new text is a new version, and only
+// signatures of the current version count.
 export const agreementVersion = 1
+export const agreementSha256 = 'f8068db8745b117d1017f166ab5403924554c66f3feda266d8dafaca378a073b'
 export const statusContext = 'CLA'
 export const signaturesBranch = 'cla-signatures'
 export const signaturesPath = 'signatures/cla.json'
+// The account the workflow token comments as.
+export const commenter = 'github-actions[bot]'
+// The pulls commits API lists at most this many commits of a pull request.
+export const commitListLimit = 250
+// Attempts to write the signatures file when another run changed it meanwhile.
+const writeAttempts = 3
 const marker = '<!-- cla-check -->'
 
-// Who still has to act on a pull request. `commits` are entries of the pulls
-// commits API: `author` is the GitHub account linked to the commit's author
-// email, or null when no account is linked. The repository owner and accounts
-// of type Bot are exempt.
-export function evaluate({ commits, ownerId, signatures }) {
-  const signed = new Set(signatures.map((s) => s.id))
-  const unlinked = []
+const exempt = (user, ownerId) => user.id === ownerId || user.type === 'Bot'
+
+// What keeps a pull request from passing. The only identity GitHub
+// authenticates is the pull request's author; a commit's `author` is the
+// account its author email belongs to, which anyone can write into a commit.
+// So:
+// - The pull request author signs, unless it is the repository owner or a Bot
+//   account.
+// - A commit attributed to the pull request author is covered by that.
+// - A commit attributed to the owner or a Bot in someone else's pull request
+//   counts only when GitHub verified its signature.
+// - A commit attributed to any other account counts when that account has
+//   signed; the pull request author has signed too and vouches for it.
+// - A commit with no linked account cannot be attributed and fails.
+export function evaluate({ pullAuthor, commits, ownerId, signatures }) {
+  const signed = new Set(
+    signatures.filter((s) => s.agreementVersion === agreementVersion).map((s) => s.id),
+  )
   const missing = new Map()
+  const unlinked = []
+  const unverified = []
+  const authorExempt = exempt(pullAuthor, ownerId)
+  if (!authorExempt && !signed.has(pullAuthor.id)) {
+    missing.set(pullAuthor.id, { id: pullAuthor.id, login: pullAuthor.login })
+  }
   for (const commit of commits) {
     const author = commit.author
-    if (!author) {
-      unlinked.push(commit.sha)
-      continue
-    }
-    if (author.id === ownerId || author.type === 'Bot' || signed.has(author.id)) continue
-    missing.set(author.id, { id: author.id, login: author.login })
+    if (!author) unlinked.push(commit.sha)
+    else if (author.id === pullAuthor.id) continue
+    else if (exempt(author, ownerId)) {
+      if (!authorExempt && commit.commit?.verification?.verified !== true)
+        unverified.push(commit.sha)
+    } else if (!signed.has(author.id))
+      missing.set(author.id, { id: author.id, login: author.login })
   }
-  return { unlinked, missing: [...missing.values()] }
+  return { missing: [...missing.values()], unlinked, unverified }
 }
 
 // Signatures to record: comments that are exactly the sentence (trimmed,
 // case-insensitive) by an account in `missing`, the first comment per account.
-export function newSignatures({ comments, missing, pullRequest, now }) {
-  const wanted = new Map(missing.map((m) => [m.id, m]))
+export function newSignatures({ comments, missing, pullRequest, agreementBlob }) {
+  const wanted = new Set(missing.map((m) => m.id))
   const found = new Map()
   for (const comment of comments) {
     const id = comment.user?.id
@@ -43,133 +71,205 @@ export function newSignatures({ comments, missing, pullRequest, now }) {
       id,
       pullRequest,
       commentId: comment.id,
-      signedAt: now,
+      commentBody: comment.body,
+      signedAt: comment.created_at,
       agreementVersion,
+      agreementBlob,
     })
   }
   return [...found.values()]
 }
 
-export function commentBody({ agreementUrl, unlinked, missing }) {
-  if (unlinked.length === 0 && missing.length === 0) {
-    return `${marker}\nAll commit authors have signed the [contributor agreement](${agreementUrl}).`
+export function commentBody({ agreementUrl, missing, unlinked, unverified, tooManyCommits }) {
+  if (!tooManyCommits && missing.length + unlinked.length + unverified.length === 0) {
+    return `${marker}\nThe pull request author and every commit author have signed the [contributor agreement](${agreementUrl}).`
   }
-  const lines = [marker]
+  const sections = [marker]
   if (missing.length > 0) {
-    lines.push(
-      `Before this pull request can be reviewed, every commit author must sign the [contributor agreement](${agreementUrl}). To sign, post this comment, alone:`,
-      '',
-      '```',
-      sentence,
-      '```',
-      '',
-      `Not signed: ${missing.map((m) => `@${m.login}`).join(', ')}`,
+    sections.push(
+      [
+        `The pull request author and every commit author must sign the [contributor agreement](${agreementUrl}) before review. To sign, post this comment, alone:`,
+        '',
+        '```',
+        sentence,
+        '```',
+        '',
+        `Not signed: ${missing.map((m) => `@${m.login}`).join(', ')}`,
+      ].join('\n'),
     )
   }
   if (unlinked.length > 0) {
-    if (missing.length > 0) lines.push('')
-    lines.push(
-      `These commits have an author email that is not linked to a GitHub account, so no signature can be matched to them: ${unlinked.join(', ')}. Add the email to your GitHub account or rewrite the commits with a linked email.`,
+    sections.push(
+      `These commits have an author email that is not linked to a GitHub account: ${unlinked.join(', ')}. Add the email to your GitHub account or rewrite the commits with a linked email.`,
     )
   }
-  lines.push('', 'Comment `recheck` to run the check again.')
-  return lines.join('\n')
+  if (unverified.length > 0) {
+    sections.push(
+      `These commits are attributed to the repository owner or a bot without a verified signature: ${unverified.join(', ')}. Rewrite them with your own author email.`,
+    )
+  }
+  if (tooManyCommits) {
+    sections.push(
+      `This pull request has more than ${commitListLimit} commits, more than the check can list. Squash or split it.`,
+    )
+  }
+  sections.push(
+    'Co-authors named in `Co-authored-by:` trailers cannot be verified: the pull request author vouches for them. A co-author who wants to be recorded signs by posting the same comment.',
+    'Comment `recheck` to run the check again.',
+  )
+  return sections.join('\n\n')
 }
 
+const notFound = (error) => error.status === 404
+
+// The signatures file on its branch. `branch` is false when the branch does not
+// exist, `sha` undefined when the file does not.
 async function readSignatures(github, repo) {
+  try {
+    await github.rest.git.getRef({ ...repo, ref: `heads/${signaturesBranch}` })
+  } catch (error) {
+    if (notFound(error)) return { branch: false, sha: undefined, signatures: [] }
+    throw error
+  }
   try {
     const { data } = await github.rest.repos.getContent({
       ...repo,
       path: signaturesPath,
       ref: signaturesBranch,
     })
-    return {
-      sha: data.sha,
-      signatures: JSON.parse(Buffer.from(data.content, 'base64').toString()).signatures,
-    }
+    const content = JSON.parse(Buffer.from(data.content, 'base64').toString())
+    return { branch: true, sha: data.sha, signatures: content.signatures }
   } catch (error) {
-    // Missing file: the first signature creates it.
-    if (error.status === 404) return { sha: undefined, signatures: [] }
+    if (notFound(error)) return { branch: true, sha: undefined, signatures: [] }
     throw error
   }
 }
 
+// Creates the branch as a commit without parents that holds only the file.
+async function createBranch(github, repo, content, message) {
+  const { data: tree } = await github.rest.git.createTree({
+    ...repo,
+    tree: [{ path: signaturesPath, mode: '100644', type: 'blob', content }],
+  })
+  const { data: commit } = await github.rest.git.createCommit({
+    ...repo,
+    message,
+    tree: tree.sha,
+    parents: [],
+  })
+  await github.rest.git.createRef({
+    ...repo,
+    ref: `refs/heads/${signaturesBranch}`,
+    sha: commit.sha,
+  })
+}
+
 async function recordSignatures(github, repo, additions) {
-  for (let attempt = 0; ; attempt++) {
-    const { sha, signatures } = await readSignatures(github, repo)
-    const known = new Set(signatures.map((s) => s.id))
+  for (let attempt = 1; ; attempt++) {
+    const { branch, sha, signatures } = await readSignatures(github, repo)
+    const known = new Set(
+      signatures.filter((s) => s.agreementVersion === agreementVersion).map((s) => s.id),
+    )
     const fresh = additions.filter((s) => !known.has(s.id))
     if (fresh.length === 0) return
     const content = `${JSON.stringify({ signatures: [...signatures, ...fresh] }, null, 2)}\n`
+    const message = `chore: record contributor agreement signature of ${fresh.map((s) => s.login).join(', ')}`
     try {
-      await github.rest.repos.createOrUpdateFileContents({
-        ...repo,
-        path: signaturesPath,
-        branch: signaturesBranch,
-        sha,
-        message: `chore: record contributor agreement signature of ${fresh.map((s) => s.login).join(', ')}`,
-        content: Buffer.from(content).toString('base64'),
-      })
+      if (branch) {
+        await github.rest.repos.createOrUpdateFileContents({
+          ...repo,
+          path: signaturesPath,
+          branch: signaturesBranch,
+          sha,
+          message,
+          content: Buffer.from(content).toString('base64'),
+        })
+      } else {
+        await createBranch(github, repo, content, message)
+      }
       return
     } catch (error) {
-      // 409: another run changed the file since it was read. Read it again once.
-      if (error.status === 409 && attempt === 0) continue
-      throw error
+      // Another run wrote the file (409) or created the branch (422) since it
+      // was read: read it again.
+      const conflict = branch ? error.status === 409 : error.status === 422
+      if (!conflict || attempt === writeAttempts) throw error
     }
   }
 }
 
 export async function run({ github, context, core }) {
   const repo = context.repo
+  const defaultBranch = context.payload.repository.default_branch
+  const ownerId = context.payload.repository.owner.id
   const number = context.payload.pull_request?.number ?? context.payload.issue.number
-  const { data: pull } = await github.rest.pulls.get({ ...repo, pull_number: number })
-  const agreementUrl = `https://github.com/${repo.owner}/${repo.repo}/blob/${context.payload.repository.default_branch}/CLA.md`
+  const agreementUrl = `https://github.com/${repo.owner}/${repo.repo}/blob/${defaultBranch}/CLA.md`
 
+  // The head commit this run evaluates and reports on. A push after this read
+  // starts a newer run, which reports on the newer head.
+  const { data: pull } = await github.rest.pulls.get({ ...repo, pull_number: number })
+  const headSha = pull.head.sha
   const commits = await github.paginate(github.rest.pulls.listCommits, {
     ...repo,
     pull_number: number,
     per_page: 100,
   })
-  const ownerId = context.payload.repository.owner.id
+  const tooManyCommits = pull.commits > commitListLimit
+  if (!tooManyCommits && commits.at(-1)?.sha !== headSha) {
+    core.notice(`The head of pull request ${number} moved past ${headSha}; the newer run reports.`)
+    return
+  }
+
   let { signatures } = await readSignatures(github, repo)
-  let result = evaluate({ commits, ownerId, signatures })
+  let result = evaluate({ pullAuthor: pull.user, commits, ownerId, signatures })
 
   const comments = await github.paginate(github.rest.issues.listComments, {
     ...repo,
     issue_number: number,
     per_page: 100,
   })
-  const additions = newSignatures({
-    comments,
-    missing: result.missing,
-    pullRequest: number,
-    now: new Date().toISOString(),
-  })
-  if (additions.length > 0) {
-    await recordSignatures(github, repo, additions)
-    signatures = [...signatures, ...additions]
-    result = evaluate({ commits, ownerId, signatures })
+  if (result.missing.length > 0) {
+    const signing = comments.some((c) => c.body.trim().toLowerCase() === sentence.toLowerCase())
+    const agreementBlob = signing
+      ? (await github.rest.repos.getContent({ ...repo, path: 'CLA.md', ref: defaultBranch })).data
+          .sha
+      : undefined
+    const additions = newSignatures({
+      comments,
+      missing: result.missing,
+      pullRequest: number,
+      agreementBlob,
+    })
+    if (additions.length > 0) {
+      await recordSignatures(github, repo, additions)
+      signatures = [...signatures, ...additions]
+      result = evaluate({ pullAuthor: pull.user, commits, ownerId, signatures })
+    }
   }
 
-  const passed = result.unlinked.length === 0 && result.missing.length === 0
-  const body = commentBody({ agreementUrl, ...result })
-  const existing = comments.find((c) => c.user?.type === 'Bot' && c.body.includes(marker))
+  const failures = result.missing.length + result.unlinked.length + result.unverified.length
+  const passed = !tooManyCommits && failures === 0
+  const body = commentBody({ agreementUrl, ...result, tooManyCommits })
+  const existing = comments.find((c) => c.user?.login === commenter && c.body.includes(marker))
   if (existing) {
-    if (existing.body !== body)
+    if (existing.body !== body) {
       await github.rest.issues.updateComment({ ...repo, comment_id: existing.id, body })
+    }
   } else if (!passed) {
     await github.rest.issues.createComment({ ...repo, issue_number: number, body })
   }
 
+  let description = 'The contributor agreement is signed for every commit'
+  if (tooManyCommits) description = `More than ${commitListLimit} commits`
+  else if (!passed) {
+    description = `Not signed: ${result.missing.length}, unlinked commits: ${result.unlinked.length}, unverified commits: ${result.unverified.length}`
+  }
   await github.rest.repos.createCommitStatus({
     ...repo,
-    sha: pull.head.sha,
+    sha: headSha,
     context: statusContext,
     state: passed ? 'success' : 'failure',
     target_url: agreementUrl,
-    description: passed
-      ? 'All commit authors have signed the contributor agreement'
-      : `Not signed: ${result.missing.length}, commits without a linked account: ${result.unlinked.length}`,
+    description,
   })
-  core.info(`${statusContext}: ${passed ? 'success' : 'failure'}`)
+  core.info(`${statusContext} on ${headSha}: ${passed ? 'success' : 'failure'}`)
 }

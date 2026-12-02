@@ -1,7 +1,9 @@
 name: CLA
 
-# Checks that every commit author of a pull request has signed CLA.md
-# (docs/idl/0116-require-a-signed-contributor-agreement-before-merging.md).
+# Checks that the author of a pull request and the accounts its commits are
+# attributed to have signed CLA.md
+# (docs/idl/0116-require-a-signed-contributor-agreement-before-merging.md); the
+# rules are in .github/cla/check.mjs, `evaluate`.
 # The result is the commit status `CLA` on the pull request's head commit, so a
 # run started by a signing comment can turn it green without re-running
 # anything. Branch protection requires that status, not this job.
@@ -18,11 +20,6 @@ on:
 
 permissions: {}
 
-# Serialises the runs of one pull request, so its signatures do not race.
-concurrency:
-  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   cla:
     # Comment events only for pull request comments that sign or ask for a
@@ -32,11 +29,19 @@ jobs:
       (github.event.issue.pull_request &&
         (github.event.comment.body == 'recheck' ||
           contains(github.event.comment.body, 'I have read the CLA Document and I hereby sign the CLA')))
+    # Runs of one pull request one at a time, so their signature writes do not
+    # race. At the job, so only runs that pass the `if` enter the group. A newer
+    # run can replace a pending one; nothing is lost by that, because every run
+    # reads all comments of the pull request, records every signature in them
+    # and reads the head afresh.
+    concurrency:
+      group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      # Check out .github/cla; read and commit signatures/cla.json on the
-      # cla-signatures branch.
+      # Check out .github/cla; read CLA.md; create the cla-signatures branch
+      # and commit signatures/cla.json on it.
       contents: write
       # Read the pull request and its commits; post and update the comment.
       pull-requests: write
