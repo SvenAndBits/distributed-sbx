@@ -1,6 +1,8 @@
 # Only what the images copy is included; everything else would just make the
 # build context bigger and the cache easier to miss.
 *
+# The AGPL text both images carry.
+!LICENSE
 !.distributed
 .distributed/*
 !.distributed/Dockerfile

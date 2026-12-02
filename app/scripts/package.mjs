@@ -41,9 +41,15 @@ function verifySignature(app) {
 // The licence material the app has to carry: Electron's and Chromium's own,
 // which electron-builder copies from Electron's release, and the hub bundle's
 // third-party notices with the font and icon licences in them, and the notices
-// of the npm packages in app.asar. `top` holds Electron's files, `resources` the
-// app's resources.
+// of the npm packages in app.asar, and the app's own licence, LICENSE. `top`
+// holds Electron's files, `resources` the app's resources.
 function verifyLicences(top, resources) {
+  const licence = path.join(resources, 'LICENSE')
+  if (
+    !existsSync(licence) ||
+    !readFileSync(licence, 'utf8').includes('GNU AFFERO GENERAL PUBLIC LICENSE')
+  )
+    throw new Error('the packaged app has no LICENSE with the AGPL-3.0 text')
   for (const file of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) {
     if (!existsSync(path.join(top, file))) throw new Error(`the packaged app has no ${file}`)
   }

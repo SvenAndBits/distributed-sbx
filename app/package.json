@@ -57,6 +57,10 @@
       {
         "from": "build/THIRD_PARTY_NOTICES.txt",
         "to": "THIRD_PARTY_NOTICES.txt"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
       }
     ],
     "afterPack": "scripts/fuses.mjs",

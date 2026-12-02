@@ -227,6 +227,8 @@ RUN { \
     cat /tmp/third-party-notices/nushell; \
   } > /etc/distributed-sandbox/THIRD_PARTY_NOTICES \
   && rm -r /tmp/third-party-notices
+# The licence of distributed-sbx's own files in this image. check.sh checks it.
+COPY LICENSE /etc/distributed-sandbox/LICENSE
 
 # The non-root user the contract's home-rooted preparation depends on. 1000,
 # because it is the uid the runtime's own images use and nothing about this

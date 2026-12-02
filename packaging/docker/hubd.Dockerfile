@@ -72,6 +72,7 @@ LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
 
 COPY --from=build /out/distributed-hubd /distributed-hubd
 COPY --from=build /out/THIRD_PARTY_NOTICES /usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES
+COPY LICENSE /usr/share/doc/distributed-hubd/LICENSE
 
 USER 65532:65532
 

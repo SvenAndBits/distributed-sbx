@@ -84,6 +84,17 @@ the image names all point there.
 The sandbox runtime comes from the public `gitii-labs/microsandbox` release that
 `setup/microsandbox.go` pins, and its Go SDK from the public module proxy; neither needs a token.
 
+### The contributor agreement check
+
+`.github/workflows/cla.yml` sets the commit status `CLA` on every pull request
+([CONTRIBUTING.md](../CONTRIBUTING.md)). It creates the `cla-signatures` branch with the first
+signature; that branch must stay without rules, because the workflow's token commits to it. Branch
+protection and rulesets are not available for this private repository on its current plan (the API
+answers 403), so the `CLA` status informs but does not block a merge. Where protection is
+configured, the status `CLA` is required with the GitHub Actions app as its source; a rule that
+requires status checks on `main` also refuses the release commit that the release workflow pushes to
+`main`, as the table above states.
+
 ## Versioning
 
 **Versioned manifests.** `web/package.json`, `app/package.json` and the Claude Code plugin's
@@ -132,9 +143,11 @@ version another run already published is never pushed again. To publish a rebuil
 
 Both images carry the labels `org.opencontainers.image.source`, the repository, and
 `org.opencontainers.image.licenses`, `AGPL-3.0-only`, the licence of distributed-sbx's own software
-in the image. Everything else in them keeps its own licence: the Go modules linked into hubd are
-listed with their licence texts in `/usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES`, and each
-Debian package's licence is in `/usr/share/doc/<package>/copyright`.
+in the image, whose text is `/usr/share/doc/distributed-hubd/LICENSE` in the hubd image and
+`/etc/distributed-sandbox/LICENSE` in the sandbox image. Everything else in them keeps its own
+licence: the Go modules linked into hubd are listed with their licence texts in
+`/usr/share/doc/distributed-hubd/THIRD_PARTY_NOTICES`, and each Debian package's licence is in
+`/usr/share/doc/<package>/copyright`.
 
 The build records every installed Debian package, one per line with tabs between the package, its
 version, its source package and the source version: `/usr/share/doc/distributed-hubd/packages` in
