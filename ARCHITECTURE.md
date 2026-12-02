@@ -370,9 +370,10 @@ declared with the licence their own licence file states, which the allowlist doe
 - **Hub and login plugin bundles:** the Vite and esbuild builds write `THIRD_PARTY_NOTICES.txt` from
   the modules they bundled; the plugin's notices travel wherever the plugin does, into the guest
   included. The hub's adds the font and icon licences and the pdf.js assets
-  `web/vite/pdfjs-assets.ts` copies beside the bundle, among them the Liberation Sans fonts under
-  the GPL v.2 with font exceptions; the build fails when a copied pdf.js folder has a licence file
-  without a declared entry.
+  `web/vite/pdfjs-assets.ts` copies beside the bundle. It ships Liberation Sans 2.1.5 under the
+  OFL-1.1, which `make fonts` fetches into `web/src/fonts/pdfjs/`, under the names of the
+  GPL-licensed Liberation Sans in pdfjs-dist; the build fails when a copied pdf.js folder has a
+  licence file without a declared entry or a Liberation file without a replacement.
 - **Desktop app:** Electron's and Chromium's licences, the hub's notices, and
   `THIRD_PARTY_NOTICES.txt` for the npm packages of its main process. `make app` checks all three.
 - **Sandbox runtime:** its release archive has no licence files, so `packaging/runtime-fetch.sh`

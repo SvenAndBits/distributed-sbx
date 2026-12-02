@@ -948,7 +948,7 @@ icons: ## Regenerate the checked-in file-icon SVGs from the icon map
 # it, verifies the checksums, and rewrites the woff2 faces and licences the
 # stylesheet points at. Network on purpose: it runs when the pin moves, not on
 # every build, and a unit test fails when the stylesheet and the files drift.
-fonts: ## Regenerate the checked-in terminal and code fonts from the pinned release
+fonts: ## Regenerate the checked-in fonts from the pinned releases
 	cd web && node scripts/fonts.mjs
 
 golden: ## Regenerate golden files after an intentional change
