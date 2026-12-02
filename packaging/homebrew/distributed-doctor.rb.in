@@ -13,7 +13,7 @@ class DistributedDoctor < Formula
   desc "Diagnose a distributed-sbx installation on this machine"
   homepage "https://github.com/SvenAndBits/distributed-sbx"
   version "@VERSION@"
-  license :cannot_represent
+  license "AGPL-3.0-only"
 
   depends_on macos: :tahoe
 

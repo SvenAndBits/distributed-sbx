@@ -27,7 +27,7 @@ description: |
   configuration and the hub's schema, reports what it finds and changes
   nothing.
 homepage: https://github.com/SvenAndBits/distributed-sbx
-license: Proprietary
+license: AGPL-3.0-only
 
 depends:
   - libc6

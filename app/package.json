@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Sandboxed topics across machines",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "desktopName": "distributed-app.desktop",
   "homepage": "https://github.com/SvenAndBits/distributed-sbx",
   "author": {
@@ -57,6 +57,10 @@
       {
         "from": "build/THIRD_PARTY_NOTICES.txt",
         "to": "THIRD_PARTY_NOTICES.txt"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
       }
     ],
     "afterPack": "scripts/fuses.mjs",

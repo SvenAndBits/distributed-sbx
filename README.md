@@ -1,9 +1,5 @@
 # distributed-sbx
 
-> **Confidential.** Copyright (c) 2026 Sven Müller. All rights reserved. This repository is
-> proprietary and a trade secret of the copyright holder. Do not copy, use or disclose any part of
-> it without written permission. See [LICENSE](LICENSE).
-
 distributed-sbx runs isolated Linux microVM sandboxes, called topics, on your own machines and gives
 you one desktop app to create, open and manage them.
 
@@ -214,5 +210,10 @@ requires re-enrollment.
 
 ## Licence
 
-Proprietary and confidential; all rights reserved. No licence is granted. See [LICENSE](LICENSE).
+Copyright (c) 2026 Sven Müller. distributed-sbx is licensed under the GNU Affero General Public
+License, version 3 only (`AGPL-3.0-only`), not under any later version; see [LICENSE](LICENSE).
 Third-party components keep their own licences.
+
+The copyright holder grants licences on other terms individually. Licence enquiries:
+y1un4ap5j@mozmail.com. Contributions are accepted under the [contributor agreement](CLA.md), see
+[CONTRIBUTING.md](CONTRIBUTING.md).

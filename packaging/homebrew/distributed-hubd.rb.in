@@ -11,7 +11,7 @@ class DistributedHubd < Formula
   desc "The hub daemon: node registry, enrollment, and the tunnels nodes dial out on"
   homepage "https://github.com/SvenAndBits/distributed-sbx"
   version "@VERSION@"
-  license :cannot_represent
+  license "AGPL-3.0-only"
 
   depends_on macos: :tahoe
 

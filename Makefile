@@ -101,7 +101,7 @@ fmt: ## Format everything, in place
 	go mod tidy
 	cd web && pnpm exec biome check --write .
 	cd daemon/sandbox/opencodelogin && ../../../web/node_modules/.bin/biome check \
-		--config-path ../../../web/biome.json --write src build.mjs build.test.mjs ../../../packaging/vault.test.mjs
+		--config-path ../../../web/biome.json --write src build.mjs build.test.mjs ../../../packaging/vault.test.mjs ../../../.github/cla
 	cd app && ../web/node_modules/.bin/biome check --config-path ../web/biome.json --write \
 		package.json playwright.config.mjs playwright.local.config.mjs playwright.packaged.config.mjs pnpm-workspace.yaml assets scripts src tests tsconfig.json
 
@@ -165,7 +165,7 @@ lint: plugins web-build ## Format check, vet, lint, typecheck
 	cd web && node scripts/check-playwright-browsers.mjs
 	cd web && pnpm exec tsc --noEmit
 	cd daemon/sandbox/opencodelogin && ../../../web/node_modules/.bin/biome ci \
-		--config-path ../../../web/biome.json src build.mjs build.test.mjs ../../../packaging/vault.test.mjs
+		--config-path ../../../web/biome.json src build.mjs build.test.mjs ../../../packaging/vault.test.mjs ../../../.github/cla
 	cd app && ../web/node_modules/.bin/biome ci --config-path ../web/biome.json \
 		package.json playwright.config.mjs playwright.local.config.mjs playwright.packaged.config.mjs pnpm-workspace.yaml assets scripts src tests tsconfig.json
 	cd app && pnpm build
@@ -423,7 +423,8 @@ test: plugins test-names browser-fixture-test ## Run all tests (two cores overni
 	bash packaging/clean-worktree_test.sh
 	packaging/race-flags_test.sh
 	packaging/homebrew/formulae_test.sh
-	PLUGIN_DIR=$(abspath $(PLUGIN_DIR)) node --test packaging/vault.test.mjs daemon/sandbox/opencodelogin/build.test.mjs
+	packaging/licence_test.sh
+	PLUGIN_DIR=$(abspath $(PLUGIN_DIR)) node --test packaging/vault.test.mjs daemon/sandbox/opencodelogin/build.test.mjs .github/cla/check.test.mjs
 	packaging/maintainer-scripts_test.sh
 	cd web && $(VITEST) $(addprefix --exclude=,$(BROWSER_FIXTURE_TESTS))
 
