@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
+  accountsToCheck,
   agreementEffective,
   agreementSha256,
   agreementVersion,
@@ -216,20 +217,43 @@ test('contribution: verified commits of the owner and bots count', () => {
   assert.deepEqual(problems, [])
 })
 
-test('contribution: a web editor commit counts for its author account', () => {
-  const commits = [commit('w1', flow, { author: bob })]
-  const pass = { pullAuthor: alice, commits, ownerId }
-  assert.deepEqual(contributionProblems({ ...pass, signed: new Set([alice.id, bob.id]) }), [])
-  assert.match(
-    contributionProblems({ ...pass, signed: new Set([alice.id]) })[0],
-    /w1 is signed for bob/,
-  )
-  const unlinked = contributionProblems({
-    ...pass,
-    commits: [commit('w2', flow, { author: null })],
-    signed: new Set([alice.id]),
+test('contribution: a web editor commit counts only for the pull request author', () => {
+  const signed = new Set([alice.id, bob.id])
+  const own = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('w1', flow, { author: alice })],
+    ownerId,
+    signed,
   })
-  assert.match(unlinked[0], /w2 is not linked/)
+  assert.deepEqual(own, [])
+  // Another signer as author: refused, as the author account of a web-flow
+  // commit is not proof of authorship.
+  const other = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('w2', flow, { author: bob })],
+    ownerId,
+    signed,
+  })
+  assert.match(other[0], /w2 was made in GitHub's web editor by bob/)
+  const unlinked = contributionProblems({
+    pullAuthor: alice,
+    commits: [commit('w3', flow, { author: null })],
+    ownerId,
+    signed,
+  })
+  assert.match(unlinked[0], /w3 is not linked/)
+})
+
+test('contribution: no signature file is read for the author of a web-flow commit', () => {
+  const accounts = accountsToCheck({
+    pullAuthor: alice,
+    commits: [commit('w1', flow, { author: bob }), commit('c1', mallory)],
+    ownerId,
+  })
+  assert.deepEqual(
+    accounts.map((a) => a.id),
+    [alice.id, mallory.id],
+  )
 })
 
 // A GitHub API with the calls run() makes, over in-memory state. `files` maps

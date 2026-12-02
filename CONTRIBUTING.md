@@ -63,13 +63,14 @@ on the default branch and every commit in it carries a signature GitHub shows as
 
 - an account with a signature file on the default branch,
 - the repository owner or a bot, or
-- for a commit made in GitHub's web editor, which GitHub signs itself: its author account, under the
-  same conditions.
+- for a commit made in GitHub's web editor, which GitHub signs itself: an author account that is the
+  pull request author, the repository owner or a bot.
 
-The commit's author email decides nothing, because anyone can write any email into a commit. A
-commit without a verified signature, or signed for an account that has not signed, fails with the
-commit named. Co-authors in `Co-authored-by:` trailers cannot be verified, and the pull request
-author vouches for them. The repository owner's and bots' own pull requests need no signature.
+Apart from web editor commits, the commit's author email decides nothing, because anyone can write
+any email into a commit. A commit without a verified signature, or signed for an account that has
+not signed, fails with the commit named. Co-authors in `Co-authored-by:` trailers cannot be
+verified, and the pull request author vouches for them. The repository owner's and bots' own pull
+requests need no signature.
 
 Push to the pull request or edit its description to run the check again, for example after your
 signing pull request was merged.

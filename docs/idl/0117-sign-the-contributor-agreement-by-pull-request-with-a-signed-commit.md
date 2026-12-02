@@ -49,9 +49,10 @@ contributors the project expects are few, so the stronger evidence is worth the 
   per commit.
 - Every other pull request passes when its author has a signature file for the current version on
   the default branch and every commit is verified for an account with such a file, for the
-  repository owner or for a bot; a commit made in GitHub's web editor counts for its author account.
-  The owner's and bots' pull requests are exempt. Signature files are read only from the default
-  branch.
+  repository owner or for a bot; a commit made in GitHub's web editor counts only when its author
+  account is the pull request author, the owner or a bot, because the documentation does not say
+  whether a commit created through the API with a chosen author is also signed by GitHub. The
+  owner's and bots' pull requests are exempt. Signature files are read only from the default branch.
 - A new agreement version needs a new signing pull request; files for older versions stop counting.
 - Removing a signature file stops future contributions from that account; licences granted for
   earlier contributions stay in force under `CLA.md`.

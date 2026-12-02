@@ -127,7 +127,11 @@ export function signingProblems({ pullAuthor, files, commits, signature, today }
 
 // The account a verified commit counts for: its committer, whose key GitHub
 // verified the signature against; for a commit made in GitHub's web editor,
-// which GitHub signs as web-flow, the commit's author account.
+// which GitHub signs as web-flow, the commit's author account. Such a commit
+// counts only for the pull request author, the owner or a bot: the
+// documentation does not say whether a commit created through the API with a
+// chosen author is also signed as web-flow, so its author account is not
+// proof of authorship.
 const accountOf = (commit) => (isWebFlow(commit.committer) ? commit.author : commit.committer)
 
 // The accounts whose signature files an ordinary pull request needs.
@@ -135,7 +139,8 @@ export function accountsToCheck({ pullAuthor, commits, ownerId }) {
   const accounts = new Map([[pullAuthor.id, pullAuthor]])
   for (const commit of commits) {
     const account = accountOf(commit)
-    if (commit.commit?.verification?.verified === true && account && !exempt(account, ownerId)) {
+    const verified = commit.commit?.verification?.verified === true
+    if (verified && account && !isWebFlow(commit.committer) && !exempt(account, ownerId)) {
       accounts.set(account.id, account)
     }
   }
@@ -164,6 +169,14 @@ export function contributionProblems({ pullAuthor, commits, ownerId, signed }) {
     } else if (!account) {
       problems.push(
         `Commit ${commit.sha} is not linked to a GitHub account. Commit with an email address of your GitHub account.`,
+      )
+    } else if (
+      isWebFlow(commit.committer) &&
+      account.id !== pullAuthor.id &&
+      !exempt(account, ownerId)
+    ) {
+      problems.push(
+        `Commit ${commit.sha} was made in GitHub's web editor by ${account.login}, not by the pull request author. Rewrite it as a commit signed with your own key.`,
       )
     } else if (!exempt(account, ownerId) && !signed.has(account.id)) {
       problems.push(
