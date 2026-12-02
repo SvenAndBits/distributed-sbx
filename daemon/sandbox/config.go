@@ -46,8 +46,7 @@ type Config struct {
 	// Build is a Dockerfile the node builds through host Docker before the
 	// VM exists — a weaker trust boundary the operator is warned about.
 	// Beside Image it is the fallback: the image is pulled when its registry
-	// has it, and built here when the registry answers not-found. Either key
-	// requires Harnesses.
+	// has it, and built here when the registry answers not-found.
 	Build *Build `yaml:"build"`
 
 	// Docker declares cache inputs, not the hub-owned managed Docker switch.
@@ -78,9 +77,9 @@ type Config struct {
 	// what is declared is the project's and what is approved is the hub's.
 	MintedSecretNames []string `yaml:"-"`
 
-	// Harnesses is what the topic's image provides. A custom image
-	// must declare what is installed. With a default image the list can narrow
-	// the selected version's inventory. Execution uses the resolved profile.
+	// Harnesses names the harnesses the project image installs. Valid only
+	// with Image or Build; absent or empty means none. A declared harness
+	// selects its logins.
 	Harnesses []string `yaml:"harnesses"`
 
 	// CPUs and Memory (MiB) size the VM. Nil means the node's default.
@@ -313,69 +312,15 @@ func shippedHarnessNames() []string {
 	return names
 }
 
-// BaselineImageHarnesses is the inventory of the original combined default
-// image (managed contract 2). An empty applied default profile means this
-// exact inventory, even when a later release supports additional harnesses.
-func BaselineImageHarnesses() []string {
-	return []string{"claude-code", "opencode"}
-}
-
-// ExecutionHarnesses reads a resolved profile, including a historic stamp
-// that encoded implicit default support as an empty list.
-func (c *Config) ExecutionHarnesses() []string {
-	if len(c.Harnesses) == 0 && !c.HasCustomImage() {
-		return BaselineImageHarnesses()
-	}
-	return c.Harnesses
-}
-
 // HasCustomImage reports whether YAML selects its own image or build instead
 // of the hub's default image pin.
 func (c *Config) HasCustomImage() bool {
 	return !c.Image.IsZero() || c.Build != nil
 }
 
-// ResolveImageHarnesses applies the selected image inventory to a fresh
-// declaration. Applied profiles never go through this resolution.
-func (c *Config) ResolveImageHarnesses(available []string) error {
-	if err := c.validateHarnesses(); err != nil {
-		return err
-	}
-	return c.resolveImageHarnesses(available)
-}
-
-func (c *Config) resolveImageHarnesses(available []string) error {
-	if c.HasCustomImage() {
-		return nil
-	}
-	// An empty inventory is not a verified default image and must not be
-	// serialized as the historic two-harness profile.
-	if len(available) == 0 {
-		return errors.New("the selected default image has no verified harnesses")
-	}
-	shipped := shippedHarnessNames()
-	for _, name := range available {
-		if !slices.Contains(shipped, name) {
-			return fmt.Errorf("the selected default image names an unsupported harness %q", name)
-		}
-	}
-	for i, name := range c.Harnesses {
-		if !slices.Contains(available, name) {
-			return fmt.Errorf("harnesses[%d]: %q is not carried by the selected default image (%s)",
-				i, name, strings.Join(available, ", "))
-		}
-	}
-	// Keep the canonical encoding and runtime hash when the inventory is
-	// exactly what an empty stamp already means. Different inventories must
-	// travel explicitly so a later Restart cannot expand them.
-	if c.Harnesses == nil && !slices.Equal(available, BaselineImageHarnesses()) {
-		c.Harnesses = slices.Clone(available)
-	}
-	return nil
-}
-
-// HarnessLogins is the catalog services this topic's harnesses log in through:
-// the union over the resolved execution profile, not the shipped adapter list.
+// HarnessLogins is the catalog services this topic's declared harnesses log in
+// through: the union over its harnesses, not the shipped adapter list. A topic
+// that declares no harness logs in through nothing.
 //
 // Selecting a harness selects its logins. A login belongs to the person and
 // the machine — the credential document under the node user's home, brokered
@@ -385,10 +330,9 @@ func (c *Config) resolveImageHarnesses(available []string) error {
 // api.anthropic.com, and had the in-guest login write real tokens to the
 // guest disk with no broker in the way.
 func (c *Config) HarnessLogins() []string {
-	wanted := c.ExecutionHarnesses()
 	var logins []string
 	for _, h := range shippedHarnesses {
-		if !slices.Contains(wanted, h.Name) {
+		if !slices.Contains(c.Harnesses, h.Name) {
 			continue
 		}
 		for _, login := range h.Logins {
@@ -483,37 +427,29 @@ func (c *Config) brokeredLogins(catalog *Catalog) (logins []string, withheld []W
 
 // harnessesFor names the harnesses of this topic that log in through a
 // service, for the messages that have to say whose login it is. The operator
-// wrote a harness list or nothing at all, so naming the service alone would
+// wrote the harness list, not the login, so naming the service alone would
 // leave them looking for a line they never wrote.
 func (c *Config) harnessesFor(login string) string {
-	wanted := c.ExecutionHarnesses()
 	var names []string
 	for _, h := range shippedHarnesses {
-		if slices.Contains(wanted, h.Name) && slices.Contains(h.Logins, login) {
+		if slices.Contains(c.Harnesses, h.Name) && slices.Contains(h.Logins, login) {
 			names = append(names, h.Name)
 		}
 	}
 	return strings.Join(names, " and ")
 }
 
-// validateHarnesses checks declarations without assuming a default image pin.
-// Knowing a name does not prove the selected default image carries it.
-func (c *Config) validateHarnesses() error {
+// validateHarnesses checks the harness list. A harness is a program a project
+// image installs, so the list names what that image carries: absent or empty
+// means none, and the default image carries none. requireImage is false for a
+// layer validated alone, whose image or build may come from the other layer.
+func (c *Config) validateHarnesses(requireImage bool) error {
 	if len(c.Harnesses) == 0 {
-		if c.HasCustomImage() {
-			return errors.New("a custom image or build requires harnesses — declare what is installed in it")
-		}
-		// An absent key means the default image, unnarrowed. An empty list is
-		// a different thing written down: a topic that can run nothing and
-		// signs in to nothing, which no operator means. The schema says
-		// minItems: 1 and nothing enforces the schema at load, so it is said
-		// here or not at all.
-		if c.Harnesses != nil {
-			return errors.New("harnesses: the list is empty — a topic that can run no harness has nothing to start; remove the key for the default image's full set")
-		}
 		return nil
 	}
-
+	if requireImage && !c.HasCustomImage() {
+		return errors.New("harnesses: a harness is installed by a project image — set image or build to the image that installs it, or remove harnesses")
+	}
 	shipped := shippedHarnessNames()
 	seen := map[string]bool{}
 	for i, name := range c.Harnesses {
@@ -707,6 +643,22 @@ func (c *Config) validateServices(catalog *Catalog) error {
 		if service.Refused != "" {
 			return fmt.Errorf("secrets.services[%d]: %q cannot be granted to a sandbox: %s", i, name, service.Refused)
 		}
+		// A network-only entry grants no credential, and composeGrants composes
+		// only credentials; its hosts are opened by the topic's switch.
+		if service.Static == nil && service.OAuth == nil {
+			return fmt.Errorf("secrets.services[%d]: %q grants no credential — the topic's Claude Desktop switch opens its hosts; remove the line", i, name)
+		}
+		// A grant with an OpenCode mapping is seeded into the guest's OpenCode
+		// store, and the node prepares OpenCode in the guest only for a topic
+		// that declares it (ADR 0062).
+		if service.OAuth != nil && service.OAuth.OpenCode != nil && !slices.Contains(c.Harnesses, string(protocol.HarnessOpenCode)) {
+			return fmt.Errorf("secrets.services[%d]: %q is an OpenCode login — declare opencode in harnesses on the project image that installs it, or remove the line", i, name)
+		}
+		// The Claude login is brokered only for a topic that declares Claude
+		// Code (ADR 0062); a declared one already selects it above.
+		if name == "anthropic" {
+			return fmt.Errorf("secrets.services[%d]: %q is the Claude Code login — declare claude-code in harnesses on the project image that installs it, or remove the line", i, name)
+		}
 	}
 	return nil
 }
@@ -756,10 +708,8 @@ func (c *Config) validateFields(partial bool) error {
 			}
 		}
 	}
-	if !partial || len(c.Harnesses) > 0 {
-		if err := c.validateHarnesses(); err != nil {
-			return err
-		}
+	if err := c.validateHarnesses(!partial); err != nil {
+		return err
 	}
 	if c.CPUs != nil && *c.CPUs <= 0 {
 		return fmt.Errorf("cpus: must be positive, got %d", *c.CPUs)

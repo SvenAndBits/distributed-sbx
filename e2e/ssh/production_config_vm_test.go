@@ -60,7 +60,7 @@ func TestProductionSandboxYAML(t *testing.T) {
 			} else if cfg.Image.IsZero() || cfg.Image.Const() != stagedDefaultImage || cfg.Build != nil {
 				t.Fatalf("staged image configuration changed: %+v", cfg)
 			}
-			if !reflect.DeepEqual(cfg.Harnesses, []string{"claude-code", "opencode"}) || !reflect.DeepEqual(cfg.Secrets.Services, []string{"github"}) || !reflect.DeepEqual(cfg.Network.Allow, project.Allow) || !reflect.DeepEqual(cfg.Host.Expose, project.Expose) || cfg.Env.Vars["COMPANION_RUNTIME"] != "runtime-one" {
+			if len(cfg.Harnesses) != 0 || !reflect.DeepEqual(cfg.Secrets.Services, []string{"github"}) || !reflect.DeepEqual(cfg.Network.Allow, project.Allow) || !reflect.DeepEqual(cfg.Host.Expose, project.Expose) || cfg.Env.Vars["COMPANION_RUNTIME"] != "runtime-one" {
 				t.Fatalf("fixture configuration omitted required settings: %+v", cfg)
 			}
 			wantSetup := []string{`test "$SSH_AUTH_SOCK" = /run/distributed-ssh/agent.sock`, "true", "git commit --allow-empty -m 'SSH setup proof' && git verify-commit HEAD"}

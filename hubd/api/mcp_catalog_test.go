@@ -186,7 +186,7 @@ func TestMCPCatalogCreateTopicSchema(t *testing.T) {
 		t.Fatalf("create_topic required fields = %v, want %v", got, want)
 	}
 	properties := tool.InputSchema["properties"].(map[string]any)
-	for _, name := range []string{"fleet", "vault", "mcp", "mcpOverrides"} {
+	for _, name := range []string{"fleet", "vault", "mcp", "mcpOverrides", "claudeDesktop"} {
 		if _, ok := properties[name]; !ok {
 			t.Errorf("create_topic does not advertise %s", name)
 		}
@@ -247,14 +247,15 @@ func TestMCPCatalogVaultSelectionSchema(t *testing.T) {
 func TestMCPCatalogUsesHandlerBodyTypes(t *testing.T) {
 	t.Parallel()
 	for name, typ := range map[string]reflect.Type{
-		"create_topic":            reflect.TypeFor[CreateTopicRequest](),
-		"set_topic_status":        reflect.TypeFor[TopicViewRequest](),
-		"remember_project_node":   reflect.TypeFor[rememberProjectNodeRequest](),
-		"probe_sandbox":           reflect.TypeFor[sandboxProbeRequest](),
-		"rename_fleet_credential": reflect.TypeFor[renameFleetCredentialRequest](),
-		"label_fleet_machine":     reflect.TypeFor[labelFleetMachineRequest](),
-		"rebuild_docker_cache":    reflect.TypeFor[dockerCacheActionRequest](),
-		"delete_docker_cache":     reflect.TypeFor[dockerCacheActionRequest](),
+		"create_topic":             reflect.TypeFor[CreateTopicRequest](),
+		"set_topic_status":         reflect.TypeFor[TopicViewRequest](),
+		"set_topic_claude_desktop": reflect.TypeFor[setTopicClaudeDesktopRequest](),
+		"remember_project_node":    reflect.TypeFor[rememberProjectNodeRequest](),
+		"probe_sandbox":            reflect.TypeFor[sandboxProbeRequest](),
+		"rename_fleet_credential":  reflect.TypeFor[renameFleetCredentialRequest](),
+		"label_fleet_machine":      reflect.TypeFor[labelFleetMachineRequest](),
+		"rebuild_docker_cache":     reflect.TypeFor[dockerCacheActionRequest](),
+		"delete_docker_cache":      reflect.TypeFor[dockerCacheActionRequest](),
 	} {
 		tool := catalogTool(t, name)
 		if tool.Binding.Body != typ {

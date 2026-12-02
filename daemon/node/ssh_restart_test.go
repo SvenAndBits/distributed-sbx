@@ -79,7 +79,7 @@ func sshRestartCheckout(t *testing.T) string {
 	if err := os.Mkdir(configDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(configDir, "sandbox.yaml"), []byte("harnesses: [claude-code]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(configDir, "sandbox.yaml"), []byte("image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	checkout := filepath.Join(t.TempDir(), "checkout")
@@ -155,7 +155,7 @@ func sshRestartNode(t *testing.T) (*Node, *sshRestartManager, *topicSSH) {
 }
 
 func sshRestartPreparation(n *Node, ctx context.Context, manager SandboxManager) *sandboxPrep {
-	p := &sandboxPrep{project: protocol.ProjectDescriptor{Provider: "github", Instance: "https://github.com", Namespace: "owner/repo"}, generation: 7, status: prepPreparing, vaultOperationID: "restart", effective: &protocol.EffectiveSandboxConfig{YAML: []byte("harnesses: [claude-code]\n")}}
+	p := &sandboxPrep{project: protocol.ProjectDescriptor{Provider: "github", Instance: "https://github.com", Namespace: "owner/repo"}, generation: 7, status: prepPreparing, vaultOperationID: "restart", effective: &protocol.EffectiveSandboxConfig{YAML: []byte("image: ghcr.io/acme/dev:1\nharnesses: [claude-code]\n")}}
 	p.fail = func(failure string) { n.failReset(ctx, "topic", p, manager, failure) }
 	n.prep["topic"] = p
 	return p

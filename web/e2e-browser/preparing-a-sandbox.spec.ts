@@ -93,13 +93,13 @@ test('a definite topic create refusal releases the modal without an ambiguity re
 })
 
 // The versions come from the fleet's own registry through the real hub route,
-// not from a scripted answer: `setup.ts` serves 2.0.0 and 2.1.0, with `latest`
-// on 2.1.0's digest, which is what makes 2.1.0 the current one.
+// not from a scripted answer: `setup.ts` serves 3.0.0 and 3.1.0, with `latest`
+// on 3.1.0's digest, which is what makes 3.1.0 the current one.
 test('offers the image versions for a topic', async ({ page }) => {
   const box = await openDialog(page)
   const picker = box.getByRole('combobox', { name: 'Image' })
   // Contains rather than equals: the kit's trigger draws its own caret.
-  await expect(picker).toContainText('Current (2.1.0)')
+  await expect(picker).toContainText('Current (3.1.0)')
 
   // Measured, not asserted on a class: a list narrower than the control it
   // belongs to reads as a different control, and only a laid-out browser can
@@ -131,8 +131,8 @@ test('offers the image versions for a topic', async ({ page }) => {
   await expect(box).toBeVisible()
 
   await picker.click()
-  await page.getByRole('option', { name: '2.0.0', exact: true }).click()
-  await expect(picker).toContainText('2.0.0')
+  await page.getByRole('option', { name: '3.0.0', exact: true }).click()
+  await expect(picker).toContainText('3.0.0')
 
   // With the list closed again, Escape closes New topic: the select holds the
   // dialog only while its list is open, though Base UI keeps it mounted.

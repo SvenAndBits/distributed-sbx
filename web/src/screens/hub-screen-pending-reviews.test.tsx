@@ -19,7 +19,7 @@ const section = `${workspace} [aria-label="Pending MCP approvals"].border-b`
 const fleetSection = `${workspace} [aria-label="Pending connections"].border-b`
 // What the topic dashboard reads on mount, which these tests do not exercise.
 const dashboardReads =
-  /^\/api\/(google|fleet|settings|topics\/[^/]+\/(fleet|mcp|vault|denials|lifecycle|stats|sandbox-storage))$/
+  /^\/api\/(google|fleet|settings|topics\/[^/]+\/(fleet|mcp|claude-desktop|vault|denials|lifecycle|stats|sandbox-storage))$/
 const dialog = '[role="dialog"]'
 
 function deferred() {

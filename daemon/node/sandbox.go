@@ -1029,7 +1029,7 @@ type sandboxPrep struct {
 	// config is read so the success report can carry it to the hub.
 	declaredImage     string
 	declaredHarnesses []string
-	// imageTag is the combined default image version the hub pinned this topic
+	// imageTag is the default image version the hub pinned this topic
 	// to, from the lifecycle command. It is what boots when the project
 	// declares neither an image nor a build; a project that declares one of
 	// those boots that instead and this is unused.
@@ -1038,6 +1038,10 @@ type sandboxPrep struct {
 	// preparation registers the hub MCP server in the guest-wide harness
 	// configuration when it is true and removes it when it is false.
 	hubMCP bool
+	// claudeDesktop is the topic's Claude Desktop switch from the lifecycle
+	// command. The preparation opens the catalog's claude-desktop hosts in the
+	// VM's network policy when it is true.
+	claudeDesktop bool
 	// baseVersion is what the guest said its distributed-sbx base version is, read
 	// after the boot and carried on the success report. Empty on a snapshot
 	// restore and on a guest that would not say.
@@ -1100,9 +1104,8 @@ type SandboxProbe struct {
 	// words, on a probe that answers Capable false for an eligible project,
 	// which the dialog shows. Empty otherwise.
 	Reason string
-	// Harnesses is the project's declared execution profile: what its custom
-	// image names, or the subset of the default image it narrowed itself to.
-	// Empty means no narrowing of the selected default image's inventory.
+	// Harnesses is the project's declared execution profile: the harnesses its
+	// project image installs. Empty means none.
 	Harnesses []protocol.Harness
 	// Dockerfile is the project's declared Dockerfile path, empty when it
 	// declares none. The dialog needs it to say what creating this topic will
@@ -1249,7 +1252,7 @@ func (n *Node) buildCapability() protocol.Capability {
 }
 
 // imageCapability says whether the image the project selects — the one it
-// names, or the combined default when it names none — is already in this
+// names, or the default image when it names none — is already in this
 // node's runtime cache.
 //
 // Cached, and preparation boots it; not cached, and preparation pulls it
@@ -1584,7 +1587,7 @@ func forcedExclusions(cfg *sandbox.Config) buildctx.Exclusions {
 
 // declaredProfile is the execution profile stamped for this preparation.
 // Read the preparation in hand so a racing reset cannot replace it. An
-// empty list is the original default image inventory, not every known name.
+// empty list declares no harness.
 //
 // Nothing at all for a restart, which built nothing and verified nothing: what
 // it re-read describes the environment a Destroy & recreate would make, and the
@@ -1658,8 +1661,8 @@ func coarsePhase(fine string) string {
 	}
 }
 
-// defaultImageRef is the combined default Sandbox image this topic boots: one
-// private repository with every shipped harness installed, on ghcr.io, pulled
+// defaultImageRef is the default Sandbox image this topic boots: one
+// private repository with no harness installed (ADR 0062), on ghcr.io, pulled
 // with the operator's exact-host ghcr.io credential from Hub Settings. There
 // is no anonymous default pull.
 //
@@ -1746,7 +1749,8 @@ func (n *Node) prepareSandbox(ctx context.Context, topicID, checkout string, pre
 	}
 	// The profile as the project declared it, in its evaluated string form:
 	// what the hub persists is the declaration, and an empty image means the
-	// default (or the build's own product) with the declared harnesses.
+	// default (or the build's own product), and harnesses name what a project
+	// image installs.
 	preparation.declaredImage = image
 
 	// The hub selects approved cloud mappings before static credentials. A
@@ -2253,6 +2257,18 @@ func (n *Node) composeGrants(ctx context.Context, topicID string, cfg *sandbox.C
 			return nil, nil, false
 		}
 	}
+	if preparation.claudeDesktop {
+		// The topic's Claude Desktop switch: ordinary egress with no
+		// credential, independent of any login a declared harness brings. A
+		// host a login also opens collapses into one rule in the policy, and
+		// the login's grant still substitutes toward it.
+		hosts, err := catalog.ClaudeDesktopHosts()
+		if err != nil {
+			n.failPrep(topicID, preparation, err.Error())
+			return nil, nil, false
+		}
+		cfg.Network.Allow = append(cfg.Network.Allow, hosts...)
+	}
 	grants := n.oauthGrantStore()
 	for _, name := range cfg.Secrets.Services {
 		// The config was validated against this catalog, so the name resolves
@@ -2495,6 +2511,11 @@ func (n *Node) openCodeGuestLaunchEnvironment(topicID string, generation uint64,
 	cfg, err := sandbox.Decode(effective.YAML)
 	if err != nil {
 		return fmt.Errorf("decode stamped sandbox config: %w", err)
+	}
+	// A topic that does not declare opencode has no OpenCode prepared in its
+	// guest (ADR 0062), so the operator's inline document is passed unchanged.
+	if !vm.OpenCodeWork(cfg.Harnesses) {
+		return nil
 	}
 	_, catalog, sentinels, _, _, _, _ := n.sandboxManager()
 	// Preparation mints sentinels for every grant it composes and for nothing
@@ -3142,6 +3163,7 @@ func (n *Node) startTopicReset(command protocol.TopicResetCommand, mode, first s
 		managedRevision:  managedRevision,
 		imageTag:         command.ImageTag,
 		hubMCP:           command.MCP,
+		claudeDesktop:    command.ClaudeDesktop,
 		vaultOperationID: operationID,
 		vaultIncarnation: newID("vmi"),
 		status:           prepPreparing,

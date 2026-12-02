@@ -841,7 +841,14 @@ export interface TopicDenial {
   count: number
   firstSeen: string
   lastSeen: string
-  state: 'denied' | 'pending-restart' | 'rule-active' | 'denied-again' | 'unavailable'
+  /** `claude-desktop-off`: a Claude Desktop host, closed by the topic's switch. */
+  state:
+    | 'denied'
+    | 'pending-restart'
+    | 'rule-active'
+    | 'denied-again'
+    | 'claude-desktop-off'
+    | 'unavailable'
   allow?: string
   reason?: string
   /** The known-domain groups the destination belongs to. */

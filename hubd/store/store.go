@@ -544,7 +544,7 @@ type Topic struct {
 	// MCP is the initial request and its normalized differences. Current settings
 	// are read through MCPSettings and MCPTopicOverrides, not this field.
 	MCP MCPInitialSettings `json:"-"`
-	// ImageTag is the exact combined default sandbox image version this topic
+	// ImageTag is the exact default sandbox image version this topic
 	// boots, under protocol.SandboxImageRepository. Chosen at creation, kept by
 	// Destroy & recreate unless the operator names another.
 	ImageTag string `json:"imageTag"`
@@ -552,8 +552,11 @@ type Topic struct {
 	// column on this table: a topic's storage row is seeded from the
 	// hub-wide defaults by a trigger, and this overrides that row's `enabled`
 	// for this topic alone. Absent leaves the default in place.
-	Docker    *bool  `json:"-"`
-	CreatedAt string `json:"createdAt"`
+	Docker *bool `json:"-"`
+	// ClaudeDesktop is the create-time answer to the Claude Desktop switch.
+	// Current state is read through TopicClaudeDesktop, not this field.
+	ClaudeDesktop bool   `json:"-"`
+	CreatedAt     string `json:"createdAt"`
 	// ExpectedCreatedTopicID is set only on create calls that assume a committed
 	// request. The caller may recover that topic, not create a new one.
 	ExpectedCreatedTopicID string `json:"-"`
@@ -641,14 +644,15 @@ func insertTopic(ctx context.Context, tx *sql.Tx, topic Topic, createVault strin
 		`INSERT INTO topics
 		   (id, node_id, create_request_id, name, project_id, dir, name_source, image_tag, created_at,
 		    create_node_id, create_name, create_project_id, create_dir, create_name_source,
-		    create_vault, create_fleet, mcp_enabled, create_mcp)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		    create_vault, create_fleet, mcp_enabled, create_mcp, claude_desktop, create_claude_desktop)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(create_request_id) WHERE create_request_id != '' DO NOTHING`,
 		topic.ID, topic.NodeID, topic.CreateRequestID, topic.Name, project, topic.Dir,
 		topic.NameSource, topic.ImageTag, topic.CreatedAt,
 		topic.NodeID, topic.Name, topic.ProjectID, topic.Dir, topic.NameSource,
 		createVault, createFleet,
 		topic.MCP.Enabled, createMCP,
+		topic.ClaudeDesktop, topic.ClaudeDesktop,
 	)
 	if err != nil {
 		return false, fmt.Errorf("record topic %s: %w", topic.ID, err)
@@ -685,14 +689,15 @@ func recoverTopicCreation(ctx context.Context, tx *sql.Tx, topic Topic, createVa
 }
 
 type topicCreation struct {
-	Fleet      string
-	NodeID     string
-	Name       string
-	ProjectID  int64
-	Dir        string
-	NameSource string
-	Vault      string
-	MCP        string
+	Fleet         string
+	NodeID        string
+	Name          string
+	ProjectID     int64
+	Dir           string
+	NameSource    string
+	Vault         string
+	MCP           string
+	ClaudeDesktop bool
 }
 
 func topicByCreateRequest(ctx context.Context, q querier, requestID string) (Topic, topicCreation, error) {
@@ -702,7 +707,7 @@ func topicByCreateRequest(ctx context.Context, q querier, requestID string) (Top
 		ctx,
 		`SELECT id, node_id, create_request_id, name, COALESCE(project_id,0), `+topicProject+`, dir, name_source, image_tag, created_at,
 		        create_node_id, create_name, create_project_id, create_dir, create_name_source,
-		        create_vault, create_fleet, create_mcp
+		        create_vault, create_fleet, create_mcp, create_claude_desktop
 		 FROM topics WHERE create_request_id = ?`,
 		requestID,
 	).Scan(
@@ -712,6 +717,7 @@ func topicByCreateRequest(ctx context.Context, q querier, requestID string) (Top
 		&original.Vault,
 		&original.Fleet,
 		&original.MCP,
+		&original.ClaudeDesktop,
 	); err != nil {
 		return Topic{}, topicCreation{}, fmt.Errorf("read topic creation request %s: %w", requestID, err)
 	}
@@ -737,7 +743,7 @@ func sameTopicCreation(left topicCreation, right Topic, createVault string) bool
 	return left.NodeID == right.NodeID && left.Name == right.Name && left.ProjectID == right.ProjectID &&
 		left.Dir == right.Dir && left.NameSource == right.NameSource &&
 		left.Vault == createVault && left.MCP == rightMCP &&
-		left.Fleet == rightFleet
+		left.Fleet == rightFleet && left.ClaudeDesktop == right.ClaudeDesktop
 }
 
 // RenameTopic gives one a new name and says where the name came from, and

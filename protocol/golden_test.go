@@ -120,6 +120,7 @@ func goldens() map[string]any {
 			EffectiveSandboxConfig: effective,
 			ImageTag:               "2.1.0",
 			MCP:                    true,
+			ClaudeDesktop:          true,
 			Cleanup: protocol.TopicResources{
 				Terminals: []string{"trm_01J0"}, VMs: []string{"distributed-topic-tpc_01J0-g3"},
 				Snapshots: []string{"distributed-topic-tpc_01J0-g3"}, Prepared: []string{"tpc_01J0-g3"},
@@ -307,6 +308,7 @@ func goldens() map[string]any {
 			ProfileHash:            "b3f1c2e4",
 			ImageTag:               "2.1.0",
 			MCP:                    true,
+			ClaudeDesktop:          true,
 			Cleanup: protocol.TopicResources{
 				DockerWorking: []string{protocol.DockerWorkingResourceIdentity("tpc_01HZ", 1)},
 				Terminals:     []string{"trm_01HZ"}, VMs: []string{"distributed-topic-tpc_01HZ-g1"},

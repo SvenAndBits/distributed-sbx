@@ -211,6 +211,66 @@ func TestNetworkPolicyIsDenyByDefault(t *testing.T) {
 	}
 }
 
+// TestClaudeDesktopHostsComposeWithTheClaudeLogin: a topic with the Claude
+// Desktop switch on that also declares claude-code opens each host once, and
+// the login's grant still claims its hosts for substitution, so none of them
+// is spliced past the proxy.
+func TestClaudeDesktopHostsComposeWithTheClaudeLogin(t *testing.T) {
+	catalog, err := sandbox.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := catalog.ClaudeDesktopHosts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	anthropic := catalog.Services["anthropic"]
+	cfg := &sandbox.Config{}
+	// The order the node composes them in: the switch's hosts, then the
+	// login's support hosts.
+	cfg.Network.Allow = append(slices.Clone(hosts), anthropic.Network.Allow...)
+	grants := []sandbox.OAuthGrant{{OAuth: *anthropic.OAuth}}
+
+	policy, declared := networkPolicy(cfg, grants, nil, nil, nil)
+
+	seen := map[string]int{}
+	for _, rule := range policy.Rules[1:] {
+		seen[rule.Destination+":"+rule.Port]++
+	}
+	for _, host := range hosts {
+		if seen[host+":443"] != 1 {
+			t.Errorf("%s has %d allow rules, want one: %v", host, seen[host+":443"], seen)
+		}
+	}
+	claims := interceptClaims(grants, nil, nil, nil)
+	if bypass := tlsBypass(declared, claims); slices.Contains(bypass, "api.anthropic.com") || slices.Contains(bypass, "platform.claude.com") {
+		t.Errorf("bypass %v splices a host the Claude login substitutes toward", bypass)
+	}
+}
+
+// TestClaudeDesktopHostsAloneAreOrdinaryEgress: without the Claude login the
+// switch's hosts are allowed and nothing claims them, so they carry no
+// substitution.
+func TestClaudeDesktopHostsAloneAreOrdinaryEgress(t *testing.T) {
+	catalog, err := sandbox.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := catalog.ClaudeDesktopHosts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &sandbox.Config{}
+	cfg.Network.Allow = hosts
+	policy, _ := networkPolicy(cfg, nil, nil, nil, nil)
+	if len(policy.Rules) != 1+len(hosts) {
+		t.Fatalf("policy has %d rules, want DNS and %d hosts", len(policy.Rules), len(hosts))
+	}
+	if claims := interceptClaims(nil, nil, nil, nil); len(claims) != 0 {
+		t.Errorf("claims = %v, want none without a grant", claims)
+	}
+}
+
 func TestNetworkPolicyWithNoAllowlistReachesNothing(t *testing.T) {
 	policy, _ := networkPolicy(&sandbox.Config{}, nil, nil, nil, nil)
 

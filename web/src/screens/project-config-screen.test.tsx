@@ -353,10 +353,13 @@ it('reads quoted, flow, alias and merged YAML declarations and rejects invalid e
     ),
   ).toEqual({ path: 'containers/dev.Dockerfile', valid: true })
   for (const source of [
-    'build: {dockerfile: ../Dockerfile}\nharnesses: [opencode]',
+    'build: {dockerfile: Dockerfile}',
     'build: {dockerfile: Dockerfile}\nharnesses: []',
-    'build: {dockerfile: Dockerfile}\nharnesses: [codex]',
-    'build: {dockerfile: Dockerfile}\nharnesses: [opencode, opencode]',
+  ])
+    expect(companionDeclaration(source)).toEqual({ path: 'Dockerfile', valid: true })
+  for (const source of [
+    'build: {dockerfile: ../Dockerfile}\nharnesses: [opencode]',
+    'harnesses: [opencode]',
     'build: {dockerfile: *missing}',
   ])
     expect(companionDeclaration(source).valid).toBe(false)

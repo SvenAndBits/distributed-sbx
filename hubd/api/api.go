@@ -138,7 +138,7 @@ type API struct {
 	// one.
 	Now func() time.Time
 
-	// images is the cached answer about which combined default sandbox image
+	// images is the cached answer about which default sandbox image
 	// versions a topic may be pinned to, and the immutable per-tag digests
 	// behind it.
 	images sandboxImageCache
@@ -370,6 +370,8 @@ func (a *API) OperatorRoutes() []OperatorRoute {
 	inside.HandleFunc("DELETE /api/mcp/tools/{tool}", a.clearMCPHubTool)
 	inside.HandleFunc("GET /api/topics/{topicId}/mcp", a.showMCPTopic)
 	inside.HandleFunc("PUT /api/topics/{topicId}/mcp", a.setMCPTopic)
+	inside.HandleFunc("GET /api/topics/{topicId}/claude-desktop", a.showTopicClaudeDesktop)
+	inside.HandleFunc("PUT /api/topics/{topicId}/claude-desktop", a.setTopicClaudeDesktop)
 	inside.HandleFunc("PUT /api/topics/{topicId}/mcp/tools/{tool}", a.setMCPTopicTool)
 	inside.HandleFunc("DELETE /api/topics/{topicId}/mcp/tools/{tool}", a.clearMCPTopicTool)
 	inside.HandleFunc("GET /api/mcp/approvals", a.listMCPApprovals)

@@ -258,14 +258,11 @@ func atomicGuestJSON(target string, value any) (resultErr error) {
 	return nil
 }
 
-// OpenCodeWork reports whether a sandboxed topic has OpenCode work: the
-// project declares opencode (none declared is the default image, which carries
-// every harness), or a grant seeds native OpenCode credentials. A guest without OpenCode work
-// skips OpenCode entirely, as a host without opencode does: no version check,
-// no store, no plugin and no grant routing.
-func OpenCodeWork(declared []string, grants []sandbox.OAuthGrant) bool {
-	if len(declared) == 0 || slices.Contains(declared, string(protocol.HarnessOpenCode)) {
-		return true
-	}
-	return slices.ContainsFunc(grants, func(grant sandbox.OAuthGrant) bool { return grant.OAuth.OpenCode != nil })
+// OpenCodeWork reports whether a sandboxed topic has OpenCode work: its
+// project image declares opencode (ADR 0062). A topic without OpenCode work
+// skips OpenCode entirely: no version check, no store, no login plugin, no
+// inline configuration and no grant routing. Config validation refuses an
+// OpenCode login for such a topic, so no OpenCode grant is composed for it.
+func OpenCodeWork(declared []string) bool {
+	return slices.Contains(declared, string(protocol.HarnessOpenCode))
 }

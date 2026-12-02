@@ -449,19 +449,6 @@ func (a *API) stillEnding(ctx context.Context, named map[string]string) ([]Endin
 	return ending, nil
 }
 
-// harnessesOf sends only recognized names from a verified inventory or
-// persisted profile. A recorded name does not itself enable an adapter.
-func harnessesOf(declared []string) []protocol.Harness {
-	var harnesses []protocol.Harness
-	for _, name := range declared {
-		if harness := protocol.Harness(name); harness.Valid() {
-			harnesses = append(harnesses, harness)
-		}
-	}
-
-	return harnesses
-}
-
 // sortTopics orders each lane newest first.
 func sortTopics(topics []TopicView) {
 	// Active first, then stopped, then archived — the three stretches the

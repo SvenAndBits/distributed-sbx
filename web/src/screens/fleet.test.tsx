@@ -101,9 +101,8 @@ async function hub(initial: FleetMachine[] = [machine], credentials = [credentia
     }
     if (path.endsWith('/sandbox/images')) {
       answer(response, {
-        current: '2.1.0',
-        versions: ['2.1.0'],
-        harnesses: { '2.1.0': ['claude-code', 'opencode'] },
+        current: '3.0.0',
+        versions: ['3.0.0'],
       })
       return
     }

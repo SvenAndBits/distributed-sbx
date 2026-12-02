@@ -333,7 +333,7 @@ func TestOpenCodeSeedCommandConfigRefreshHasOpenCodeCreateTheStore(t *testing.T)
 	}
 }
 
-func TestOpenCodeSeedConfigDirReportsAbsentOpenCodeAndRejectsAnUnsupportedOne(t *testing.T) {
+func TestOpenCodeSeedConfigDirRejectsAnAbsentOrUnsupportedOpenCode(t *testing.T) {
 	home := t.TempDir()
 	located := locatetest.InHome(home)
 	t.Setenv("HOME", home)
@@ -347,7 +347,7 @@ func TestOpenCodeSeedConfigDirReportsAbsentOpenCodeAndRejectsAnUnsupportedOne(t 
 		name, path, want, err string
 	}{
 		{"present", locatetest.Install(t, located), located.Config, ""},
-		{"absent", t.TempDir(), "", ""},
+		{"absent", t.TempDir(), "", "resolve OpenCode guest store"},
 		{"unsupported", unsupported, "", "is not supported"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

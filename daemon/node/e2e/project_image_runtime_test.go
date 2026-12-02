@@ -156,7 +156,7 @@ func TestProjectImagePreparationBootsExportedDigest(t *testing.T) {
 		}
 	})
 	n.UseSSH(bootSSHAuthority{ledger: ledger, project: project})
-	raw := []byte("harnesses: [claude-code]\ncpus: 1\nmemory: 1024\nbuild:\n  dockerfile: Dockerfile\n")
+	raw := []byte("cpus: 1\nmemory: 1024\nbuild:\n  dockerfile: Dockerfile\n")
 	hash, err := sandbox.RuntimeConfigHash(raw)
 	if err != nil {
 		t.Fatal(err)

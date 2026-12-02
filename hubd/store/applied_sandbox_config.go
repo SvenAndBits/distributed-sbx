@@ -18,6 +18,8 @@ type AppliedSandboxConfig struct {
 	OperationID        string                           `json:"operationId"`
 	ResourceGeneration uint64                           `json:"resourceGeneration"`
 	BuildKnown         bool                             `json:"buildKnown"`
+	// ClaudeDesktop is the Claude Desktop switch that boot's command carried.
+	ClaudeDesktop bool `json:"claudeDesktop"`
 }
 
 func (s *Store) AppliedSandboxConfig(ctx context.Context, topicID string) (*AppliedSandboxConfig, error) {
@@ -83,7 +85,7 @@ func promoteAppliedSandboxConfig(ctx context.Context, tx *sql.Tx, topicID string
 		// The pinned stamp proves harnesses and the recipe declaration. An
 		// evaluated image expression cannot be recovered from checkout inputs;
 		// keep its image reference unknown and retain the observed digest.
-		cfg, err := sandbox.DecodeAppliedConfig(command.EffectiveSandboxConfig.YAML)
+		cfg, err := sandbox.Decode(command.EffectiveSandboxConfig.YAML)
 		if err != nil {
 			return fmt.Errorf("decode recovered execution profile: %w", err)
 		}
@@ -108,7 +110,7 @@ func promoteAppliedSandboxConfig(ctx context.Context, tx *sql.Tx, topicID string
 		}
 		known = previous != nil && previous.BuildKnown && previous.ResourceGeneration == resourceGeneration
 	}
-	applied := AppliedSandboxConfig{Stamp: command.EffectiveSandboxConfig, OperationID: op.ID, ResourceGeneration: resourceGeneration, BuildKnown: known}
+	applied := AppliedSandboxConfig{Stamp: command.EffectiveSandboxConfig, OperationID: op.ID, ResourceGeneration: resourceGeneration, BuildKnown: known, ClaudeDesktop: command.ClaudeDesktop}
 	encoded, err := json.Marshal(applied)
 	if err != nil {
 		return fmt.Errorf("encode applied sandbox configuration: %w", err)
