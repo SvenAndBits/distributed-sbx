@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 
 import type { AssetLicence } from './third-party-notices.ts'
@@ -20,8 +21,29 @@ export const PDFJS_ASSET_DIRECTORIES = ['cmaps', 'standard_fonts', 'wasm', 'iccs
 const packageRoot = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))
 
 /**
+ * Files of pdfjs-dist that ship from elsewhere under the same name, by folder.
+ * pdfjs-dist carries Liberation Sans 1.07 under the GPL v.2 with font
+ * exceptions; the hub ships Liberation Sans 2.1.5 under the SIL Open Font
+ * License 1.1 instead, which `make fonts` fetches into `src/fonts/pdfjs/`.
+ * pdf.js asks for these files by name as the Helvetica fallback.
+ */
+export const PDFJS_ASSET_REPLACEMENTS: Record<string, { from: string; files: string[] }> = {
+  standard_fonts: {
+    from: fileURLToPath(new URL('../src/fonts/pdfjs/', import.meta.url)),
+    files: [
+      'LiberationSans-Regular.ttf',
+      'LiberationSans-Bold.ttf',
+      'LiberationSans-Italic.ttf',
+      'LiberationSans-BoldItalic.ttf',
+      'LICENSE_LIBERATION',
+    ],
+  },
+}
+
+/**
  * The licence of every group of files an asset folder ships, as the licence
- * file pdfjs-dist puts beside them states it, by folder. The files are outside
+ * file beside them states it, by folder: pdfjs-dist's, or a replacement's from
+ * `PDFJS_ASSET_REPLACEMENTS`. The files are outside
  * the module graph, so the third-party notices list these instead.
  */
 export const PDFJS_ASSET_LICENCES: Record<
@@ -31,12 +53,7 @@ export const PDFJS_ASSET_LICENCES: Record<
   cmaps: [{ name: 'Adobe CMaps', licence: 'BSD-3-Clause', file: 'LICENSE' }],
   standard_fonts: [
     { name: 'Foxit fonts (PDFium)', licence: 'BSD-3-Clause', file: 'LICENSE_FOXIT' },
-    {
-      name: 'Liberation Sans',
-      licence:
-        'GNU General Public License v.2 with the exceptions set forth in the Liberation Font Software licence agreement',
-      file: 'LICENSE_LIBERATION',
-    },
+    { name: 'Liberation Sans 2.1.5', licence: 'OFL-1.1', file: 'LICENSE_LIBERATION' },
   ],
   wasm: [
     {
@@ -61,6 +78,36 @@ export function pdfjsAssetFiles(directory: string, root = packageRoot): string[]
 }
 
 /**
+ * Where each file of one asset folder that ships is read from, by name. Fails
+ * when the folder has a Liberation file without a replacement, so pdf.js's
+ * GPL-licensed copy cannot ship, or when a replacement names a file the folder
+ * no longer has, so a renamed file in a new pdfjs-dist cannot ship unreplaced.
+ */
+export function pdfjsAssetSources(
+  directory: string,
+  root = packageRoot,
+  replacements = PDFJS_ASSET_REPLACEMENTS,
+): Map<string, string> {
+  const files = pdfjsAssetFiles(directory, root)
+  const replaced = replacements[directory] ?? { from: '', files: [] }
+  const problems = [
+    ...files
+      .filter((name) => /liberation/i.test(name) && !replaced.files.includes(name))
+      .map((name) => `${directory}/${name}: pdfjs-dist's GPL-licensed copy has no replacement`),
+    ...replaced.files
+      .filter((name) => !files.includes(name))
+      .map((name) => `${directory}/${name}: replaced, but pdfjs-dist has no such file`),
+  ]
+  if (problems.length > 0) throw new Error(`pdf.js assets:\n  ${problems.join('\n  ')}`)
+  return new Map(
+    files.map((name) => [
+      name,
+      replaced.files.includes(name) ? join(replaced.from, name) : join(root, directory, name),
+    ]),
+  )
+}
+
+/**
  * The asset licences of the given folders, for the third-party notices. Fails
  * when a folder has no declared licence, a declared licence file is missing,
  * or the folder ships a licence file no entry declares: each means files would
@@ -70,6 +117,7 @@ export function pdfjsAssetLicences(
   directories: readonly string[] = PDFJS_ASSET_DIRECTORIES,
   declared = PDFJS_ASSET_LICENCES,
   root = packageRoot,
+  replacements = PDFJS_ASSET_REPLACEMENTS,
 ): AssetLicence[] {
   const version = String(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)
   const problems: string[] = []
@@ -77,8 +125,9 @@ export function pdfjsAssetLicences(
   for (const directory of directories) {
     const entries = declared[directory] ?? []
     if (entries.length === 0) problems.push(`${directory}: no declared licence`)
+    const sources = pdfjsAssetSources(directory, root, replacements)
     for (const entry of entries) {
-      const file = join(root, directory, entry.file)
+      const file = sources.get(entry.file) ?? join(root, directory, entry.file)
       if (!existsSync(file)) problems.push(`${directory}/${entry.file}: missing`)
       licences.push({
         name: `pdf.js ${version} ${directory}: ${entry.name}`,
@@ -86,7 +135,7 @@ export function pdfjsAssetLicences(
         file,
       })
     }
-    for (const name of pdfjsAssetFiles(directory, root))
+    for (const name of sources.keys())
       if (/^licen[cs]e/i.test(name) && !entries.some((entry) => entry.file === name))
         problems.push(`${directory}/${name}: licence file without a declared entry`)
   }
@@ -112,26 +161,25 @@ export function pdfjsAssets(): Plugin {
           .split('/')
           .slice(1)
         // Caller validation: only a file directly inside one of the package's asset folders.
-        if (
-          rest.length > 0 ||
-          !PDFJS_ASSET_DIRECTORIES.some((known) => known === directory) ||
-          !pdfjsAssetFiles(directory).includes(name)
-        )
-          return next()
+        const source =
+          rest.length === 0 && PDFJS_ASSET_DIRECTORIES.some((known) => known === directory)
+            ? pdfjsAssetSources(directory).get(name)
+            : undefined
+        if (source === undefined) return next()
         response.setHeader(
           'Content-Type',
           contentTypes[name.slice(name.lastIndexOf('.'))] ?? 'application/octet-stream',
         )
-        response.end(readFileSync(join(packageRoot, directory, name)))
+        response.end(readFileSync(source))
       })
     },
     generateBundle() {
       for (const directory of PDFJS_ASSET_DIRECTORIES)
-        for (const name of pdfjsAssetFiles(directory))
+        for (const [name, source] of pdfjsAssetSources(directory))
           this.emitFile({
             type: 'asset',
             fileName: `pdfjs/${directory}/${name}`,
-            source: readFileSync(join(packageRoot, directory, name)),
+            source: readFileSync(source),
           })
     },
   }
