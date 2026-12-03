@@ -51,6 +51,18 @@ func staged(t *testing.T, f *fixture, tag string, names ...string) string {
 	return t.TempDir()
 }
 
+// packageSize is the size of a package staged publishes, which is what the
+// recorded release says of it: a download is refused past the size GitHub gave.
+func packageSize(name string) int64 {
+	return int64(len("package " + name))
+}
+
+// downloadedLine is what an update reports of a download from the fixture's
+// server, which it names because it is not GitHub.
+func downloadedLine(f *fixture, packages string) string {
+	return "downloaded " + packages + " from " + f.github.url + ", checked against SHA256SUMS"
+}
+
 // republish replaces one published file of a release, after staged computed
 // the checksums: the file GitHub serves is then not the one SHA256SUMS names.
 func republish(t *testing.T, f *fixture, tag, name string, content []byte) {
@@ -177,7 +189,7 @@ func TestADebNodeIsMovedThroughAptAndRestarted(t *testing.T) {
 
 	// Said as it happened, and nothing but: the download, then the node.
 	wantDone := []doctor.Done{
-		{Did: doctor.Applied, Why: "downloaded 1 package, checked against SHA256SUMS"},
+		{Did: doctor.Applied, Why: downloadedLine(f, "1 package")},
 		{Component: doctor.Node, Did: doctor.Applied, Why: "7.2.0"},
 	}
 	if !slices.Equal(u.Done, wantDone) || !slices.Equal(told, wantDone) {
@@ -235,12 +247,12 @@ func TestAFileTheReleaseDoesNotCarryFailsTheUpdate(t *testing.T) {
 	// Published without the package the plan names.
 	_ = staged(t, f, "v7.2.0")
 
-	before, err := filepath.Glob(filepath.Join(os.TempDir(), "distributed-doctor-update-*"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	// A temporary directory of this test's own, so the directory the update
+	// makes to download into is the only thing that could be left in it.
+	temporary := t.TempDir()
+	t.Setenv("TMPDIR", temporary)
 
-	_, err = updated(t, f, doctor.UpdateOptions{Confirm: yes})
+	_, err := updated(t, f, doctor.UpdateOptions{Confirm: yes})
 	if err == nil || !strings.Contains(err.Error(), "download distributed-node_7.2.0_amd64.deb from v7.2.0") ||
 		!strings.Contains(err.Error(), "404") {
 		t.Fatalf("a missing file was not refused by name and status: %v", err)
@@ -251,12 +263,47 @@ func TestAFileTheReleaseDoesNotCarryFailsTheUpdate(t *testing.T) {
 		}
 	}
 
-	after, err := filepath.Glob(filepath.Join(os.TempDir(), "distributed-doctor-update-*"))
+	left, err := os.ReadDir(temporary)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(after) != len(before) {
-		t.Errorf("a failed download left its directory behind: %v", after)
+	if len(left) != 0 {
+		t.Errorf("a failed download left %d entries behind, the first %s", len(left), left[0].Name())
+	}
+}
+
+// A file GitHub serves longer than the size it gave for it is refused while
+// it downloads, before its checksum is read.
+func TestAFileLongerThanItsSizeIsRefused(t *testing.T) {
+	f := newFixture(t)
+	userNode(t, f, "7.1.0")
+	release(t, f, "7.2.0", "distributed-node_7.2.0_amd64.deb")
+	dir := staged(t, f, "v7.2.0", "distributed-node_7.2.0_amd64.deb")
+	longer := strings.Repeat("x", int(packageSize("distributed-node_7.2.0_amd64.deb"))+1)
+	republish(t, f, "v7.2.0", "distributed-node_7.2.0_amd64.deb", []byte(longer))
+
+	_, err := updated(t, f, doctor.UpdateOptions{Confirm: yes, Staging: dir})
+	if err == nil || !strings.Contains(err.Error(), "more than the 40 bytes expected") {
+		t.Fatalf("a file longer than its size was not refused: %v", err)
+	}
+}
+
+// A plan step whose file is named as a path is refused before any request:
+// the name becomes a file in the staging directory.
+func TestAnAssetNamedAsAPathIsRefused(t *testing.T) {
+	for _, name := range []string{"../distributed-node.deb", "sub/distributed-node.deb", "/etc/distributed-node.deb", ".."} {
+		f := newFixture(t)
+		plan := doctor.Plan{Release: "v7.2.0", Steps: []doctor.Step{
+			{Component: doctor.Node, Owner: doctor.Deb, Changes: true, Asset: name},
+		}}
+
+		_, err := doctor.Update(t.Context(), f.machine(), nil, plan, doctor.UpdateOptions{Confirm: yes, Staging: t.TempDir()})
+		if err == nil || !strings.Contains(err.Error(), "is not a file name") {
+			t.Errorf("the asset %q was not refused: %v", name, err)
+		}
+		if got := f.requested(); len(got) != 0 {
+			t.Errorf("the asset %q was asked for: %v", name, got)
+		}
 	}
 }
 

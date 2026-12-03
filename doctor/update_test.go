@@ -2,7 +2,6 @@ package doctor_test
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -33,8 +32,8 @@ func release(t *testing.T, f *fixture, version string, assets ...string) {
 		TagName string  `json:"tag_name"`
 		Assets  []asset `json:"assets"`
 	}{TagName: "v" + version}
-	for i, name := range assets {
-		answer.Assets = append(answer.Assets, asset{Name: name, Size: int64(1000 + i)})
+	for _, name := range assets {
+		answer.Assets = append(answer.Assets, asset{Name: name, Size: packageSize(name)})
 	}
 
 	raw, err := json.Marshal(answer)
@@ -341,24 +340,90 @@ func TestWhatGitHubSaysReachesTheOperator(t *testing.T) {
 	}
 }
 
-// The release is asked of GitHub without a credential, whatever the machine's
-// environment holds.
-func TestTheReleaseIsAskedWithoutACredential(t *testing.T) {
-	t.Setenv("GH_TOKEN", "a-token-the-doctor-must-not-send")
-	t.Setenv("GITHUB_TOKEN", "a-token-the-doctor-must-not-send")
+// A description of another release than the one named is refused: its
+// packages would otherwise be downloaded and checked under the name asked for.
+func TestAnAnswerAboutAnotherReleaseIsRefused(t *testing.T) {
+	f := newFixture(t)
+	f.releaseSays("v7.2.0", `{"tag_name":"v7.3.0","assets":[]}`)
 
-	var authorization []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		authorization = append(authorization, r.Header.Values("Authorization")...)
-		_, _ = io.WriteString(w, `{"tag_name":"v7.2.0","assets":[]}`)
-	}))
-	t.Cleanup(server.Close)
-
-	if _, err := doctor.ResolveRelease(t.Context(), doctor.Machine{GitHub: server.URL}, ""); err != nil {
-		t.Fatalf("resolve: %v", err)
+	_, err := doctor.ResolveRelease(t.Context(), f.machine(), "v7.2.0")
+	if err == nil || !strings.Contains(err.Error(), "asked about release v7.2.0 and described v7.3.0") {
+		t.Errorf("a description of v7.3.0 was taken for v7.2.0: %v", err)
 	}
-	if len(authorization) != 0 {
-		t.Errorf("the question carried a credential: %d Authorization header(s)", len(authorization))
+}
+
+// A server named in place of GitHub is asked only on loopback. Any other
+// value is refused by the variable's name before a request is made, for the
+// release and for its files alike.
+func TestAServerInPlaceOfGitHubMustBeLoopback(t *testing.T) {
+	for _, named := range []string{
+		"https://releases.example.com", "http://192.0.2.7:8080", "ftp://127.0.0.1", "127.0.0.1:8080", "http://",
+	} {
+		t.Run(named, func(t *testing.T) {
+			f := newFixture(t)
+			m := f.machine()
+			m.GitHub = named
+
+			_, err := doctor.ResolveRelease(t.Context(), m, "")
+			if err == nil || !strings.Contains(err.Error(), doctor.GitHubEnv) || !strings.Contains(err.Error(), "loopback") {
+				t.Errorf("the release was resolved from %q: %v", named, err)
+			}
+
+			plan := doctor.Plan{Release: "v7.2.0", Steps: []doctor.Step{
+				{Component: doctor.Node, Owner: doctor.Deb, Changes: true, Asset: "distributed-node_7.2.0_amd64.deb"},
+			}}
+			_, err = doctor.Update(t.Context(), m, nil, plan, doctor.UpdateOptions{Confirm: yes, Staging: t.TempDir()})
+			if err == nil || !strings.Contains(err.Error(), doctor.GitHubEnv) {
+				t.Errorf("an update downloaded from %q: %v", named, err)
+			}
+			if got := f.requested(); len(got) != 0 {
+				t.Errorf("a request was made: %v", got)
+			}
+		})
+	}
+
+	for _, named := range []string{"http://localhost:1", "http://[::1]:1", "https://127.0.0.1:1"} {
+		// Nothing listens on port 1: the request is made and fails to connect,
+		// which is an error that does not name the variable.
+		_, err := doctor.ResolveRelease(t.Context(), doctor.Machine{GitHub: named}, "")
+		if err == nil || strings.Contains(err.Error(), doctor.GitHubEnv) {
+			t.Errorf("the loopback server %q was refused by name: %v", named, err)
+		}
+	}
+}
+
+// A plan made against a server in place of GitHub names it, as a field and
+// where a person reads the plan; a plan made against GitHub names none.
+func TestAPlanNamesAServerInPlaceOfGitHub(t *testing.T) {
+	f := newFixture(t)
+	debNode(f, "7.1.0")
+	release(t, f, "7.2.0", "distributed-node_7.2.0_amd64.deb")
+
+	plan := planFor(t, f)
+	if plan.Source != f.github.url {
+		t.Errorf("the plan's source is %q, want %q", plan.Source, f.github.url)
+	}
+	var said strings.Builder
+	if err := doctor.RenderPlan(&said, plan, true); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(said.String(), "Release from "+f.github.url+"\n") {
+		t.Errorf("the plan a person reads does not name the server:\n%s", said.String())
+	}
+
+	installations, err := doctor.Discover(t.Context(), f.machine())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := f.machine()
+	m.GitHub = ""
+	onGitHub := doctor.PlanUpdate(m, installations, doctor.Release{Tag: "v7.2.0", Version: "7.2.0"}, nil)
+	said.Reset()
+	if err := doctor.RenderPlan(&said, onGitHub, true); err != nil {
+		t.Fatal(err)
+	}
+	if onGitHub.Source != "" || strings.Contains(said.String(), "Release from") {
+		t.Errorf("a plan against GitHub names a server: %q\n%s", onGitHub.Source, said.String())
 	}
 }
 

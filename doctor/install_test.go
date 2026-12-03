@@ -62,7 +62,7 @@ func released(t *testing.T, f *fixture, assets ...string) {
 		Assets  []asset `json:"assets"`
 	}{TagName: installTag}
 	for _, name := range assets {
-		answer.Assets = append(answer.Assets, asset{Name: name, Size: 1})
+		answer.Assets = append(answer.Assets, asset{Name: name, Size: packageSize(name)})
 	}
 	raw, err := json.Marshal(answer)
 	if err != nil {
@@ -252,7 +252,7 @@ func TestEverythingOnlyThisMachine(t *testing.T) {
 	installed, _ := install(t, f, staging, func(*wizard.Answers, wizard.Machine) {})
 
 	want := []string{
-		"downloaded 3 packages, checked against SHA256SUMS",
+		downloadedLine(f, "3 packages"),
 		"installed hub, node, app " + installing,
 		"hubd configured",
 		"hubd database encrypted with this machine's TPM",
@@ -372,7 +372,7 @@ func TestANodeThatJoinsAHubElsewhereAsItsOwnUser(t *testing.T) {
 	})
 
 	want := []string{
-		"downloaded 1 package, checked against SHA256SUMS",
+		downloadedLine(f, "1 package"),
 		"installed node " + installing,
 		"node configured, checkouts in " + dir,
 		"node enrolled with wss://hub.example.com/enroll",
@@ -414,7 +414,7 @@ func TestAHubOnItsOwnWithTheRelayOff(t *testing.T) {
 	})
 
 	want := []string{
-		"downloaded 1 package, checked against SHA256SUMS",
+		downloadedLine(f, "1 package"),
 		"installed hub " + installing,
 		"hubd configured",
 		"hubd database encrypted with this machine's TPM",
@@ -779,7 +779,11 @@ func TestTheReleaseALinuxInstallIsOf(t *testing.T) {
 		f := newFixture(t)
 		f.says("systemctl --user is-system-running", "running")
 		// Only the release this case asks for is there; any other is a 404.
-		f.releaseSays(tc.asked, `{"tag_name":"v7.2.0","assets":[]}`)
+		described := tc.asked
+		if described == "" {
+			described = "v7.2.0"
+		}
+		f.releaseSays(tc.asked, `{"tag_name":"`+described+`","assets":[]}`)
 
 		if _, _, err := doctor.InstallMachine(t.Context(), f.machine(), nil, tc.named, tc.own); err != nil {
 			t.Errorf("--release %q from doctor %s: %v", tc.named, tc.own, err)

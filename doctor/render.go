@@ -446,6 +446,11 @@ func RenderPlan(w io.Writer, plan Plan, agreeable bool) error {
 	if err := writeLine(w, heading); err != nil {
 		return err
 	}
+	if plan.Source != "" {
+		if err := writeLine(w, "Release from "+plan.Source); err != nil {
+			return err
+		}
+	}
 	if err := writeTable(w, rows); err != nil {
 		return err
 	}

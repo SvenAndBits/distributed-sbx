@@ -530,17 +530,11 @@ func writeJSON(w io.Writer, value any) error {
 	return nil
 }
 
-// gitHubEnv names a server to ask about releases and download them from in
-// place of github.com, laid out as doctor.Machine.GitHub describes. The suites
-// in web/e2e-vm run the packaged doctor against a release they serve on
-// loopback and set it; unset, which is every operator's machine, is GitHub.
-const gitHubEnv = "DISTRIBUTED_DOCTOR_GITHUB_URL"
-
 // machine is the real machine. The zero value of every seam in it but the
 // GitHub server, which is what a command that is actually running on the
 // machine wants; the tests build their own.
 func machine() doctor.Machine {
-	return doctor.Machine{GitHub: strings.TrimSuffix(os.Getenv(gitHubEnv), "/")}
+	return doctor.Machine{GitHub: strings.TrimSuffix(os.Getenv(doctor.GitHubEnv), "/")}
 }
 
 // write renders a report, as JSON or for a person.

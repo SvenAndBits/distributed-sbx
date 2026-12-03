@@ -62,6 +62,7 @@ func InstallMachine(
 		MacOS:      m.goos() == "darwin",
 		Installed:  map[wizard.Piece]string{},
 		SystemHome: SystemDaemonHome,
+		Source:     m.GitHub,
 	}
 	w.IntelMac = w.MacOS && m.arch() == "amd64"
 	for _, installation := range installations {
@@ -243,14 +244,14 @@ func (m Machine) installPackages(
 		return nil
 	}
 
-	plan := Plan{Release: release.Tag}
+	plan := Plan{Release: release.Tag, Source: m.GitHub}
 	for _, piece := range pieces {
 		component := componentOf[piece]
 		asset, found := m.assetFor(Installation{Component: component, Owner: Deb}, release)
 		if !found {
 			return fmt.Errorf("%s has no .deb package for the %s on %s", release.Tag, componentName(component), m.arch())
 		}
-		plan.Steps = append(plan.Steps, Step{Component: component, Changes: true, Asset: asset.Name})
+		plan.Steps = append(plan.Steps, Step{Component: component, Changes: true, Asset: asset.Name, Size: asset.Size})
 	}
 
 	named := staging

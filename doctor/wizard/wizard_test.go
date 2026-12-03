@@ -327,6 +327,21 @@ node enrol with the hub on this machine`,
 	}
 }
 
+// A release asked of a server in place of GitHub is named in the review; one
+// asked of GitHub adds no row.
+func TestTheReviewNamesAServerInPlaceOfGitHub(t *testing.T) {
+	m := linux()
+	a := wizard.New(m)
+	if got := rows(wizard.Review(m, a, "7.15.0")); strings.Contains(got, "release from") {
+		t.Errorf("a review of an install from GitHub names a server:\n%s", got)
+	}
+
+	m.Source = "http://127.0.0.1:8080"
+	if got := rows(wizard.Review(m, a, "7.15.0")); !strings.Contains(got, "release from http://127.0.0.1:8080") {
+		t.Errorf("the review does not name the server:\n%s", got)
+	}
+}
+
 func TestWhatBlocksTheInstall(t *testing.T) {
 	m := linux()
 	a := wizard.New(m)

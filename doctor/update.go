@@ -54,23 +54,75 @@ const (
 	gitHubDownloads = "https://github.com"
 )
 
-// releaseAPI is the base URL of the GitHub REST API the release is asked of.
-func (m Machine) releaseAPI() string {
-	if m.GitHub != "" {
-		return m.GitHub + "/api/v3"
+// GitHubEnv names the environment variable the command reads Machine.GitHub
+// from. The suites in web/e2e-vm run the packaged doctor against a release
+// they serve on loopback and set it; unset, on every operator's machine, the
+// doctor asks github.com.
+const GitHubEnv = "DISTRIBUTED_DOCTOR_GITHUB_URL"
+
+// releaseSource is the two base URLs a release comes from: the REST API it is
+// asked of, and the host its files are downloaded from.
+//
+// Machine.GitHub replaces both only when it names a loopback server. The
+// packages and the SHA256SUMS they are checked against come from this one
+// place, so a value that names another host would replace both; it is refused
+// by name rather than ignored, so an operator who set it learns it had no
+// effect.
+func (m Machine) releaseSource() (api, downloads string, err error) {
+	if m.GitHub == "" {
+		return gitHubAPI, gitHubDownloads, nil
 	}
 
-	return gitHubAPI
+	server, err := url.Parse(m.GitHub)
+	if err != nil || (server.Scheme != "http" && server.Scheme != "https") || !loopbackServer(server.Hostname()) {
+		return "", "", fmt.Errorf("%s is %q: it must be an http or https URL of a loopback server (127.0.0.1, ::1 or localhost)",
+			GitHubEnv, m.GitHub)
+	}
+
+	return m.GitHub + "/api/v3", m.GitHub, nil
+}
+
+// loopbackServer is whether a host is one of the three names GitHubEnv
+// accepts. Narrower than loopback, which also accepts an empty host.
+func loopbackServer(host string) bool {
+	return host == "127.0.0.1" || host == "::1" || host == "localhost"
+}
+
+// releaseURL is where GitHub's description of a release is asked for. An
+// empty tag is the latest stable release.
+func releaseURL(api, tag string) string {
+	if tag == "" {
+		return api + "/repos/" + ReleaseRepo + "/releases/latest"
+	}
+
+	return api + "/repos/" + ReleaseRepo + "/releases/tags/" + url.PathEscape(tag)
 }
 
 // assetURL is where one file of a release is downloaded from.
-func (m Machine) assetURL(tag, name string) string {
-	base := gitHubDownloads
-	if m.GitHub != "" {
-		base = m.GitHub
-	}
+func assetURL(downloads, tag, name string) string {
+	return downloads + "/" + ReleaseRepo + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(name)
+}
 
-	return base + "/" + ReleaseRepo + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(name)
+// maxRedirects is how many redirects one request follows, which is
+// net/http's own default.
+const maxRedirects = 10
+
+// client is the HTTP client releases are asked and downloaded with. It
+// follows a redirect only to an https URL — GitHub redirects a release's file
+// to its storage host — so no response can move a download to plain http.
+// With Machine.GitHub set, the loopback server's own redirects are followed
+// as they are.
+func (m Machine) client() *http.Client {
+	return &http.Client{CheckRedirect: func(request *http.Request, via []*http.Request) error {
+		if len(via) >= maxRedirects {
+			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		}
+		if m.GitHub == "" && request.URL.Scheme != "https" {
+			return fmt.Errorf("refused a redirect to %s, which is not https", request.URL.Redacted())
+		}
+
+		return nil
+	}}
 }
 
 // get requests a URL of the release's and answers with the response when its
@@ -85,7 +137,7 @@ func (m Machine) get(ctx context.Context, address, accept string) (*http.Respons
 	request.Header.Set("Accept", accept)
 	request.Header.Set("User-Agent", "distributed-doctor")
 
-	response, err := http.DefaultClient.Do(request)
+	response, err := m.client().Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("request %s: %w", request.URL.Host, err)
 	}
@@ -141,12 +193,12 @@ func ResolveRelease(ctx context.Context, m Machine, tag string) (Release, error)
 	ctx, cancel := context.WithTimeout(ctx, releaseTimeout)
 	defer cancel()
 
-	address := m.releaseAPI() + "/repos/" + ReleaseRepo + "/releases/latest"
-	if tag != "" {
-		address = m.releaseAPI() + "/repos/" + ReleaseRepo + "/releases/tags/" + url.PathEscape(tag)
+	api, _, err := m.releaseSource()
+	if err != nil {
+		return Release{}, err
 	}
 
-	response, err := m.get(ctx, address, "application/vnd.github+json")
+	response, err := m.get(ctx, releaseURL(api, tag), "application/vnd.github+json")
 	if err != nil {
 		return Release{}, fmt.Errorf("ask GitHub about the release: %w", err)
 	}
@@ -166,6 +218,11 @@ func ResolveRelease(ctx context.Context, m Machine, tag string) (Release, error)
 	}
 	if answer.TagName == "" {
 		return Release{}, fmt.Errorf("GitHub returned no release")
+	}
+	// The release named is the one installed: an answer about another tag
+	// would have its packages downloaded and checked under the name asked for.
+	if tag != "" && answer.TagName != tag {
+		return Release{}, fmt.Errorf("GitHub was asked about release %s and described %s", tag, answer.TagName)
 	}
 
 	return Release{
@@ -212,7 +269,12 @@ type Step struct {
 // Plan is what an update would do to this machine.
 type Plan struct {
 	Release string `json:"release"`
-	Steps   []Step `json:"steps"`
+
+	// Source is the server the release was asked of and is downloaded from,
+	// when that is not GitHub (GitHubEnv).
+	Source string `json:"source,omitempty"`
+
+	Steps []Step `json:"steps"`
 
 	// LeftAlone is what the plan does not reach: the hub's other nodes, when a
 	// hub was asked, so "this machine is current" never reads as "the fleet
@@ -240,7 +302,7 @@ func (p Plan) Changes() bool {
 
 // PlanUpdate works out what moving this machine to a release would do.
 func PlanUpdate(m Machine, installations []Installation, release Release, fleet []hubNode) Plan {
-	plan := Plan{Release: release.Tag}
+	plan := Plan{Release: release.Tag, Source: m.GitHub}
 
 	// The doctor first. It is the thing that will carry out the plan, and a
 	// release may need newer update logic than the doctor that planned it —
