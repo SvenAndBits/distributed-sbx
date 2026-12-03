@@ -307,8 +307,9 @@ func TestTheSandboxImageListingAuthorizesWithTheStoredGHCRCredential(t *testing.
 }
 
 // An anonymous read ghcr.io refuses is a named refusal, not an empty list, and
-// the sentence says the refusal was of a request without a credential rather
-// than naming a stored credential that does not exist.
+// the sentence says the refusal was of a request without a credential and
+// names storing one, rather than replacing a stored credential that does not
+// exist.
 func TestTheSandboxImageListingNamesARefusedAnonymousRead(t *testing.T) {
 	t.Parallel()
 
@@ -322,7 +323,7 @@ func TestTheSandboxImageListingNamesARefusedAnonymousRead(t *testing.T) {
 
 	var refused map[string]string
 	h.call(http.MethodGet, "/api/sandbox/images", nil, http.StatusConflict, &refused)
-	want := "ghcr.io refused to list the published versions of " + protocol.SandboxImageRepository + " without a credential"
+	want := "ghcr.io refused to list the published versions of " + protocol.SandboxImageRepository + " without a credential — add a ghcr.io registry credential under Hub Settings"
 	if refused["error"] != want {
 		t.Errorf("error = %q, want %q", refused["error"], want)
 	}

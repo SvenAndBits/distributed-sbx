@@ -25,7 +25,6 @@ class DistributedNode < Formula
   # sandbox's Docker lives on. Keg-only in Homebrew; the node looks in the keg.
   depends_on "e2fsprogs"
 
-
   # The tarball is more than a binary: it carries the sandbox
   # runtime (msb, libkrunfw and the Go FFI, from the pinned fork release) and the
   # raw Linux guest filesystem image a sandboxed topic mounts. The node finds

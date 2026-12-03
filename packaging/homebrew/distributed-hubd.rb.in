@@ -25,7 +25,6 @@ class DistributedHubd < Formula
     end
   end
 
-
   def install
     bin.install "distributed-hubd"
     doc.install "THIRD_PARTY_NOTICES"

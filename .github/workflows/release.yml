@@ -864,9 +864,8 @@ jobs:
           gh repo clone "$tap" "$RUNNER_TEMP/tap" -- --depth 1
 
           # Replaced, not merged: the tap holds what this release rendered.
-          # `lib/` is not rendered: the tap holds a download strategy there
-          # from releases whose formulae downloaded through `gh`, and this
-          # line deletes it. Drop `lib` here once the tap has no such directory.
+          # `lib/` is not rendered: it holds the download strategy of
+          # releases whose formulae downloaded through `gh`, and is removed.
           rm -rf "$RUNNER_TEMP/tap/Formula" "$RUNNER_TEMP/tap/Casks" "$RUNNER_TEMP/tap/lib" "$RUNNER_TEMP/tap/README.md"
           cp -R dist/homebrew/. "$RUNNER_TEMP/tap/"
 

@@ -45,9 +45,9 @@ const sandboxTagPageLimit = 50
 const sandboxManifestBodyMaxBytes = 4 << 10
 
 // errSandboxImageAnonymousReadRefused is the registry refusing to list the
-// repository for a hub that stores no credential for it. The package is
-// public, so the cause is on the registry's side and the sentence says what
-// was refused.
+// repository for a hub that stores no credential for it. The sentence says
+// what was refused and names storing a credential, which is what the operator
+// can do about it.
 var errSandboxImageAnonymousReadRefused = errors.New("the registry refused an anonymous read of the sandbox image repository")
 
 // errSandboxRepositoryNotFound is a tag list answered with 404. ghcr.io
@@ -96,7 +96,7 @@ func sandboxImagesCause(err error) string {
 	switch {
 	case errors.Is(err, errSandboxImageAnonymousReadRefused):
 		return host + " refused to list the published versions of " + protocol.SandboxImageRepository +
-			" without a credential"
+			" without a credential — add a " + host + " registry credential under Hub Settings"
 	case errors.Is(err, errRegistryUnauthorized):
 		return host + " did not accept the stored credential for " + protocol.SandboxImageRepository +
 			" — replace it under Hub Settings with a token that can read the package"
