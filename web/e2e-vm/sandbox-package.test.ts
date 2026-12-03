@@ -185,15 +185,14 @@ const test = base
    * checked before anything is installed and named together when missing, so
    * whoever sets this up learns the whole list the first time.
    *
-   * The GitHub token opens the private repository. The ghcr.io pair
-   * authenticates the default sandbox image. No stub and no skip.
+   * The GitHub token opens the private repository. The default sandbox image
+   * is a public package and is pulled without a credential. No stub and no
+   * skip.
    */
   // biome-ignore lint/correctness/noEmptyPattern: the empty pattern is the declaration
   .extend('secrets', { scope: 'file' }, async ({}) => {
     const need = {
       github: 'DISTRIBUTED_GITHUB_TOKEN',
-      registryUser: 'DISTRIBUTED_GHCR_USER_NAME',
-      registryToken: 'DISTRIBUTED_GHCR_PAT',
     }
     const found = Object.entries(need).map(([as, name]) => [as, process.env[name] ?? ''] as const)
     const missing = found
@@ -233,13 +232,6 @@ const test = base
     onCleanup(() => hub.stop())
 
     await hub.api.linkGithub(secrets.github.reveal())
-    // Validated against the real registry on the way in, so a revoked pair
-    // fails here rather than inside a preparation that cannot pull.
-    await hub.api.setRegistryCredential(
-      'ghcr.io',
-      secrets.registryUser.reveal(),
-      secrets.registryToken.reveal(),
-    )
     const catalog = await hub.api.repositories()
     const repository = catalog.repositories.find(
       (one) => one.provider === 'github' && one.namespace === REPO,

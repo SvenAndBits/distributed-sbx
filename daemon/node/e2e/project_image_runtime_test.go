@@ -42,11 +42,6 @@ func TestProjectImagePreparationBootsExportedDigest(t *testing.T) {
 	if projectImageTestProcess(t) {
 		return
 	}
-	user, token := os.Getenv("DISTRIBUTED_GHCR_USER_NAME"), os.Getenv("DISTRIBUTED_GHCR_PAT")
-	// Dependency validation: anonymous pulls do not prove CI's credential path.
-	if user == "" || token == "" {
-		t.Fatal("DISTRIBUTED_GHCR_USER_NAME and DISTRIBUTED_GHCR_PAT are required for the project-image boot proof")
-	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
 	defer cancel()
 	root, state := t.TempDir(), t.TempDir()
@@ -89,9 +84,9 @@ func TestProjectImagePreparationBootsExportedDigest(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	auth := func(context.Context) ([]dockerbuild.Auth, error) {
-		return []dockerbuild.Auth{{Host: "ghcr.io", Username: user, Token: token}}, nil
-	}
+	// The published base is a public package: the builder pulls it without a
+	// credential, as a hub that stores none for ghcr.io has it pulled.
+	auth := func(context.Context) ([]dockerbuild.Auth, error) { return nil, nil }
 	write("Dockerfile", "FROM "+projectBootBase+"\n")
 	// Resolve the registry pin inside the isolated docker-container builder
 	// before the A/B body. A host-only vm-suite tag cannot establish this.
@@ -139,7 +134,7 @@ func TestProjectImagePreparationBootsExportedDigest(t *testing.T) {
 		if host != "ghcr.io" {
 			return node.RegistryCredential{}, fmt.Errorf("unexpected registry %s", host)
 		}
-		return node.RegistryCredential{Present: true, Username: user, Token: token}, nil
+		return node.RegistryCredential{}, nil
 	})
 	n.UseProjectImages(counted)
 	n.UseBuiltImages(index)
