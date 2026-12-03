@@ -46,6 +46,12 @@ type Machine struct {
 	// be asked for on an amd64 one.
 	Arch string
 
+	// GitHub is the base URL releases are asked of and downloaded from, laid
+	// out as a GitHub server is: the REST API under `/api/v3`, a release's
+	// files under `/<owner>/<repository>/releases/download/<tag>/`. Empty is
+	// github.com and api.github.com. A test names a loopback server.
+	GitHub string
+
 	// Look resolves a program on the PATH. Nil is exec.LookPath.
 	//
 	// Not rooted at Host.Root and deliberately so: a PATH lookup is about the

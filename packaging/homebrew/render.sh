@@ -36,9 +36,7 @@ sum() {
 }
 
 rm -rf "$out"
-mkdir -p "$out/Formula" "$out/lib"
-
-cp "$here/github_cli_download_strategy.rb" "$out/lib/"
+mkdir -p "$out/Formula"
 
 # The node is Apple Silicon only; the hub, the doctor and the Claude Desktop
 # helper also ship for Intel.
@@ -58,7 +56,7 @@ done
 # Syntax only — Homebrew's own DSL is not here to be loaded — but a formula with
 # an unbalanced `do` in it would otherwise not be found out until somebody's Mac
 # tried to install it.
-for formula in "$out"/Formula/*.rb "$out"/lib/*.rb; do
+for formula in "$out"/Formula/*.rb; do
 	ruby -c "$formula" >/dev/null
 done
 

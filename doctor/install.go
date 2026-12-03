@@ -47,15 +47,14 @@ func (i Installed) Failed() bool {
 }
 
 // InstallMachine is what the wizard is told about this machine: what is
-// installed already, whether gh can download, whether a hub can seal its key
-// here and whether the operator's user manager runs, and the release.
+// installed already, whether a hub can seal its key here and whether the
+// operator's user manager runs, and the release.
 //
 // On Linux the release is the one named, or this doctor's own (`own`), so
 // what it installs is what it knows how to check; a doctor built from a
 // checkout has none and installs the latest. On macOS it is what the tap
 // carries, which is the latest stable one: brew installs nothing else, so any
-// other release named is refused in the review. The release is asked of gh
-// only when gh can answer; the review blocks otherwise, and says why.
+// other release named is refused in the review.
 func InstallMachine(
 	ctx context.Context, m Machine, installations []Installation, named, own string,
 ) (wizard.Machine, Release, error) {
@@ -82,11 +81,6 @@ func InstallMachine(
 		if tag == "" && own != devVersion {
 			tag = "v" + own
 		}
-	}
-
-	w.GH = m.ghLoggedIn(ctx)
-	if !w.GH {
-		return w, Release{Tag: tag, Version: strings.TrimPrefix(tag, "v")}, nil
 	}
 
 	if w.MacOS {
@@ -122,14 +116,6 @@ func (m Machine) userManagerAnswers(ctx context.Context) bool {
 	said, _ := m.ask(ctx, askTimeout, "systemctl", "--user", "is-system-running")
 
 	return slices.Contains([]string{"initializing", "starting", "running", "degraded", "maintenance", "stopping"}, said)
-}
-
-// ghLoggedIn is whether gh is installed and logged in. Neither is an error
-// here: the review is where the operator reads it.
-func (m Machine) ghLoggedIn(ctx context.Context) bool {
-	_, err := m.ask(ctx, releaseTimeout, "gh", "auth", "status")
-
-	return err == nil
 }
 
 // pieceOf is the component each piece is, and componentOf the other way.

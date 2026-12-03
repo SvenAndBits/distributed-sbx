@@ -18,7 +18,7 @@ import {
  *
  * Every other test of `distributed-doctor update` runs against a fixture: a
  * temporary directory standing in for a machine, and recorded answers standing
- * in for apt, systemctl and gh. That proves the sequence. It cannot prove the
+ * in for apt and systemctl, and a loopback server for GitHub. That proves the sequence. It cannot prove the
  * thing an operator does, which is run the packaged doctor on a machine where
  * apt is apt, the unit is a unit the user manager owns, and the binary the
  * doctor replaces is the one it is running from — and then see the node come
@@ -32,8 +32,8 @@ import {
  * Two releases of this tree, differing in nothing but the version stamped into
  * the binaries, are handed in: `make e2e-update-releases` builds both into the
  * directory DISTRIBUTED_UPDATE_RELEASES names. The machine is installed from the
- * first, and the second is put where a stand-in `gh` finds it. The doctor is then told to
- * update — it replaces itself first and hands over to the new one, moves the
+ * first, and the second is served on loopback as GitHub serves a release
+ * (`publishRelease`). The doctor is then told to update — it replaces itself first and hands over to the new one, moves the
  * node through apt and restarts it through the operator's own user manager,
  * moves the hub through apt and leaves it alone because nothing runs it, and
  * checks the machine again.
@@ -43,11 +43,6 @@ import {
  * runs is moved and not started. A final test then starts that packaged hub as
  * a system service with a plaintext test DEK and moves it again as the
  * operator: SQLite, sudo, the package and the system unit are all real.
- *
- * gh is a script. The real one needs a login and a repository with the release
- * on it, and what this suite is about is what the doctor does once gh has
- * answered; the answer is the shape the real gh gives — the same `--json
- * tagName,assets` document, the same `release download` arguments.
  *
  * No credential: nothing here talks to a model or to GitHub.
  */
@@ -114,10 +109,10 @@ const test = base
     return dir
   })
   /**
-   * The two releases, handed in, and the newer one published where the
-   * stand-in gh finds it.
+   * The two releases, handed in, and the newer one served on loopback as
+   * GitHub serves a release.
    */
-  .extend('releases', { scope: 'file' }, async ({ dir }) => {
+  .extend('releases', { scope: 'file' }, async ({ dir }, { onCleanup }) => {
     const old = handedReleases()
     const next = join(dir, 'release')
     mkdirSync(next)
@@ -125,7 +120,10 @@ const test = base
       copyFileSync(join(old, deb(component, NEW)), join(next, deb(component, NEW)))
     }
 
-    return { old, next, bin: publishRelease(dir, TAG, next) }
+    const published = await publishRelease(TAG, next)
+    onCleanup(() => published.close())
+
+    return { old, next, gitHub: published.url }
   })
   .extend('hub', { scope: 'file' }, async ({ dir }, { onCleanup }) => {
     const hub = await startHub({ dir })
@@ -136,10 +134,10 @@ const test = base
   /**
    * This machine at the old release: the node enrolled and running as the
    * operator, the hub daemon and the doctor installed beside it, and the
-   * stand-in gh first on the operator's PATH.
+   * doctor told to ask the loopback server about releases.
    */
   .extend('machine', { scope: 'file' }, async ({ hub, releases }) => {
-    const on = machine(releases.bin)
+    const on = machine(releases.gitHub)
     await requireNoNode(on, ['distributed-node', 'distributed-hubd', 'distributed-doctor'])
 
     const { token } = await hub.api.issueEnrollmentToken()

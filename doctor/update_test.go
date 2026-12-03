@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -13,12 +14,12 @@ import (
 	"github.com/SvenAndBits/distributed-sbx/setup"
 )
 
-// Planning an update, against a release recorded from gh.
+// Planning an update, against a release recorded from GitHub.
 //
-// The release is what gh answered for a real one, shortened to the assets these
-// tests name. It is recorded rather than fetched because the thing under test is
-// the plan, and a plan asked for on a machine with no network or no login would
-// be a plan that failed for a reason nobody asked about.
+// The release is the REST API's description of a real one, shortened to the
+// fields the doctor reads and the assets these tests name, and served from a
+// loopback server: the thing under test is the plan, and a plan asked for on a
+// machine with no network would fail for a reason nobody asked about.
 
 // release is a recorded release with the assets named, at the version given.
 func release(t *testing.T, f *fixture, version string, assets ...string) {
@@ -29,7 +30,7 @@ func release(t *testing.T, f *fixture, version string, assets ...string) {
 		Size int64  `json:"size"`
 	}
 	answer := struct {
-		TagName string  `json:"tagName"`
+		TagName string  `json:"tag_name"`
 		Assets  []asset `json:"assets"`
 	}{TagName: "v" + version}
 	for i, name := range assets {
@@ -40,7 +41,7 @@ func release(t *testing.T, f *fixture, version string, assets ...string) {
 	if err != nil {
 		t.Fatalf("record the release: %v", err)
 	}
-	f.says("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets", string(raw))
+	f.releaseSays("", string(raw))
 }
 
 // planFor plans against the fixture's machine and the recorded release.
@@ -131,8 +132,8 @@ func TestARestartSaysWhatItCosts(t *testing.T) {
 func TestAPreReleaseDebIsNamedTheWayThePageServesIt(t *testing.T) {
 	f := newFixture(t)
 	debNode(f, "7.2.0")
-	f.says("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets v7.3.0-alpha.0",
-		`{"tagName":"v7.3.0-alpha.0","assets":[{"name":"distributed-node_7.3.0.alpha.0_amd64.deb","size":1}]}`)
+	f.releaseSays("v7.3.0-alpha.0",
+		`{"tag_name":"v7.3.0-alpha.0","assets":[{"name":"distributed-node_7.3.0.alpha.0_amd64.deb","size":1}]}`)
 
 	installations, err := doctor.Discover(t.Context(), f.machine())
 	if err != nil {
@@ -285,12 +286,11 @@ func TestAPlanNamesTheNodesItLeavesAlone(t *testing.T) {
 	}
 }
 
-// A named release goes to gh by name; nothing is resolved from "latest" when
-// the operator said which.
+// A named release is asked of GitHub by name; nothing is resolved from "latest"
+// when the operator said which.
 func TestANamedReleaseIsTheOneAskedFor(t *testing.T) {
 	f := newFixture(t)
-	f.says("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets v7.3.0-alpha.0",
-		`{"tagName":"v7.3.0-alpha.0","assets":[]}`)
+	f.releaseSays("v7.3.0-alpha.0", `{"tag_name":"v7.3.0-alpha.0","assets":[]}`)
 
 	got, err := doctor.ResolveRelease(t.Context(), f.machine(), "v7.3.0-alpha.0")
 	if err != nil {
@@ -301,29 +301,76 @@ func TestANamedReleaseIsTheOneAskedFor(t *testing.T) {
 	}
 }
 
-// gh not there, not logged in, answering nonsense, or naming nothing: each is
-// the operator's diagnosis, and each reaches them as gh's own words rather than
-// as an exit status.
-func TestWhatGhSaysReachesTheOperator(t *testing.T) {
-	f := newFixture(t)
-	f.fails("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets",
-		"To get started with GitHub CLI, please run:  gh auth login")
+// A release GitHub refuses to describe — no such release, the anonymous rate
+// limit — reaches the operator as the status and GitHub's own sentence.
+func TestWhatGitHubSaysReachesTheOperator(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tag    string
+		status int
+		body   string
+		want   []string
+	}{
+		"no such release": {
+			tag: "v0.0.1", status: http.StatusNotFound, body: `{"message":"Not Found"}`,
+			want: []string{"404", "Not Found"},
+		},
+		"rate limited": {
+			status: http.StatusForbidden,
+			body:   `{"message":"API rate limit exceeded for 203.0.113.7."}`,
+			want:   []string{"403", "API rate limit exceeded for 203.0.113.7."},
+		},
+		"no JSON body": {
+			status: http.StatusBadGateway, body: "<html>bad gateway</html>",
+			want: []string{"502"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.releaseRefused(tc.tag, tc.status, tc.body)
 
-	_, err := doctor.ResolveRelease(t.Context(), f.machine(), "")
-	if err == nil || !strings.Contains(err.Error(), "gh auth login") {
-		t.Errorf("gh's own sentence did not reach the caller: %v", err)
+			_, err := doctor.ResolveRelease(t.Context(), f.machine(), tc.tag)
+			if err == nil {
+				t.Fatal("a refused question resolved a release")
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("the error does not say %q: %v", want, err)
+				}
+			}
+		})
+	}
+}
+
+// The release is asked of GitHub without a credential, whatever the machine's
+// environment holds.
+func TestTheReleaseIsAskedWithoutACredential(t *testing.T) {
+	t.Setenv("GH_TOKEN", "a-token-the-doctor-must-not-send")
+	t.Setenv("GITHUB_TOKEN", "a-token-the-doctor-must-not-send")
+
+	var authorization []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization = append(authorization, r.Header.Values("Authorization")...)
+		_, _ = io.WriteString(w, `{"tag_name":"v7.2.0","assets":[]}`)
+	}))
+	t.Cleanup(server.Close)
+
+	if _, err := doctor.ResolveRelease(t.Context(), doctor.Machine{GitHub: server.URL}, ""); err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if len(authorization) != 0 {
+		t.Errorf("the question carried a credential: %d Authorization header(s)", len(authorization))
 	}
 }
 
 func TestAnAnswerThatIsNotAReleaseIsRefused(t *testing.T) {
 	for name, answer := range map[string]string{
-		"not JSON":     "Welcome to gh",
-		"no tag":       `{"tagName":"","assets":[]}`,
+		"not JSON":     "Welcome to GitHub",
+		"no tag":       `{"tag_name":"","assets":[]}`,
 		"empty output": ``,
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			f.says("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets", answer)
+			f.releaseSays("", answer)
 
 			if _, err := doctor.ResolveRelease(t.Context(), f.machine(), ""); err == nil {
 				t.Errorf("%q was taken for a release", answer)

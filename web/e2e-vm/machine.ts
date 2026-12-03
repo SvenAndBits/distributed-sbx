@@ -1,7 +1,8 @@
 import type { ExecFileOptions } from 'node:child_process'
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
@@ -26,15 +27,15 @@ import { promisify } from 'node:util'
  * running the suite.
  *
  * The suite's own PATH — devbox's by hand, the setup actions' on CI — puts its
- * tools, `gh` and `go` among them, ahead of the system's. A command about the installed package has to find
- * `/usr/bin/distributed-node`, and a doctor that shells out to `gh` has to find
- * the one the suite put there. `XDG_RUNTIME_DIR` is what `systemctl --user`
- * needs to reach the operator's own manager, and where `systemd-run --user`
- * finds the user bus.
+ * tools, `go` among them, ahead of the system's. A command about the installed
+ * package has to find `/usr/bin/distributed-node`. `XDG_RUNTIME_DIR` is what
+ * `systemctl --user` needs to reach the operator's own manager, and where
+ * `systemd-run --user` finds the user bus. `gitHub` is the loopback server a
+ * suite published its release on (`publishRelease`), which the doctor then
+ * asks in place of github.com.
  */
-export function operatorEnv(pathPrefix: string | undefined): Record<string, string> {
+export function operatorEnv(gitHub?: string): Record<string, string> {
   const uid = userId()
-  const system = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
   const user = userInfo().username
 
   return {
@@ -42,8 +43,9 @@ export function operatorEnv(pathPrefix: string | undefined): Record<string, stri
     USER: user,
     LOGNAME: user,
     LANG: 'C.UTF-8',
-    PATH: pathPrefix === undefined ? system : `${pathPrefix}:${system}`,
+    PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
     XDG_RUNTIME_DIR: `/run/user/${uid}`,
+    ...(gitHub === undefined ? {} : { [GITHUB_ENV]: gitHub }),
   }
 }
 
@@ -94,12 +96,11 @@ export interface Machine {
 }
 
 /**
- * machine is this computer, with `pathPrefix` ahead of the system's PATH for
- * every command — where a suite puts a stand-in for a tool it does not want
- * the real one of.
+ * machine is this computer, driven as its operator. `gitHub` is the loopback
+ * server a suite published its release on, for every command.
  */
-export function machine(pathPrefix?: string): Machine {
-  const env = operatorEnv(pathPrefix)
+export function machine(gitHub?: string): Machine {
+  const env = operatorEnv(gitHub)
 
   const sh = (script: string, input?: string): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -271,62 +272,30 @@ function freePort(): Promise<number> {
   })
 }
 
-/**
- * The stand-in gh, ahead of any real one on the operator's PATH.
- *
- * `auth status` is logged in; `release view` answers with the recorded
- * document; `release download` copies each `--pattern` from the release's
- * directory into `--dir`. Anything else is a failure, because anything else
- * would be the doctor asking something these suites did not know it asks.
- */
-function ghScript(tag: string, document: string, released: string): string {
-  return `#!/bin/bash
-set -euo pipefail
-case "$1 $2" in
-  "auth status")
-    ;;
-  "release view")
-    # The tag is the last argument when one is named, after --repo and --json.
-    [ "\${@: -1}" = "${tag}" ] || { echo "gh: no release \${@: -1}" >&2; exit 1; }
-    cat ${JSON.stringify(document)}
-    ;;
-  "release download")
-    dir=""
-    patterns=()
-    shift 2
-    tag="$1"; shift
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        --dir) dir="$2"; shift 2 ;;
-        --pattern) patterns+=("$2"); shift 2 ;;
-        --repo) shift 2 ;;
-        *) echo "gh: unexpected argument $1" >&2; exit 2 ;;
-      esac
-    done
-    [ "$tag" = "${tag}" ] || { echo "gh: no release $tag" >&2; exit 1; }
-    for pattern in "\${patterns[@]}"; do
-      cp ${JSON.stringify(released)}/"$pattern" "$dir/$pattern"
-    done
-    ;;
-  *)
-    echo "gh: unexpected command $*" >&2
-    exit 2
-    ;;
-esac
-`
+/** The environment variable the doctor reads a GitHub server other than github.com from. */
+const GITHUB_ENV = 'DISTRIBUTED_DOCTOR_GITHUB_URL'
+
+/** A release served on loopback, and how to stop serving it. */
+export interface PublishedRelease {
+  /** The server's base URL, for `machine` and `operatorEnv`. */
+  url: string
+  close: () => Promise<void>
 }
 
 /**
  * publishRelease lays the packages in `released` out as the release `tag`, the
  * way the doctor expects to find one — beside a SHA256SUMS that names them
- * `./name`, as `sha256sum` writes it from inside the directory — and puts a
- * stand-in gh for it in a directory of `dir`'s, which it returns for the PATH.
+ * `./name`, as `sha256sum` writes it from inside the directory — and serves it
+ * on loopback, laid out as GitHub lays a release out for the doctor: the REST
+ * API's description of the release, by tag and as the latest, and the
+ * release's files under `releases/download/<tag>/`.
  *
- * gh is a script because the real one needs a login and a repository with the
- * release on it, and what these suites are about is what the doctor does once
- * gh has answered; the answer is the shape the real gh gives.
+ * A loopback server because the real release needs this tree's packages
+ * published on GitHub, and what these suites are about is what the doctor
+ * does with a release once it has one; the description has the two fields the
+ * doctor reads of GitHub's, `tag_name` and `assets`.
  */
-export function publishRelease(dir: string, tag: string, released: string): string {
+export async function publishRelease(tag: string, released: string): Promise<PublishedRelease> {
   const sums = readdirSync(released)
     .filter((name) => name !== 'SHA256SUMS')
     .map((name) => {
@@ -339,26 +308,54 @@ export function publishRelease(dir: string, tag: string, released: string): stri
     .join('')
   writeFileSync(join(released, 'SHA256SUMS'), sums)
 
-  // The document the real gh answers `release view --json tagName,assets`
-  // with, shortened to the two fields the doctor reads.
-  const document = join(dir, 'release.json')
-  writeFileSync(
-    document,
-    JSON.stringify({
-      tagName: tag,
-      assets: readdirSync(released).map((name) => ({
-        name,
-        size: readFileSync(join(released, name)).length,
-      })),
-    }),
-  )
+  const names = readdirSync(released)
+  const description = JSON.stringify({
+    tag_name: tag,
+    assets: names.map((name) => ({ name, size: statSync(join(released, name)).size })),
+  })
 
-  const bin = join(dir, 'bin')
-  mkdirSync(bin, { recursive: true })
-  writeFileSync(join(bin, 'gh'), ghScript(tag, document, released))
-  chmodSync(join(bin, 'gh'), 0o755)
+  const api = '/api/v3/repos/SvenAndBits/distributed-sbx/releases'
+  const downloads = `/SvenAndBits/distributed-sbx/releases/download/${tag}/`
+  const server = createHttpServer((request, response) => {
+    // Decoded before it is compared: a tag may hold a `+`, which the doctor's
+    // URL carries as it is and another client may percent-encode.
+    const path = decodeURIComponent(new URL(request.url ?? '/', 'http://loopback').pathname)
+    if (path === `${api}/latest` || path === `${api}/tags/${tag}`) {
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(description)
+      return
+    }
+    const name = path.startsWith(downloads) ? path.slice(downloads.length) : ''
+    if (names.includes(name)) {
+      response.writeHead(200, { 'Content-Type': 'application/octet-stream' })
+      createReadStream(join(released, name)).pipe(response)
+      return
+    }
+    // Anything else is the doctor asking for something these suites did not
+    // publish, answered as GitHub answers for a release that is not there.
+    response
+      .writeHead(404, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ message: 'Not Found' }))
+  })
 
-  return bin
+  const port = await new Promise<number>((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      if (address === null || typeof address === 'string') {
+        reject(new Error('a listening socket has no port'))
+        return
+      }
+      resolve(address.port)
+    })
+  })
+
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.close((cause) => (cause === undefined ? resolve() : reject(cause)))
+      }),
+  }
 }
 
 /** until polls for something a process somewhere else is on its way to becoming. */

@@ -11,7 +11,7 @@ import (
 // The questions, their order and what they accept, with no terminal in sight.
 
 func linux() wizard.Machine {
-	return wizard.Machine{SystemHome: "/var/lib/distributed", GH: true, TPM: true, AppAvailable: true, UserManager: true}
+	return wizard.Machine{SystemHome: "/var/lib/distributed", TPM: true, AppAvailable: true, UserManager: true}
 }
 
 func mac() wizard.Machine {
@@ -334,16 +334,6 @@ func TestWhatBlocksTheInstall(t *testing.T) {
 		t.Errorf("a machine with everything is blocked: %s", why)
 	}
 
-	m.GH = false
-	if why := wizard.Blocked(m, a); why != "Install gh and log in: sudo apt install gh && gh auth login" {
-		t.Errorf("no gh: %q", why)
-	}
-	m = mac()
-	m.GH = false
-	if why := wizard.Blocked(m, a); why != "Install gh and log in: brew install gh && gh auth login" {
-		t.Errorf("no gh on macOS: %q", why)
-	}
-
 	m = linux()
 	m.TPM = false
 	if why := wizard.Blocked(m, a); !strings.HasPrefix(why, "This machine has no TPM2.") {
@@ -386,7 +376,7 @@ func TestWhatComesNext(t *testing.T) {
 		"a remote hub":          {m, remote, "open https://hub.example.com and sign in with the password you chose."},
 		"a local hub":           {m, func(a *wizard.Answers) { a.Mode, a.Pieces = wizard.Choose, []string{"hub"} }, "open the app and sign in with the password you chose."},
 		"a node":                {m, func(a *wizard.Answers) { a.Mode, a.Pieces = wizard.Choose, []string{"node"} }, ""},
-		"no app in the release": {wizard.Machine{GH: true, TPM: true}, func(a *wizard.Answers) { a.Mode, a.Pieces = wizard.Choose, []string{"hub", "app"} }, "open the app and sign in with the password you chose."},
+		"no app in the release": {wizard.Machine{TPM: true}, func(a *wizard.Answers) { a.Mode, a.Pieces = wizard.Choose, []string{"hub", "app"} }, "open the app and sign in with the password you chose."},
 		"the app's origin": {m, func(a *wizard.Answers) {
 			remote(a)
 			a.Origin = "https://app.example.com"

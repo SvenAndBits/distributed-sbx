@@ -802,9 +802,9 @@ export async function start(
     hubFront.forward(hub.port)
     const { api, url: hubUrl } = hub
 
-    // The credential that opens the private image repository, stored the way an
-    // operator stores it — validated against the loopback registry on the way
-    // in. Without it no sandboxed topic can be created.
+    // The credential that opens the loopback registry's image repository,
+    // which is not public, stored the way an operator stores it — validated
+    // against the loopback registry on the way in.
     await api.setRegistryCredential('ghcr.io', 'hub-user', 'ghp_fixture')
 
     /**

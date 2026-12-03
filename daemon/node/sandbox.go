@@ -1661,10 +1661,10 @@ func coarsePhase(fine string) string {
 	}
 }
 
-// defaultImageRef is the default Sandbox image this topic boots: one
-// private repository with no harness installed (ADR 0062), on ghcr.io, pulled
-// with the operator's exact-host ghcr.io credential from Hub Settings. There
-// is no anonymous default pull.
+// defaultImageRef is the default Sandbox image this topic boots: one public
+// repository with no harness installed (ADR 0062), on ghcr.io. It is pulled
+// anonymously, or with the operator's exact-host ghcr.io credential when Hub
+// Settings stores one.
 //
 // The tag comes from the hub, which pins every sandboxed topic to an exact
 // version at creation: nothing here composes `latest`, so a republished moving
@@ -1755,8 +1755,9 @@ func (n *Node) prepareSandbox(ctx context.Context, topicID, checkout string, pre
 
 	// The hub selects approved cloud mappings before static credentials. A
 	// configured cloud mapping is mandatory even before approval, so it cannot
-	// silently receive a saved static credential. Unmapped explicit images may
-	// pull anonymously; the default image always requires a credential.
+	// silently receive a saved static credential. An unmapped explicit image
+	// and the default image pull anonymously when the hub stores no credential
+	// for their host.
 	var registryAuth *vm.RegistryAuth
 	if image != "" {
 		cred, err := n.registryCredential(ctx, topicID, preparation.vaultOperationID, projectimage.RegistryHost(image), cfg, registry)
@@ -1838,12 +1839,10 @@ func (n *Node) prepareSandbox(ctx context.Context, topicID, checkout string, pre
 			n.failPrep(topicID, preparation, "could not fetch the registry credential for the default image from the hub")
 			return
 		}
-		if !cred.Present {
-			n.failPrep(topicID, preparation, "no registry credential stored for the default image’s host — add one under Hub Settings")
-			return
-		}
 		cfg.ResolvedImage = defaultImageRef(preparation.imageTag)
-		registryAuth = &vm.RegistryAuth{Username: cred.Username, Password: cred.Token}
+		if cred.Present {
+			registryAuth = &vm.RegistryAuth{Username: cred.Username, Password: cred.Token}
+		}
 	}
 	if ctx.Err() != nil {
 		return

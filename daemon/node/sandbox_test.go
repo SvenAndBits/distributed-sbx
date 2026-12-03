@@ -1951,29 +1951,25 @@ func TestAnExplicitImageWithoutACredentialPullsUnauthenticated(t *testing.T) {
 	awaitPrep(t, n, "tpc_public_image", "ready")
 }
 
-// TestMissingRegistryCredentialFailsPreparation is the fail-fast for the
-// default-image pull: with no pair stored on the hub, the topic fails before
-// Prepare runs — no cached-image bypass, no unauthenticated pull — and the
-// failure names the Hub Settings entry to add, never the values.
-func TestMissingRegistryCredentialFailsPreparation(t *testing.T) {
+// TestTheDefaultImageIsPulledAnonymouslyWithoutACredential: the default
+// image's package is public, so with no pair stored on the hub Prepare gets
+// the default reference at the topic's pinned tag and no registry auth.
+func TestTheDefaultImageIsPulledAnonymouslyWithoutACredential(t *testing.T) {
 	t.Parallel()
 
 	fake := newRecordingSandbox()
-	said := &logSink{}
-	n := nodeWith(t, node.Config{
-		Logger: slog.New(slog.NewTextHandler(said, nil)),
-	})
-	// The hub has no DHI credential: Present is false.
+	n := nodeWith(t, node.Config{})
+	// The hub has no ghcr.io credential: Present is false.
 	n.UseSandbox(fake, catalog(t), tokenFor("ghp_clone_token"), registryFor(""))
 
-	acceptSandboxPreparation(t, n, "tpc_no_registry", sandboxedCheckout(t))
-	awaitPrep(t, n, "tpc_no_registry", "failed")
+	prepareSandboxLifecycle(t, n, "tpc_no_registry", sandboxedCheckout(t))
 
-	// Prepare must never run: there is nothing to pull the default image with.
-	assertQuiet(t, fake.prepared)
-
-	if got := said.eventually(t, "no registry credential stored for the default image"); !strings.Contains(got, "Hub Settings") {
-		t.Fatalf("the failure did not name the Hub Settings credential: %q", got)
+	_ = awaitCall(t, fake.prepared)
+	if got, want := <-fake.images, protocol.SandboxImageRepository+":"+testImageTag; got != want {
+		t.Fatalf("Prepare got image %q, want the default image %q", got, want)
+	}
+	if auth := <-fake.auths; auth != nil {
+		t.Fatalf("a default image with no stored credential was handed registry auth %+v", auth)
 	}
 }
 

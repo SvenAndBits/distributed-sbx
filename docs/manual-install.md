@@ -22,18 +22,23 @@ where that source is downloaded.
 All Mac components require macOS 26 or later, including the doctor and helpers installed from
 tarballs. The Mac node ships for Apple Silicon only; Intel Macs get the hub and the doctor.
 
-The repository is private, so downloads authenticate through `gh`, installed and logged in to an
-account that can read it.
+The repository, the Homebrew tap and the container images are public; downloads need no GitHub
+account.
 
 ## Packages
 
 On Debian and Ubuntu, the daemons and the doctor each install from a `.deb`:
 
 ```sh
-gh release download --repo SvenAndBits/distributed-sbx \
-  --pattern 'distributed-*_amd64.deb' --pattern SHA256SUMS
+repo=https://github.com/SvenAndBits/distributed-sbx
+version=$(curl -fsSL https://api.github.com/repos/SvenAndBits/distributed-sbx/releases/latest |
+  sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+curl -fL --remote-name-all \
+  "$repo/releases/download/v$version/distributed-hubd_${version}_amd64.deb" \
+  "$repo/releases/download/v$version/distributed-node_${version}_amd64.deb" \
+  "$repo/releases/download/v$version/SHA256SUMS"
 sha256sum -c --ignore-missing SHA256SUMS
-sudo apt install ./distributed-hubd_*_amd64.deb ./distributed-node_*_amd64.deb
+sudo apt install "./distributed-hubd_${version}_amd64.deb" "./distributed-node_${version}_amd64.deb"
 ```
 
 Nothing is enabled or started by the package — which unit a machine wants is not a package's
@@ -48,11 +53,10 @@ scope that runs it, and one nothing runs stays stopped. An env file you edited u
 hand, stops its running topics first; they show **Stopped** until **Start**
 ([Node restarts and reboots](sandboxing.md#node-restarts-and-reboots)).
 
-On macOS there are no units and no `.deb`. Both daemons install from the Homebrew tap, whose
-formulae download through `gh`:
+On macOS there are no units and no `.deb`. Both daemons install from the Homebrew tap, which
+Homebrew loads formulae from only after `brew trust`:
 
 ```sh
-gh auth setup-git
 brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
 brew trust svenandbits/distributed-sbx
 brew install distributed-hubd distributed-node distributed-doctor
@@ -356,10 +360,10 @@ Ubuntu also needs `fakeroot` for the package and `xvfb` for its headless launch 
 ## Containers
 
 The hub daemon can also be run as a container. `make image` builds it; a release pushes it to
-`ghcr.io/svenandbits/distributed-sbx/distributed-hubd`. The repository is private, so pulling it
-needs `docker login ghcr.io` with a token that has `read:packages`. A node has no container image:
-it runs every topic in a microVM, which needs the sandbox runtime the `.deb`, the release tarballs
-and the Homebrew formula carry, on a machine with `/dev/kvm` or on Apple Silicon.
+`ghcr.io/svenandbits/distributed-sbx/distributed-hubd`. The package is public and pulls without
+`docker login`. A node has no container image: it runs every topic in a microVM, which needs the
+sandbox runtime the `.deb`, the release tarballs and the Homebrew formula carry, on a machine with
+`/dev/kvm` or on Apple Silicon.
 
 ### Containers the doctor manages
 

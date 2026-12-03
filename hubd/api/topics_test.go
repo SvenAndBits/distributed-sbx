@@ -2584,7 +2584,7 @@ func TestTopicCreationRefusesAHarnessField(t *testing.T) {
 	}
 }
 
-// Without a credential for the private repository there is no list, so there
+// When the registry refuses to list the repository there is no list, so there
 // is no version to pin a sandboxed topic to — and none is invented.
 func TestASandboxedTopicIsRefusedWhenTheRegistryCannotBeAsked(t *testing.T) {
 	t.Parallel()
@@ -2600,8 +2600,8 @@ func TestASandboxedTopicIsRefusedWhenTheRegistryCannotBeAsked(t *testing.T) {
 		"nodeId": node.record.ID, "name": "sandboxed work", "projectId": h.projectID(t, "acme/payments-api"),
 		"dir": "/srv/projects/payments-api",
 	}, http.StatusConflict, &refused)
-	if !strings.Contains(refused["error"], "ghcr.io registry credential") {
-		t.Errorf("error = %q, want the missing credential named", refused["error"])
+	if !strings.Contains(refused["error"], "ghcr.io refused to list the published versions") {
+		t.Errorf("error = %q, want the refused listing named", refused["error"])
 	}
 }
 

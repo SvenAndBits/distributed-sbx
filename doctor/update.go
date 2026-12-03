@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -40,11 +43,77 @@ func tap() (name, url string) {
 	return ReleaseRepo, "https://github.com/" + owner + "/homebrew-" + repo
 }
 
-// releaseTimeout bounds the question to gh, which crosses a network and is
-// not the local question askTimeout is sized for.
+// releaseTimeout bounds the question to GitHub, which crosses a network and
+// is not the local question askTimeout is sized for.
 const releaseTimeout = 60 * time.Second
 
-// Release is one release on the releases page, as `gh` describes it.
+// The public GitHub hosts: the REST API, and the host that serves release
+// assets.
+const (
+	gitHubAPI       = "https://api.github.com"
+	gitHubDownloads = "https://github.com"
+)
+
+// releaseAPI is the base URL of the GitHub REST API the release is asked of.
+func (m Machine) releaseAPI() string {
+	if m.GitHub != "" {
+		return m.GitHub + "/api/v3"
+	}
+
+	return gitHubAPI
+}
+
+// assetURL is where one file of a release is downloaded from.
+func (m Machine) assetURL(tag, name string) string {
+	base := gitHubDownloads
+	if m.GitHub != "" {
+		base = m.GitHub
+	}
+
+	return base + "/" + ReleaseRepo + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(name)
+}
+
+// get requests a URL of the release's and answers with the response when its
+// status is 200. Any other status is an error that carries what the server
+// said, shortened: GitHub's answer names the cause — no such release, the
+// anonymous rate limit — and a status on its own does not.
+func (m Machine) get(ctx context.Context, address, accept string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, fmt.Errorf("request %s: %w", address, err)
+	}
+	request.Header.Set("Accept", accept)
+	request.Header.Set("User-Agent", "distributed-doctor")
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("request %s: %w", request.URL.Host, err)
+	}
+	if response.StatusCode != http.StatusOK {
+		defer func() { _ = response.Body.Close() }()
+
+		said, _ := io.ReadAll(io.LimitReader(response.Body, maxRefusal))
+		var refusal struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(said, &refusal) == nil && refusal.Message != "" {
+			return nil, fmt.Errorf("%s answered %s: %s", request.URL.Host, response.Status, refusal.Message)
+		}
+
+		return nil, fmt.Errorf("%s answered %s", request.URL.Host, response.Status)
+	}
+
+	return response, nil
+}
+
+// maxRefusal bounds how much of a refusal's body is read for its message.
+const maxRefusal = 4 << 10
+
+// maxReleaseDocument bounds GitHub's description of one release. A release of
+// this repository is described in under 100 KiB.
+const maxReleaseDocument = 4 << 20
+
+// Release is one release on the releases page, as GitHub describes it.
 type Release struct {
 	// Tag is the git tag, `v7.2.0`.
 	Tag string `json:"tag"`
@@ -62,40 +131,41 @@ type Asset struct {
 	Size int64  `json:"size"`
 }
 
-// ResolveRelease asks `gh` about a release. An empty tag is the latest stable
-// one — GitHub's own notion of latest, which never names a pre-release.
+// ResolveRelease asks GitHub about a release. An empty tag is the latest
+// stable one — GitHub's own notion of latest, which never names a pre-release.
 //
-// Through `gh`, as every other download in this repository is, and for the
-// same reason: the repository is private and `gh` is what holds the login.
+// The question goes to the REST API without a credential: the repository is
+// public. GitHub allows an address 60 such questions an hour and refuses the
+// next with a sentence that says so, which reaches the operator as it is.
 func ResolveRelease(ctx context.Context, m Machine, tag string) (Release, error) {
-	// --repo, always. Without it gh resolves the repository from the current
-	// directory's git remotes, which works in a checkout and fails on every
-	// machine this is for.
-	args := []string{"release", "view", "--repo", ReleaseRepo, "--json", "tagName,assets"}
+	ctx, cancel := context.WithTimeout(ctx, releaseTimeout)
+	defer cancel()
+
+	address := m.releaseAPI() + "/repos/" + ReleaseRepo + "/releases/latest"
 	if tag != "" {
-		args = append(args, tag)
+		address = m.releaseAPI() + "/repos/" + ReleaseRepo + "/releases/tags/" + url.PathEscape(tag)
 	}
 
-	said, err := m.ask(ctx, releaseTimeout, "gh", args...)
+	response, err := m.get(ctx, address, "application/vnd.github+json")
 	if err != nil {
-		// What gh said is the diagnosis — not logged in, no such release — and
-		// an exit status on its own is not.
-		if said != "" {
-			return Release{}, fmt.Errorf("ask gh about the release: %w: %s", err, said)
-		}
+		return Release{}, fmt.Errorf("ask GitHub about the release: %w", err)
+	}
+	defer func() { _ = response.Body.Close() }()
 
-		return Release{}, fmt.Errorf("ask gh about the release: %w", err)
+	said, err := io.ReadAll(io.LimitReader(response.Body, maxReleaseDocument))
+	if err != nil {
+		return Release{}, fmt.Errorf("read GitHub's answer about the release: %w", err)
 	}
 
 	var answer struct {
-		TagName string  `json:"tagName"`
+		TagName string  `json:"tag_name"`
 		Assets  []Asset `json:"assets"`
 	}
-	if err := json.Unmarshal([]byte(said), &answer); err != nil {
-		return Release{}, fmt.Errorf("read gh's answer about the release: %w", err)
+	if err := json.Unmarshal(said, &answer); err != nil {
+		return Release{}, fmt.Errorf("read GitHub's answer about the release: %w", err)
 	}
 	if answer.TagName == "" {
-		return Release{}, fmt.Errorf("gh returned no release")
+		return Release{}, fmt.Errorf("GitHub returned no release")
 	}
 
 	return Release{

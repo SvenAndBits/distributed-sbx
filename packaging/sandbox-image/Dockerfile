@@ -2,8 +2,8 @@
 # image contract names and no agent. Claude Code and OpenCode are not installed
 # here; a project image that wants one installs it and declares it in
 # `harnesses` (docs/adr/0062-ship-no-agent-in-the-default-sandbox-image.md).
-# Published privately to ghcr.io/svenandbits/distributed-sandbox and pulled
-# with the operator's exact-host ghcr.io credential.
+# Published as a public package to ghcr.io/svenandbits/distributed-sandbox and
+# pulled without a credential.
 #
 # The strict image contract (daemon/sandbox/vm/layer.go, on the sandbox
 # branch until the feature lands on main) is the recipe's

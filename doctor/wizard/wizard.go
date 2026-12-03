@@ -85,9 +85,6 @@ type Machine struct {
 	// to, and so the only place its checkouts can go.
 	SystemHome string
 
-	// GH is whether gh is installed and logged in, which every download needs.
-	GH bool
-
 	// TPM is whether this machine has a TPM2 to seal the hub's key to.
 	TPM bool
 
@@ -606,13 +603,6 @@ func Install(m Machine, a *Answers, version string) []Piece {
 func Blocked(m Machine, a *Answers) string {
 	if m.Refused != "" {
 		return m.Refused
-	}
-	if !m.GH {
-		if m.MacOS {
-			return "Install gh and log in: brew install gh && gh auth login"
-		}
-
-		return "Install gh and log in: sudo apt install gh && gh auth login"
 	}
 	if a.Has(Node) && m.IntelMac {
 		return "A node needs Apple Silicon on a Mac; choose the hub only on this machine."

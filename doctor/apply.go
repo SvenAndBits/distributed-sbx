@@ -213,17 +213,15 @@ func (m Machine) stage(ctx context.Context, plan Plan, named string, report func
 		staging = dir
 	}
 
-	args := []string{"release", "download", plan.Release, "--repo", ReleaseRepo, "--dir", staging}
-	for _, asset := range append(assets, checksumsName) {
-		args = append(args, "--pattern", asset)
-	}
-	if said, err := m.ask(ctx, downloadTimeout, "gh", args...); err != nil {
-		_ = removeStaging(staging, named)
-		if said != "" {
-			return "", fmt.Errorf("download %s: %w: %s", plan.Release, err, said)
-		}
+	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
+	defer cancel()
 
-		return "", fmt.Errorf("download %s: %w", plan.Release, err)
+	for _, asset := range append(assets, checksumsName) {
+		if err := m.download(ctx, plan.Release, asset, staging); err != nil {
+			_ = removeStaging(staging, named)
+
+			return "", fmt.Errorf("download %s from %s: %w", asset, plan.Release, err)
+		}
 	}
 
 	sums, err := readChecksums(filepath.Join(staging, checksumsName))
@@ -244,6 +242,33 @@ func (m Machine) stage(ctx context.Context, plan Plan, named string, report func
 	report(Done{Did: Applied, Why: fmt.Sprintf("downloaded %s, checked against %s", count(len(assets), "package"), checksumsName)})
 
 	return staging, nil
+}
+
+// download fetches one file of a release into the staging directory, over
+// HTTPS and without a credential: the releases are public.
+func (m Machine) download(ctx context.Context, tag, name, staging string) (err error) {
+	response, err := m.get(ctx, m.assetURL(tag, name), "application/octet-stream")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	path := filepath.Join(staging, name)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("create %s: %w", path, err)
+	}
+	defer func() {
+		if closeErr := file.Close(); err == nil && closeErr != nil {
+			err = fmt.Errorf("write %s: %w", path, closeErr)
+		}
+	}()
+
+	if _, err := io.Copy(file, response.Body); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+
+	return nil
 }
 
 // readChecksums reads SHA256SUMS the way sha256sum wrote it: a hex digest,

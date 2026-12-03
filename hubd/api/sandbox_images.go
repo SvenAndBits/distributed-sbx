@@ -23,11 +23,11 @@ import (
 // protocol.SandboxImageRepository at or above protocol.SandboxImageFloor, and
 // which of them `latest` currently points at.
 //
-// The repository lives on ghcr.io and is private. The hub answers the tag
-// list's bearer challenge with the stored exact-host ghcr.io credential, or
-// anonymously when none is stored, which reaches only a public package. A
-// refused or missing credential, or a registry that will not answer, is a
-// named refusal and no list: a guessed list would pin a topic to a version
+// The repository lives on ghcr.io and is public. The hub answers the tag
+// list's bearer challenge anonymously, or with the exact-host ghcr.io
+// credential when the operator stored one for images of their own. A refused
+// credential, a refused anonymous read, or a registry that will not answer, is
+// a named refusal and no list: a guessed list would pin a topic to a version
 // that may not exist.
 
 // sandboxImagesTTL is how long one answer is served from memory. The list only
@@ -44,14 +44,15 @@ const sandboxTagPageLimit = 50
 // Nothing reads the body — the digest is a header — so this only drains it.
 const sandboxManifestBodyMaxBytes = 4 << 10
 
-// errNoSandboxImageCredential is the named cause an operator can act on: the
-// registry refused an anonymous read of the private repository, so without a
-// stored credential there is no list.
-var errNoSandboxImageCredential = errors.New("no credential is stored for the sandbox image registry")
+// errSandboxImageAnonymousReadRefused is the registry refusing to list the
+// repository for a hub that stores no credential for it. The package is
+// public, so the cause is on the registry's side and the sentence says what
+// was refused.
+var errSandboxImageAnonymousReadRefused = errors.New("the registry refused an anonymous read of the sandbox image repository")
 
 // errSandboxRepositoryNotFound is a tag list answered with 404. ghcr.io
-// answers a private package that the caller may not read the same way as a
-// missing one.
+// answers a package that the caller may not read the same way as a missing
+// one.
 var errSandboxRepositoryNotFound = errors.New("the registry found no readable sandbox image repository")
 
 // errNoSandboxImageVersions is a registry that answered with nothing this
@@ -93,9 +94,9 @@ func (a *API) sandboxImages(w http.ResponseWriter, r *http.Request) {
 func sandboxImagesCause(err error) string {
 	host, _ := sandboxImageRegistry()
 	switch {
-	case errors.Is(err, errNoSandboxImageCredential):
-		return "Add a " + host + " registry credential under Hub Settings: " +
-			protocol.SandboxImageRepository + " is private and cannot be listed without one"
+	case errors.Is(err, errSandboxImageAnonymousReadRefused):
+		return host + " refused to list the published versions of " + protocol.SandboxImageRepository +
+			" without a credential"
 	case errors.Is(err, errRegistryUnauthorized):
 		return host + " did not accept the stored credential for " + protocol.SandboxImageRepository +
 			" — replace it under Hub Settings with a token that can read the package"
@@ -164,9 +165,9 @@ func (a *API) listSandboxImages(ctx context.Context) (protocol.SandboxImages, er
 
 	answer, err := a.querySandboxImages(ctx, host, origin, repository, username, token)
 	if !stored && (errors.Is(err, errRegistryUnauthorized) || errors.Is(err, errSandboxRepositoryNotFound)) {
-		// The anonymous read was refused: the package is private, and the
-		// operator's next step is storing a credential, not replacing one.
-		return protocol.SandboxImages{}, errNoSandboxImageCredential
+		// No credential is stored, so the refusal is of the anonymous read
+		// and the sentences about replacing a stored credential do not apply.
+		return protocol.SandboxImages{}, errSandboxImageAnonymousReadRefused
 	}
 
 	return answer, err

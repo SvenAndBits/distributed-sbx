@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,7 +40,10 @@ func TestUpdateIsAgreedToByYesOrAPerson(t *testing.T) {
 }
 
 // staleNode is a machine in a temporary directory with a .deb node one release
-// behind the one gh names, and what it was asked to run.
+// behind the one GitHub names, and what it was asked to run. GitHub is a
+// loopback server that describes release v7.2.0 and nothing else: a request
+// for one of the release's files fails the test, since no test here agrees to
+// a download.
 func staleNode(t *testing.T) (doctor.Machine, *[]string) {
 	t.Helper()
 
@@ -58,9 +63,17 @@ func staleNode(t *testing.T) (doctor.Machine, *[]string) {
 	answers := map[string]string{
 		node + " --version": "7.1.0",
 		"dpkg -S " + node:   "distributed-node: " + node,
-		"gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets v7.2.0": `{"tagName":"v7.2.0",` +
-			`"assets":[{"name":"distributed-node_7.2.0_amd64.deb","size":1}]}`,
 	}
+	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v3/repos/SvenAndBits/distributed-sbx/releases/tags/v7.2.0" {
+			t.Errorf("GitHub was asked for %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+
+			return
+		}
+		_, _ = io.WriteString(w, `{"tag_name":"v7.2.0","assets":[{"name":"distributed-node_7.2.0_amd64.deb","size":1}]}`)
+	}))
+	t.Cleanup(github.Close)
 	var asked []string
 	run := func(_ context.Context, name string, args ...string) (string, error) {
 		line := strings.Join(append([]string{name}, args...), " ")
@@ -77,7 +90,8 @@ func staleNode(t *testing.T) (doctor.Machine, *[]string) {
 	terminal := false
 
 	return doctor.Machine{
-		Host: setup.Host{Root: root, Home: home, GOOS: "linux", Euid: &uid, Run: run},
+		Host:   setup.Host{Root: root, Home: home, GOOS: "linux", Euid: &uid, Run: run},
+		GitHub: github.URL,
 		Interact: func(ctx context.Context, _ io.Reader, _ io.Writer, name string, args ...string) (string, error) {
 			return run(ctx, name, args...)
 		},
@@ -120,8 +134,8 @@ func TestAnUnattendedUpdateSaysWhatItWouldDoAndChangesNothing(t *testing.T) {
 		t.Errorf("the plan is not what would be done:\n%s", stderr.String())
 	}
 	for _, line := range *asked {
-		if strings.Contains(line, "gh release download") || strings.Contains(line, "apt-get") {
-			t.Errorf("something was fetched or installed without a yes: %s", line)
+		if strings.Contains(line, "apt-get") {
+			t.Errorf("something was installed without a yes: %s", line)
 		}
 	}
 
@@ -160,11 +174,10 @@ func managedHubd(t *testing.T) (doctor.Machine, *[]string) {
 		`"Labels":{"io.github.svenandbits.distributed-sbx.managed":"hubd","org.opencontainers.image.version":"7.1.0"}},` +
 		`"HostConfig":{"NetworkMode":"default"}}]`
 	answers := map[string]string{
-		"docker ps --all --no-trunc --format {{.ID}}":                                     "abc",
-		"docker inspect --type container abc":                                             described,
-		"docker inspect --type container distributed-hubd":                                described,
-		"docker image inspect sha256:old":                                                 `[{"Config":{}}]`,
-		"gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets v7.2.0": `{"tagName":"v7.2.0","assets":[]}`,
+		"docker ps --all --no-trunc --format {{.ID}}":      "abc",
+		"docker inspect --type container abc":              described,
+		"docker inspect --type container distributed-hubd": described,
+		"docker image inspect sha256:old":                  `[{"Config":{}}]`,
 	}
 	run := m.Host.Run
 	m.Host.Run = func(ctx context.Context, name string, args ...string) (string, error) {

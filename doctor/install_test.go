@@ -49,8 +49,8 @@ func debOf(component string) string {
 	return "distributed-" + component + "_" + installing + "_amd64.deb"
 }
 
-// ghAnswers records gh logged in and the release, with the files named.
-func ghAnswers(t *testing.T, f *fixture, assets ...string) {
+// released records the release on GitHub, with the files named.
+func released(t *testing.T, f *fixture, assets ...string) {
 	t.Helper()
 
 	type asset struct {
@@ -58,7 +58,7 @@ func ghAnswers(t *testing.T, f *fixture, assets ...string) {
 		Size int64  `json:"size"`
 	}
 	answer := struct {
-		TagName string  `json:"tagName"`
+		TagName string  `json:"tag_name"`
 		Assets  []asset `json:"assets"`
 	}{TagName: installTag}
 	for _, name := range assets {
@@ -70,9 +70,8 @@ func ghAnswers(t *testing.T, f *fixture, assets ...string) {
 	}
 
 	// Named, and as the latest, which is what the tap carries.
-	f.says("gh auth status", "")
-	f.says("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets "+installTag, string(raw))
-	f.says("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets", string(raw))
+	f.releaseSays(installTag, string(raw))
+	f.releaseSays("", string(raw))
 }
 
 // bin is where the .deb puts a daemon's binary.
@@ -232,7 +231,7 @@ func TestEverythingOnlyThisMachine(t *testing.T) {
 	f := newFixture(t)
 	ready(t, f)
 	debs := []string{debOf("hubd"), debOf("node"), debOf("app")}
-	ghAnswers(t, f, debs...)
+	released(t, f, debs...)
 	staging := staged(t, f, installTag, debs...)
 	dir := filepath.Join(f.home, "projects")
 
@@ -307,7 +306,7 @@ func TestEverythingReachedFromOutsideWithAPublicRelay(t *testing.T) {
 	f := newFixture(t)
 	ready(t, f)
 	debs := []string{debOf("hubd"), debOf("node")}
-	ghAnswers(t, f, debs...)
+	released(t, f, debs...)
 	staging := staged(t, f, installTag, debs...)
 	dir := filepath.Join(f.home, "code")
 
@@ -350,7 +349,7 @@ func TestANodeThatJoinsAHubElsewhereAsItsOwnUser(t *testing.T) {
 	f := newFixture(t)
 	ready(t, f)
 	debs := []string{debOf("node")}
-	ghAnswers(t, f, debs...)
+	released(t, f, debs...)
 	staging := staged(t, f, installTag, debs...)
 	dir := "/var/lib/distributed/projects"
 
@@ -397,7 +396,7 @@ func TestAHubOnItsOwnWithTheRelayOff(t *testing.T) {
 	f := newFixture(t)
 	ready(t, f)
 	debs := []string{debOf("hubd")}
-	ghAnswers(t, f, debs...)
+	released(t, f, debs...)
 	staging := staged(t, f, installTag, debs...)
 
 	apt := aptInstalls(staging, debs...)
@@ -437,7 +436,7 @@ func TestAHubOnItsOwnWithTheRelayOff(t *testing.T) {
 func TestReconfiguringANodeAlreadyHere(t *testing.T) {
 	f := newFixture(t)
 	ready(t, f)
-	ghAnswers(t, f, debOf("node"))
+	released(t, f, debOf("node"))
 	debInstalls(f, setup.Node)()
 	dir := filepath.Join(f.home, "projects")
 	nodeSetup := bin(f, setup.Node) + " setup --service user --project-dir " + dir
@@ -461,8 +460,11 @@ func TestReconfiguringANodeAlreadyHere(t *testing.T) {
 	if got := did(installed); !slices.Equal(got, want) {
 		t.Fatalf("the install did:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+	if f.downloaded() {
+		t.Errorf("a node already at the release was downloaded again: %v", f.requested())
+	}
 	for _, line := range f.asked {
-		if strings.HasPrefix(line, "gh release download") || strings.Contains(line, "apt-get") {
+		if strings.Contains(line, "apt-get") {
 			t.Errorf("a node already at the release was installed again: %q", line)
 		}
 	}
@@ -474,7 +476,7 @@ func TestTheFirstFailureStopsTheInstall(t *testing.T) {
 	f := newFixture(t)
 	ready(t, f)
 	debs := []string{debOf("hubd"), debOf("node")}
-	ghAnswers(t, f, debs...)
+	released(t, f, debs...)
 	staging := staged(t, f, installTag, debs...)
 	apt := aptInstalls(staging, debs...)
 	f.says(apt, "")
@@ -506,7 +508,7 @@ func TestTheFirstFailureStopsTheInstall(t *testing.T) {
 func TestNoTPMBlocksTheHub(t *testing.T) {
 	f := newFixture(t)
 	f.noTPM = true
-	ghAnswers(t, f, debOf("hubd"), debOf("node"))
+	released(t, f, debOf("hubd"), debOf("node"))
 
 	w, _, err := doctor.InstallMachine(t.Context(), f.machine(), nil, "", installing)
 	if err != nil {
@@ -526,32 +528,6 @@ func TestNoTPMBlocksTheHub(t *testing.T) {
 	}
 }
 
-// Without gh logged in nothing can be downloaded, and the release is not asked
-// for at all; the review says what to do.
-func TestNoGHBlocksTheInstall(t *testing.T) {
-	f := newFixture(t)
-	f.fails("gh auth status", "You are not logged into any GitHub hosts. To log in, run: gh auth login")
-
-	w, release, err := doctor.InstallMachine(t.Context(), f.machine(), nil, "", installing)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w.GH {
-		t.Fatal("gh logged out is seen as logged in")
-	}
-	if release.Version != installing {
-		t.Errorf("the release is %q, want the one named", release.Version)
-	}
-	for _, line := range f.asked {
-		if strings.HasPrefix(line, "gh release") {
-			t.Errorf("the release was asked of a gh that is not logged in: %q", line)
-		}
-	}
-	if why := wizard.Blocked(w, wizard.New(w)); why != "Install gh and log in: sudo apt install gh && gh auth login" {
-		t.Errorf("blocked with %q", why)
-	}
-}
-
 // macSetup is a Mac's daemon setup as it runs there: it writes the env file
 // the formula's service reads and restarts the service through
 // setup.Control, which says the line it ran — and the daemon then answers.
@@ -562,7 +538,7 @@ func macSetup(f *fixture, daemon setup.Daemon, line, said string, started func()
 	f.effect(line, started)
 }
 
-// onAMac is a Mac with gh logged in and the tap's release recorded, and the
+// onAMac is a Mac with the tap's release recorded on GitHub, and the
 // daemons' setup, password and enrol arranged as that Mac runs them.
 func onAMac(t *testing.T, f *fixture) (hubSetupLine, password, nodeSetup, enroll string) {
 	t.Helper()
@@ -573,7 +549,7 @@ func onAMac(t *testing.T, f *fixture) (hubSetupLine, password, nodeSetup, enroll
 	}
 	ready(t, f)
 	// The disk image is Apple Silicon's alone, as the release builds it.
-	ghAnswers(t, f, "distributed-app_"+installing+"_darwin_arm64.dmg")
+	released(t, f, "distributed-app_"+installing+"_darwin_arm64.dmg")
 	dir := filepath.Join(f.home, "projects")
 
 	f.says("brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx", "")
@@ -704,7 +680,7 @@ func TestReconfiguringAMacCarriesThePlistSettingsFirst(t *testing.T) {
 func TestAMacRefusesAnotherRelease(t *testing.T) {
 	f := newFixture(t)
 	f.machineGOOS = "darwin"
-	ghAnswers(t, f)
+	released(t, f)
 
 	w, release, err := doctor.InstallMachine(t.Context(), f.machine(), nil, "v7.14.0", "7.14.0")
 	if err != nil {
@@ -734,7 +710,7 @@ func TestWithNoUserManagerLingeringStartsOne(t *testing.T) {
 	ready(t, f)
 	f.says("systemctl --user is-system-running", "Failed to connect to bus: No medium found")
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	ghAnswers(t, f, debOf("node"))
+	released(t, f, debOf("node"))
 	debInstalls(f, setup.Node)()
 	dir := filepath.Join(f.home, "projects")
 	nodeSetup := bin(f, setup.Node) + " setup --service user --project-dir " + dir
@@ -768,7 +744,7 @@ func TestTheRecoveryCodeStaysOutOfAnError(t *testing.T) {
 	f := newFixture(t)
 	ready(t, f)
 	debs := []string{debOf("hubd")}
-	ghAnswers(t, f, debs...)
+	released(t, f, debs...)
 	staging := staged(t, f, installTag, debs...)
 	apt := aptInstalls(staging, debs...)
 	f.says(apt, "")
@@ -796,15 +772,14 @@ func TestTheRecoveryCodeStaysOutOfAnError(t *testing.T) {
 // doctor built from a checkout has none and installs the latest.
 func TestTheReleaseALinuxInstallIsOf(t *testing.T) {
 	for _, tc := range []struct{ named, own, asked string }{
-		{"v7.2.0", "7.15.0", " v7.2.0"},
-		{"", installing, " " + installTag},
+		{"v7.2.0", "7.15.0", "v7.2.0"},
+		{"", installing, installTag},
 		{"", "dev", ""},
 	} {
 		f := newFixture(t)
 		f.says("systemctl --user is-system-running", "running")
-		f.says("gh auth status", "")
-		f.says("gh release view --repo SvenAndBits/distributed-sbx --json tagName,assets"+tc.asked,
-			`{"tagName":"v7.2.0","assets":[]}`)
+		// Only the release this case asks for is there; any other is a 404.
+		f.releaseSays(tc.asked, `{"tag_name":"v7.2.0","assets":[]}`)
 
 		if _, _, err := doctor.InstallMachine(t.Context(), f.machine(), nil, tc.named, tc.own); err != nil {
 			t.Errorf("--release %q from doctor %s: %v", tc.named, tc.own, err)
