@@ -46,6 +46,14 @@ base_repo() {
 		// Run runs.
 		func Run() {}
 	EOF
+	# Two import groups in a file with many blank lines: Git then pairs the blank
+	# line between the groups as removed and added again.
+	{
+		printf 'package pkg\n\nimport (\n\t_ "example.com/m/pkg/a"\n\n'
+		for name in b c d e f g h i j k l m; do printf '\t_ "example.com/m/pkg/%s"\n' "$name"; done
+		printf ')\n'
+		for i in $(seq 1 1000); do printf '\nfunc f%d() {}\n' "$i"; done
+	} >pkg/groups.go
 	git add -A
 	git commit -qm base
 }
@@ -61,8 +69,8 @@ release() { # version mutate [subject] [tag message]
 	done
 	if [ "${version%%.*}" = 2 ]; then
 		sed -i.bak 's|^module example.com/m$|module example.com/m/v2|' go.mod && rm go.mod.bak
-		for file in main.go pkg/pkg.go; do
-			sed -i.bak -e 's|"example.com/m"|"example.com/m/v2"|g' -e 's|"example.com/m/pkg"|"example.com/m/v2/pkg"|g' "$file"
+		for file in main.go pkg/pkg.go pkg/groups.go; do
+			sed -i.bak -e 's|"example.com/m"|"example.com/m/v2"|g' -e 's|"example.com/m/pkg"|"example.com/m/v2/pkg"|g' -e 's|"example.com/m/pkg/|"example.com/m/v2/pkg/|g' "$file"
 			rm "$file.bak"
 		done
 	fi
@@ -84,6 +92,7 @@ manifest_wrong_version() { sed -i.bak 's/"version": "1.2.0"/"version": "1.2.1"/'
 go_on_minor() { printf '\nfunc init() {}\n' >>pkg/pkg.go; }
 go_other_line() { sed -i.bak 's/pkg.Run()/pkg.Run(); println("x")/' main.go && rm main.go.bak; }
 go_wrong_path() { sed -i.bak 's|"example.com/m/v2/pkg"|"example.com/other/pkg"|' main.go && rm main.go.bak; }
+go_blank_line_changed() { perl -0pi -e 's|("example.com/m/v2/pkg/a"\n)\n|$1\t// x\n|' pkg/groups.go; }
 go_added_line() { printf '\nvar _ = "example.com/m/v2"\n' >>main.go; }
 partial_rewrite() { sed -i.bak 's|"example.com/m/v2/pkg"|"example.com/m/pkg"|' pkg/pkg.go && rm pkg/pkg.go.bak; }
 partial_both() { git checkout -q HEAD -- pkg/pkg.go && sed -i.bak -e 's|"example.com/m"|"example.com/m/v2"|g' -e 's|const Self = "example.com/m/pkg"|const Self = "example.com/m/v2/pkg"|' pkg/pkg.go && rm pkg/pkg.go.bak; }
@@ -113,6 +122,10 @@ check() { # expect version mutate [subject] [tag message]
 
 check accept 1.2.0 none
 check accept 2.0.0 none
+# The precondition of the case above: Git pairs the blank line between the
+# import groups of pkg/groups.go as removed and added again.
+git -C "$tmp/$n" diff -U0 HEAD~1 v2.0.0 -- pkg/groups.go | grep -qx -- '-' \
+	|| { echo "the fixture no longer makes Git pair the blank import line" >&2; exit 1; }
 check refuse 1.2.0 manifest_other_line
 check refuse 1.2.0 manifest_scripts
 check refuse 1.2.0 manifest_wrong_version
@@ -120,6 +133,7 @@ check refuse 1.2.0 manifest_moved
 check refuse 1.2.0 go_on_minor
 check refuse 2.0.0 go_other_line
 check refuse 2.0.0 go_added_line
+check refuse 2.0.0 go_blank_line_changed
 check refuse 2.0.0 go_wrong_path
 check refuse 2.0.0 partial_rewrite
 check refuse 2.0.0 partial_both

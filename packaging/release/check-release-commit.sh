@@ -102,7 +102,8 @@ target=${module%/v"$module_major"}/v$major
 
 # Each hunk removes as many lines as it adds, and each added line is the
 # removed line as gomajor and rewrite-module-path.pl rewrite it: go.mod's
-# module line, or the quoted module path in a Go file.
+# module line, or the quoted module path in a Go file. An unchanged line that
+# Git shows as removed and added again is the one other pair accepted.
 check_go() {
   local path=$1 diff line i hunk_removed=0 hunk_added=0
   local -a removed=() added=() expected=()
@@ -129,6 +130,11 @@ check_go() {
   [ "${#expected[@]}" -eq "${#removed[@]}" ] || fail "$path: could not compute the rewritten lines"
   for i in "${!removed[@]}"; do
     [ "$path" != go.mod ] || [ "${removed[$i]}" != "module $module" ] || expected[i]="module $target"
+    # Git can pair an unchanged line inside a rewritten block, such as the blank
+    # line between two import groups, as removed and added again.
+    if [ "${added[$i]}" = "${removed[$i]}" ] && [ "${expected[$i]}" = "${removed[$i]}" ]; then
+      continue
+    fi
     [ "${expected[$i]}" != "${removed[$i]}" ] && [ "${added[$i]}" = "${expected[$i]}" ] \
       || fail "$path changes a line other than the module path $module"
   done
