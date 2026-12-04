@@ -129,6 +129,11 @@ check_go() {
   [ "${#expected[@]}" -eq "${#removed[@]}" ] || fail "$path: could not compute the rewritten lines"
   for i in "${!removed[@]}"; do
     [ "$path" != go.mod ] || [ "${removed[$i]}" != "module $module" ] || expected[i]="module $target"
+    # Git can pair an unchanged line inside a rewritten block, such as the blank
+    # line between two import groups, as removed and added again.
+    if [ "${added[$i]}" = "${removed[$i]}" ] && [ "${expected[$i]}" = "${removed[$i]}" ]; then
+      continue
+    fi
     [ "${expected[$i]}" != "${removed[$i]}" ] && [ "${added[$i]}" = "${expected[$i]}" ] \
       || fail "$path changes a line other than the module path $module"
   done
