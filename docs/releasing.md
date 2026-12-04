@@ -106,8 +106,11 @@ its commits.
 
 GitHub blocks `pull_request_target` on public repositories unless an Actions policy allows it; a
 blocked run ends as a startup failure and sets no `CLA` status. `.github/actions-policies/cla.json`
-defines the policy that allows the event for `.github/workflows/cla.yml` only, and it is applied to
-the repository. The command that applies it:
+defines the policy for `.github/workflows/cla.yml`, and it is applied to the repository. The policy
+allows `pull_request_target` and no other event for that workflow. GitHub's documentation does not
+state whether its default block still applies to the other workflows once a repository has a policy;
+code owner review of `.github/` covers a workflow that adds the trigger. The command that applies
+the policy:
 
 ```
 gh api --method POST repos/SvenAndBits/distributed-sbx/actions/policies --input .github/actions-policies/cla.json
@@ -129,11 +132,11 @@ merged signing pull request that fails the check is not recorded either: the run
 on the pull request that a new signing pull request is needed.
 
 `.github/CODEOWNERS` names the owner as code owner of everything under `.github/` (every workflow,
-the check, the signature files, the ruleset and the `CODEOWNERS` file itself), `CLA.md` and
-`LICENSE`, and of nothing else. Any workflow can set a commit status, so a workflow added in a pull
-request could set `CLA` itself; code owner review of `.github/` covers that. GitHub requests the
-owner's review on every pull request that changes these paths. It blocks a merge only under a rule
-that requires review from code owners, which rulesets provide.
+the check, the signature files, the ruleset, the Actions policy and the `CODEOWNERS` file itself),
+`CLA.md` and `LICENSE`, and of nothing else. Any workflow can set a commit status, so a workflow
+added in a pull request could set `CLA` itself; code owner review of `.github/` covers that. GitHub
+requests the owner's review on every pull request that changes these paths. It blocks a merge only
+under a rule that requires review from code owners, which rulesets provide.
 
 The `CLA` status binds outside contributors. Anyone with write access to the repository is trusted:
 they can push to `cla-signatures`, push branches that run workflows of their own and set statuses.
