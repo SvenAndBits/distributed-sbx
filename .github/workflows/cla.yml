@@ -17,7 +17,8 @@ name: CLA
 # pull_request_target runs with a write token, also for pull requests from
 # forks. The job therefore never checks out or runs code from the pull request:
 # it checks out only .github/cla from the default branch and reads commits and
-# files through the API.
+# files through the API. A public repository runs this trigger only under the
+# Actions policy in .github/actions-policies/cla.json (docs/releasing.md).
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review, edited, closed]

@@ -1,6 +1,6 @@
 # The owner reviews every change under .github/ (the contributor agreement
-# check, the signature files, every workflow, the ruleset and this file), the
-# agreement and the licence
+# check, the signature files, every workflow, the ruleset, the Actions policy
+# and this file), the agreement and the licence
 # (docs/idl/0117-sign-the-contributor-agreement-by-pull-request-with-a-signed-commit.md).
 # A workflow could set the `CLA` status itself, so all of .github/ is covered.
 # No rule covers the rest of the repository.
