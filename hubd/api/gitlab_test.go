@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // Connection management stays in hubd. Real HTTP, TLS and SQLite exercise its

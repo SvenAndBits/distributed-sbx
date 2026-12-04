@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/dockerbuild"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/dockerbuild"
 )
 
 // registryOn is a real distribution API on loopback: it serves the manifests

@@ -10,7 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 const jsonAnnotation = "distributed-json"

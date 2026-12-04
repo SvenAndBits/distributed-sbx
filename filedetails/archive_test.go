@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	"github.com/ulikunitz/xz/lzma"
 )
 

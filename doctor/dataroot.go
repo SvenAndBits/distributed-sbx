@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 const (

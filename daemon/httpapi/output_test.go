@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/oplog"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/oplog"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func outputAPI(t *testing.T) (*httptest.Server, *oplog.Store) {

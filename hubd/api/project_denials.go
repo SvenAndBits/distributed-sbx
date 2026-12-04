@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // A project's denied destinations: what the topics of one repository were

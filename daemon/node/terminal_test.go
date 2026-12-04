@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // topicTerminalNode is a node with one ready sandboxed topic.

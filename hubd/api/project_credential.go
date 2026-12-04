@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/gitlab"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/gitlab"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 func (a *API) probeProjectCredential(ctx context.Context, g github, token string, project store.Project) (Capability, error) {

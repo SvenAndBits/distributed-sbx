@@ -16,12 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/fleetagent"
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
-	sshproof "github.com/SvenAndBits/distributed-sbx/e2e/ssh"
-	"github.com/SvenAndBits/distributed-sbx/fleet"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/fleetagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
+	sshproof "github.com/SvenAndBits/distributed-sbx/v2/e2e/ssh"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 )
 
 const (

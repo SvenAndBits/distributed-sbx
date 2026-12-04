@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/retention"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/retention"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
 )
 
 func TestIsLiveLogNamesTheRuntimesLiveFilesOnly(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Component is one of the things this product installs on a machine.

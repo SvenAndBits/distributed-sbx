@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 func TestGithubOAuthCompletionValidatesFreshlyDuringKnownPause(t *testing.T) {

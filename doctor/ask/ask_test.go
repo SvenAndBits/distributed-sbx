@@ -7,7 +7,7 @@ import (
 
 	"charm.land/huh/v2"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/ask"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/ask"
 )
 
 // How a question is drawn, without drawing it: the field it becomes, the

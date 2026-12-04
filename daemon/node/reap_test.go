@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/builtimage"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/builtimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // reapNode is a sandbox-capable node holding whatever the machine holds, with

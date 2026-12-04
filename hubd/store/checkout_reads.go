@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/lifecycle"
 )
 
 // HoldCheckoutRead records a potential node lease before sending its GET. Lost

@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // The supervisor must launch the shipped command, own only its child, and leave

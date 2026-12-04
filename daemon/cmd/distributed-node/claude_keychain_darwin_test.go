@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/diag"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/diag"
 )
 
 func TestNativeClaudeKeychainCommandProfilesAndSafeOutput(t *testing.T) {
@@ -199,7 +199,7 @@ func TestNativeClaudeKeychainForeignExecutableSharesToolIdentity(t *testing.T) {
 	}
 	source := filepath.Join(t.TempDir(), "foreign.go")
 	program := `package main
-import("encoding/json";"os";"errors";"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials";"github.com/SvenAndBits/distributed-sbx/daemon/diag")
+import("encoding/json";"os";"errors";"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials";"github.com/SvenAndBits/distributed-sbx/v2/daemon/diag")
 func main(){p:=claudecredentials.Profile{Service:os.Args[2],Account:os.Args[3]};_,err:=claudecredentials.NewKeychain(os.Args[1]).ReadNative(p);r:=diag.ClaudeAccess{Context:"offline",Profile:p.Service,Outcome:"unavailable"};var failure *claudecredentials.Error;if errors.As(err,&failure){r.Outcome=string(failure.Kind)};if err==nil{r.Outcome="readable";r.ReadAccess=true};json.NewEncoder(os.Stdout).Encode(r)}`
 	if err := os.WriteFile(source, []byte(program), 0o600); err != nil {
 		t.Fatal(err)

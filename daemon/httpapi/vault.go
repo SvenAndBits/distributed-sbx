@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 // GuestHandler serves the guest API: Vault, Fleet, browser and MCP, each behind

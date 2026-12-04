@@ -9,7 +9,7 @@ import (
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
 )
 
 // guestEnv is the environment the wrapper composes for a terminal on this

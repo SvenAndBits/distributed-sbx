@@ -18,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/hubd/relay"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/relay"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	"golang.org/x/crypto/ssh"
 )
 

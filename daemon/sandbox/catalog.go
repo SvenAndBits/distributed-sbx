@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 //go:embed services.default.yaml

@@ -10,9 +10,9 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/httpapi"
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/httpapi"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // These tests run a real HTTP server, a real WebSocket client and a real

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // TestGuestListenerAllow pins how the guest-reachable endpoint becomes the egress

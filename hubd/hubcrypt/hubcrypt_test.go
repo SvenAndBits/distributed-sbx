@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/hubcrypt"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/hubcrypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
 )
 
 // softwareProvider is the real crypt.SoftwareProvider under a fixed KEK: it

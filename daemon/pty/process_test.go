@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
 )
 
 // These tests drive real processes on real PTYs. Nothing here is mocked: the

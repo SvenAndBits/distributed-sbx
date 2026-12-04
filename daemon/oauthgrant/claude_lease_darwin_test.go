@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
 )
 
 // The barrier delays returning an actual native read, not a replacement payload.

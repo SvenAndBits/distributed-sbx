@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/sandboxtest"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/sandboxtest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The guest wrapper is a child process, and children of the node are handed a

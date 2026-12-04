@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // credentialNotices owns runtime transitions, not a second persistent health

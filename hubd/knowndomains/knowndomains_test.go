@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/knowndomains"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/knowndomains"
 )
 
 const sample = `{

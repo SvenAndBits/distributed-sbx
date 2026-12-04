@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
 )
 
 func TestNodeRequestHelpersPreserveDiagnostics(t *testing.T) {

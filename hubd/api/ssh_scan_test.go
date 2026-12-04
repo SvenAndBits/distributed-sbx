@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
 )
 
 // The scanner itself is tested in sshkeys against a loopback server; loopback

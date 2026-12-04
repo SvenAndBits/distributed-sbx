@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodeserver/locatetest"
-	"github.com/SvenAndBits/distributed-sbx/internal/testexec"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodeserver/locatetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/internal/testexec"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 func writeOpenCodeFixture(t *testing.T, path, content string) {

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // Hub configuration and node preparation use the same platform-independent

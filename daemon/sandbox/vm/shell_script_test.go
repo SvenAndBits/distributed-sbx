@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // The resolution script a guest runs is POSIX and behaves the same under the

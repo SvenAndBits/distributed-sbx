@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
 )
 
 // The hubd process is real, and so are the reverse tunnel and the node API on

@@ -5,10 +5,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/oplog"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/oplog"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // lifecycleTimeline is every lifecycle report a topic's operations tell the

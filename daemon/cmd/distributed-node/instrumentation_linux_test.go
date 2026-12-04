@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The sampler writes, and its sweeper deletes, only under the data root's

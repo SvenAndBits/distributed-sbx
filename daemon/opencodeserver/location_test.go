@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/internal/testexec"
+	"github.com/SvenAndBits/distributed-sbx/v2/internal/testexec"
 )
 
 // An OpenCode query starts in the HOME of the environment it runs with, or in

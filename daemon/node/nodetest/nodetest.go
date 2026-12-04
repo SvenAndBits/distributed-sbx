@@ -13,12 +13,12 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/guestshell"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/guestshell"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // ReadySandbox is a SandboxManager whose every topic has a running VM: argv

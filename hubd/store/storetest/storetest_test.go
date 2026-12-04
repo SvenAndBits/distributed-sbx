@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
 )
 
 func TestOpenGivesEachTestItsOwnDatabase(t *testing.T) {
@@ -188,7 +188,7 @@ func TestHubDatabaseCommandPrintsWhatStartsHubd(t *testing.T) {
 	t.Parallel()
 	hubd := buildHubd(t)
 	dir := t.TempDir()
-	command := exec.CommandContext(t.Context(), "go", "run", "github.com/SvenAndBits/distributed-sbx/hubd/store/storetest/hubdatabase", dir)
+	command := exec.CommandContext(t.Context(), "go", "run", "github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest/hubdatabase", dir)
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	printed, err := command.Output()
@@ -221,7 +221,7 @@ func TestHubDatabaseCommandPrintsWhatStartsHubd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again := exec.CommandContext(t.Context(), "go", "run", "github.com/SvenAndBits/distributed-sbx/hubd/store/storetest/hubdatabase", dir)
+	again := exec.CommandContext(t.Context(), "go", "run", "github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest/hubdatabase", dir)
 	output, err := again.CombinedOutput()
 	if err == nil {
 		t.Fatalf("a second run on the same directory succeeded: %s", output)
@@ -239,7 +239,7 @@ func TestHubDatabaseCommandPrintsWhatStartsHubd(t *testing.T) {
 func buildHubd(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "distributed-hubd")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "github.com/SvenAndBits/distributed-sbx/hubd/cmd/distributed-hubd")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "github.com/SvenAndBits/distributed-sbx/v2/hubd/cmd/distributed-hubd")
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build distributed-hubd: %v\n%s", err, output)
 	}

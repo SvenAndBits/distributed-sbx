@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/projects"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/relayhttp"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/projects"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/relayhttp"
 )
 
 // maxRequestBytes bounds ordinary REST request bodies. Sandbox stamps have

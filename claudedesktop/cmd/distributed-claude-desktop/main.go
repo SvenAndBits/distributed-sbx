@@ -17,8 +17,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/SvenAndBits/distributed-sbx/claudedesktop"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/claudedesktop"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 var version = "dev"

@@ -11,13 +11,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodeserver/locatetest"
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodeserver/locatetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodetest"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/oauthgrant"
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/oauthgrant"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 type grantStartupFixture struct {

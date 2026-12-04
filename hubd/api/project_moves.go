@@ -8,12 +8,12 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/gitlab"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/gitlab"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func (a *API) refreshProjectMoves(ctx context.Context, scopes map[string]bool, listed map[string]CatalogRepository) error {

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/daemon/stats"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/stats"
 )
 
 // The node's own sshd is hidden from the topic's port list under both process

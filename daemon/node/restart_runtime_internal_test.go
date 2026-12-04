@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestRestartEarlyFailureRestoresRuntimeMetadataAndKeepsAttemptSequencing(t *testing.T) {

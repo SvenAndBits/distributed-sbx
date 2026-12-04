@@ -26,9 +26,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
 )
 
 // The gate for the tunnel: plain HTTP, end to end, with nothing of ours at

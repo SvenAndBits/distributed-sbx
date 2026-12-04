@@ -6,7 +6,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
 )
 
 // mediaFileContent serves one bounded range from the pinned descriptor that

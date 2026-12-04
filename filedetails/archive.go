@@ -11,7 +11,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	"github.com/nwaples/rardecode/v2"
 )
 

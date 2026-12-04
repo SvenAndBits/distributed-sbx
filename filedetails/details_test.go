@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	_ "golang.org/x/image/tiff"
 )
 

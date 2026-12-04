@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/internal/testexec"
+	"github.com/SvenAndBits/distributed-sbx/v2/internal/testexec"
 )
 
 // Paths are the answers of the scripted CLI.

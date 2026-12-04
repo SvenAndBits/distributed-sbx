@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/cgroup"
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/cgroup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
 )
 
 func TestPTYChildBornInCgroup(t *testing.T) {

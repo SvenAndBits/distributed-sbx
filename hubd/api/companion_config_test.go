@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
-	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/lifecycle"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestCompanionBuildDriftSurvivesRuntimeRestart(t *testing.T) {

@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 )
 
 // bootRepository reads the identity owned by one accepted or applied boot. A

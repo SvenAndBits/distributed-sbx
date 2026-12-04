@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
 )
 
 // Public snapshots use the hub's 1 MiB metadata budget. This envelope budget

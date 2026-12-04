@@ -7,11 +7,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/gitlab"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/gitlab"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 type catalogConnection struct {

@@ -11,7 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 // startControlTunnel connects both real endpoints. The caller must defer stop

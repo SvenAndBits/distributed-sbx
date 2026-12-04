@@ -6,7 +6,7 @@ import (
 	"io"
 	"runtime"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Installing a node is one command, and it is the same command the hub has.

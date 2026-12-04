@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // HasDockerCacheDeclaration gates optional lifecycle hooks using hub-held facts

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestPreUpgradeRecreateCleanupRedeliveryKeepsAcceptedCustody(t *testing.T) {

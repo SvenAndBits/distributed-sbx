@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 func TestStoreNativeClaudeMarkerRetainsLinuxFileAuthority(t *testing.T) {

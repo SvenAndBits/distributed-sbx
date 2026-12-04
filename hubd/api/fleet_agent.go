@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/fleet"
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 	"golang.org/x/crypto/ssh"
 )
 

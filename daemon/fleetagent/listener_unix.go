@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sshagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sshagent"
 )
 
 // Open is called independently for every accepted client. Close must cancel

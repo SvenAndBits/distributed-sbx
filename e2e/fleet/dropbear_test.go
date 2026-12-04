@@ -17,9 +17,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/fleetagent"
-	"github.com/SvenAndBits/distributed-sbx/fleet"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/fleetagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 )

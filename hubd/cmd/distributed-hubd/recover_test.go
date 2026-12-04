@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // recoverHost is a fake Linux machine for the recover verb: a temporary root for

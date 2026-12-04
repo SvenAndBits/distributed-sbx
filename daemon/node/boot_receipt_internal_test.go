@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestStaleSandboxBootCannotReplaceCurrentRuntimeReceipt(t *testing.T) {

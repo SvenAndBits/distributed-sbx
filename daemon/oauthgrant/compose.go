@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // PrepareOpenCode restores custody or persists a new active-account binding

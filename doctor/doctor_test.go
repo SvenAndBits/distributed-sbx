@@ -14,8 +14,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // A machine built out of a temporary directory.

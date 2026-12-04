@@ -27,7 +27,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sharedir"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sharedir"
 )
 
 const (

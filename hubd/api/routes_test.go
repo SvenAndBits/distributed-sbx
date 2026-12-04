@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
 )
 
 func TestOperatorRoutesBuildMux(t *testing.T) {

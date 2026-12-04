@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
-	"github.com/SvenAndBits/distributed-sbx/vault/gcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault/gcp"
 )
 
 // The guest credential helper's authority: its bearer names the topic, the host

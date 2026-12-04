@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/relayca"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/relayca"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 func TestRelayTLSOnlySignsExistingSandboxTopicsAndNeverServesHubAPI(t *testing.T) {

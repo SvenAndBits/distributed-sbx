@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // GuestFiles is the hub's file browser aimed at a topic's VM, answered from

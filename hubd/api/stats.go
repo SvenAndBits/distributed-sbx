@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
 )
 
 // relayTopicStats streams one topic's live processes, listening ports, cpu and

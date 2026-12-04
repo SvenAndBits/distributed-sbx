@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
 )
 
 // The desktop application's hubs, read out of the profiles.json its main

@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 func TestDetectMovesDoesNotWarnForMissingAccess(t *testing.T) {

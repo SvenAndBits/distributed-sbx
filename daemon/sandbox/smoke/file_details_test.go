@@ -14,11 +14,11 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
-	"github.com/SvenAndBits/distributed-sbx/daemon/httpapi"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/httpapi"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func stepMissingFileDetails(t *testing.T, s *smoke) {

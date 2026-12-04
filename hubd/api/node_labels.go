@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
 )
 
 // What an operator calls a machine, and the picture beside it.

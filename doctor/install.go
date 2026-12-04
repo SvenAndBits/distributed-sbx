@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/wizard"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/wizard"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Installing distributed-sbx on this machine, from the wizard's answers.

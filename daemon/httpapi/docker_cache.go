@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // endCheckoutRead releases a configuration read for an abandoned hub command.

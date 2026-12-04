@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 func TestPreparedStoreKeepsAppliedNetworkState(t *testing.T) {

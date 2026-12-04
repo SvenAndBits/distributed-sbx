@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // Forgetting nodes that are never coming back.

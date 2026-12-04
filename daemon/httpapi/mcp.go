@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
 )
 
 // MCPHandlerTimeout includes the five-minute approval window and tunnel overhead.

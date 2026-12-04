@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
 )
 
 // nativeAccountID matches the native OpenAI plugin's access-token claim order.

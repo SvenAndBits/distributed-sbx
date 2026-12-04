@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 func TestSentinelStoreIsStableUniqueAndPermissionSafe(t *testing.T) {

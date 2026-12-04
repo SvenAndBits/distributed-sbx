@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/projects"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/projects"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // SandboxFile returns only checkout facts. The hub interprets the bytes and

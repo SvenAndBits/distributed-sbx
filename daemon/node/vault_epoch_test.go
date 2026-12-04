@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
-	"github.com/SvenAndBits/distributed-sbx/vault/gcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault/gcp"
 )
 
 func TestVaultCallerCannotUpgradeEpochWhenArchiveRacesMint(t *testing.T) {

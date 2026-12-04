@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/dockerbuild"
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/dockerbuild"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 // manifestCheckDeadline bounds the whole ask, token dance included. A

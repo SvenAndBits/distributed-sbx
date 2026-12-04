@@ -6,8 +6,8 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The log sweeper works only under the data root's log directory, never the

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 // One condition is one pending report however often it recurs while the Hub

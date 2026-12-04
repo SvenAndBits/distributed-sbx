@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
 )
 
 // The file routes are the hub's file browser: one directory, one file, one

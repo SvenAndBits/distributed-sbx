@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 // What the Docker CLI writes to a credential helper's stdin and what an

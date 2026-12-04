@@ -23,8 +23,8 @@ import (
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // fakeManager is a manager over a fresh fake runtime.

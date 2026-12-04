@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestTopicClaudeDesktopIsCreatedAndChanged(t *testing.T) {

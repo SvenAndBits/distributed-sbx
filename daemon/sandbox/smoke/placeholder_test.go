@@ -13,7 +13,7 @@ import (
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
 )
 
 // This credential is test data, registered host-side and never given to the guest.

@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/ask"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/ask"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Machine is what the doctor is allowed to touch.

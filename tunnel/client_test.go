@@ -14,7 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 const testTimeout = 10 * time.Second

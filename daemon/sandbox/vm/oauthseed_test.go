@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/oauthgrant"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/oauthgrant"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // TestALoginCreatedInsideASandboxSeedsItsScopes is the whole point of the

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/oplog"
-	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/oplog"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/lifecycle"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // The relay is a pipe with authentication on both ends and no memory in the

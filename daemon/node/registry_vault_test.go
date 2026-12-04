@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/dockerbuild"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/projectimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/dockerbuild"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/projectimage"
 )
 
 func configuredRegistry(host string) string {

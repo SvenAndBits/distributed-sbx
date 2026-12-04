@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 // Whole-file preview caps are measured in bytes.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/sandboxtest"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/sandboxtest"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // stubMSB writes an executable that records its arguments and its stdin and

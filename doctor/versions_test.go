@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Version skew is a failure here rather than a degradation, because node, hubd

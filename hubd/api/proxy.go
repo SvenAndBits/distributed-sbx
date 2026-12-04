@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
 )
 
 // Passing a request through to a node and its answer back.

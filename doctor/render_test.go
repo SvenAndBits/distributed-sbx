@@ -10,9 +10,9 @@ import (
 
 	"github.com/creack/pty"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/ask"
-	"github.com/SvenAndBits/distributed-sbx/doctor/wizard"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/ask"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/wizard"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 func TestReportStyleHonorsOutputAndColorPreference(t *testing.T) {

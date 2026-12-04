@@ -13,8 +13,8 @@ import (
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 )
 
 // declaredKeyPlaceholder stands in for a project that declared

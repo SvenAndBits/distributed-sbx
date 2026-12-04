@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
 )
 
 // ClaudeKeychain reads and updates Claude Code's native credential item.

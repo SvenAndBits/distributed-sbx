@@ -5,7 +5,7 @@ package vm
 import (
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestReaderPolicyRejectionsReachTopicCallback(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/buildctx"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/buildctx"
 )
 
 // A credential that expires before the build could still be pulling with it

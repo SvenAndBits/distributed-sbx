@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
 )
 
 // A GitHub, in the only two shapes the hub asks about: who a token belongs to,

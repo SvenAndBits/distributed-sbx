@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 func TestDockerCacheReporterRetainsLatestProjectReportAcrossConnection(t *testing.T) {

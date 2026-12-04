@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestControlUsesOnlyTheNarrowNodeFacingRoutes(t *testing.T) {

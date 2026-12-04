@@ -19,7 +19,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
 )
 
 func main() {

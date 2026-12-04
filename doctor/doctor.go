@@ -39,8 +39,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/ask"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/ask"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The two scopes, named here so this file reads without qualifying every use.

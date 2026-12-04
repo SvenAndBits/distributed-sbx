@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // MediaLinkLifetime bounds bearer URLs independently of the minting login.

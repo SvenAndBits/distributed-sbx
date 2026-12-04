@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // An unknown field after the stamp proves decoding passed the old 64 KiB bound

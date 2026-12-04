@@ -18,14 +18,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodetest"
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/oauthgrant"
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/oauthgrant"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 const (

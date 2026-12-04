@@ -1,6 +1,6 @@
 package node_test
 
-import "github.com/SvenAndBits/distributed-sbx/protocol"
+import "github.com/SvenAndBits/distributed-sbx/v2/protocol"
 
 func testProject(namespace string, instance ...string) protocol.ProjectDescriptor {
 	base := "https://github.com"

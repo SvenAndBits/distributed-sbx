@@ -8,7 +8,7 @@ import (
 	"mime"
 	"strconv"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 // ProbeRepository verifies HTTPS repository-read access using Git's authenticated

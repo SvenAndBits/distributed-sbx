@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/storage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/storage"
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 )
 

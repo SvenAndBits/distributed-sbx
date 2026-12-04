@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // What a link publishes about itself, against a hub that is not there.

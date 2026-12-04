@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/builtimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/builtimage"
 )
 
 func index(t *testing.T) *builtimage.Index {

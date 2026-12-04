@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // checkout writes files into a fresh temp directory standing in for the host

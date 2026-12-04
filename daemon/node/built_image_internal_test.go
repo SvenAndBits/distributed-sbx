@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/builtimage"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/projectimage"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/builtimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/projectimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
 )
 
 const (

@@ -15,17 +15,17 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/cgroup"
-	"github.com/SvenAndBits/distributed-sbx/daemon/fleetagent"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/builtimage"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/golden"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/guestshell"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/setup"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/cgroup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/fleetagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/builtimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/golden"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/guestshell"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 )
 
 // sandboxCompiled feeds the capability report: this build carries the SDK, so

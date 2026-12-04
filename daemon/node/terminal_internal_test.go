@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // A topic being cleaned up: `claimCleanupTerminals` takes the preparation

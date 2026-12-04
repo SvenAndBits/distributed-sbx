@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // The stats relay is the output relay's twin: a pipe with authentication on

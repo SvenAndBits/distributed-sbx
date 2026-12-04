@@ -18,12 +18,12 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 const testTimeout = 10 * time.Second

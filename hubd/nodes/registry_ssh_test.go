@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 func TestConnectionReplacementSerializesWithPendingSSHAcknowledgmentCommit(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
 )
 
 // newWaitSystemCommand is the sudo child of fix and update that waits for a

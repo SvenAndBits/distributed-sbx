@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/projects"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/projects"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // gitRepo makes a real repository at dir with origin set to remote, or with no

@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/mcp"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/mcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 func TestMCPApprovalProjectionPreservesOmittedCredentials(t *testing.T) {

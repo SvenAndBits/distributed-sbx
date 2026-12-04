@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 // Project is the hub-local identity. Namespace is display data, not a foreign key.

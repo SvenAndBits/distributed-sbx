@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // ManagedSandboxStorage is the executor's disk custody and VM maintenance surface.

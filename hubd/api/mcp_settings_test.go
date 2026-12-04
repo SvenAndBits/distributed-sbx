@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/mcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/mcp"
 )
 
 type operatorMCPCatalog struct {

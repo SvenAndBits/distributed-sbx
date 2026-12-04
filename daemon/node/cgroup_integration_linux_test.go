@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/cgroup"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/cgroup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
 )
 
 // Run this precompiled executable alone in a delegated systemd scope, not

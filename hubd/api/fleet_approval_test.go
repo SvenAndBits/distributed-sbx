@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	fleetRPC "github.com/SvenAndBits/distributed-sbx/fleet"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	fleetRPC "github.com/SvenAndBits/distributed-sbx/v2/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 func TestFleetAgentTimedPermitStartsAtDecisionAndExpires(t *testing.T) {

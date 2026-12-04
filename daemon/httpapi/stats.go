@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/stats"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/stats"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // statsInterval is how often the stats stream sends a reading.

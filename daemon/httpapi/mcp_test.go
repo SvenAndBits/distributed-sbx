@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
 )
 
 func TestMCPRoutesRejectHostAndRetiredCredentials(t *testing.T) {

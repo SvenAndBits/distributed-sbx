@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodeserver"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodeserver"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // configureOpenCodeGuestConfig writes the guest's transport and plugin

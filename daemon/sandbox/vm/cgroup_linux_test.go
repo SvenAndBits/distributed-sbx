@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/cgroup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/cgroup"
 )
 
 const cgroupMachineHelper = "DISTRIBUTED_VM_CGROUP_TEST_MACHINE"

@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/internal/testdb"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/internal/testdb"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 func TestTemplateCopiesCommittedWALAndIsolatesStores(t *testing.T) {

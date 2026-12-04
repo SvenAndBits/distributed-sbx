@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 // MaxRepositoryURLBytes leaves room for public source metadata in the bounded

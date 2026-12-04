@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func (a *API) projectDescriptor(ctx context.Context, id int64) (protocol.ProjectDescriptor, error) {

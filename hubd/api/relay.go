@@ -6,8 +6,8 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
 )
 
 // relayNodeStream is the whole of what the hub does with a node's stream: it

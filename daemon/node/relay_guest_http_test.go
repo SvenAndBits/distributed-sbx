@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/httpapi"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/httpapi"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
 )
 
 func TestRelayGuestHTTPFollowsRestartedRun(t *testing.T) {

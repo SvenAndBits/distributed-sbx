@@ -9,8 +9,8 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 var errNodeAway = errors.New("that node is not connected to this hub")

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
 )
 
 func TestStartupConfigurationMismatchKeepsTheAcceptedHubOperational(t *testing.T) {

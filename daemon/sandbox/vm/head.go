@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
 )
 
 // The exit codes headCommand answers with, one per way there is nothing

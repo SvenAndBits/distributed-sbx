@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sharedir"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sharedir"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 func TestProcessEnvironmentKeepsRuntimeArtifactsAndDropsCredentials(t *testing.T) {

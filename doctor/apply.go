@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Carrying a plan out.

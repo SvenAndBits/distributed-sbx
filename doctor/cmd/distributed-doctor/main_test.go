@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The command's own contract, as distinct from the checks': what it exits with,

@@ -20,7 +20,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
 )
 
 // output is the JSON object the command prints.

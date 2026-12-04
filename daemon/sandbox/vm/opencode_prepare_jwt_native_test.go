@@ -29,8 +29,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/oauthgrant"
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/oauthgrant"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
 )
 
 const guestNativeFixtureBudget = 30 * time.Second

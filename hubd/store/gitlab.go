@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/gitlab"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/gitlab"
 )
 
 var (

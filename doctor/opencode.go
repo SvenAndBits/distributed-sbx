@@ -13,8 +13,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodeserver"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodeserver"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // openCodeEnvironment is the node's home and the environment the doctor runs

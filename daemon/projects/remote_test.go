@@ -3,7 +3,7 @@ package projects_test
 import (
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/projects"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/projects"
 )
 
 func TestRepoOf(t *testing.T) {

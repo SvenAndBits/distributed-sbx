@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The `update` verb's own contract. The engine is tested against the fixture

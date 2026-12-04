@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
 )
 
 // The picture an operator chose for a project.

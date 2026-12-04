@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/fleetagent"
-	"github.com/SvenAndBits/distributed-sbx/fleet"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/fleetagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 )
 

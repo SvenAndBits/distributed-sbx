@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // relayGuestTLS runs after command pinning, on every delivery. Redelivery may

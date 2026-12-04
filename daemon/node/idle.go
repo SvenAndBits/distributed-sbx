@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // SBX-17's idle stop: a sandboxed topic whose VM runs with nobody in it —

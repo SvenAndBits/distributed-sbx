@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // ParserVersion changes when stored details must be recomputed.

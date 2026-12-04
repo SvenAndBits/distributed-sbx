@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/stats"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/stats"
 )
 
 // sampleGap is how far apart the two snapshots in the rate test are taken.

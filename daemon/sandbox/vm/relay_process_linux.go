@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	"golang.org/x/sys/unix"
 )
 

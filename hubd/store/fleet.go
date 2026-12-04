@@ -13,9 +13,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/SvenAndBits/distributed-sbx/fleet"
-	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/lifecycle"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 	"golang.org/x/crypto/ssh"
 )
 

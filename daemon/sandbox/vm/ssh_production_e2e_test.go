@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/sandboxtest"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	sshproof "github.com/SvenAndBits/distributed-sbx/e2e/ssh"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/sandboxtest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	sshproof "github.com/SvenAndBits/distributed-sbx/v2/e2e/ssh"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 	"golang.org/x/crypto/ssh"
 )
 

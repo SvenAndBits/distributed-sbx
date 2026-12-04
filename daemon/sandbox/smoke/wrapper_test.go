@@ -19,9 +19,9 @@ import (
 	"github.com/charmbracelet/x/vt"
 	creack "github.com/creack/pty"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // The recordings and their golden grids, shared with daemon/pty's fidelity

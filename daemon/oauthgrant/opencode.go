@@ -12,8 +12,8 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // OpenCodeBinding is topic custody metadata, never a token or row snapshot.

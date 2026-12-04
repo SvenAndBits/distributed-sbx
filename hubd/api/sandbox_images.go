@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // Which versions of the default sandbox image a topic may be pinned

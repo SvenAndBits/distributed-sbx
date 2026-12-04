@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 func TestGoldenRegistryTokenUsesProjectRouteAndWithdrawalStatus(t *testing.T) {

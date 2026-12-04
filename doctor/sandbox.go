@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/diag"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandboxcap"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/diag"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandboxcap"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Whether the running node can sandbox a topic, as the node itself reports it.

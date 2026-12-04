@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/sandboxtest"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/sandboxtest"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 func TestSetupWritesTheConfigurationAndTurnsTheUnitOn(t *testing.T) {

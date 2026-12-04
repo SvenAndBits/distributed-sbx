@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/lifecycle"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestSandboxStorageOperatorAPI(t *testing.T) {

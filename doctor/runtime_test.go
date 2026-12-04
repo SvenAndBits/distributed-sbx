@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/diag"
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandboxcap"
-	"github.com/SvenAndBits/distributed-sbx/doctor"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/diag"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandboxcap"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The runtime checks, against a real socket.

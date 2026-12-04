@@ -29,8 +29,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
-	vaultexec "github.com/SvenAndBits/distributed-sbx/vault/exec"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
+	vaultexec "github.com/SvenAndBits/distributed-sbx/v2/vault/exec"
 )
 
 // Set by the same release linker flags as the guest layer's other binaries.

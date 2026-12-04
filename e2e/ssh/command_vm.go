@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	"github.com/coder/websocket"
 )
 

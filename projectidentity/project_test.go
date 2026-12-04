@@ -3,7 +3,7 @@ package projectidentity_test
 import (
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 func TestCanonicalInstance(t *testing.T) {

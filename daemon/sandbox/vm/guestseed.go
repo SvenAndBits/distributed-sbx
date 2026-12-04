@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // seedGuest is what seeding a JSON document needs of a running guest. The

@@ -8,7 +8,7 @@ import (
 	// The driver store.Open uses, registered under "sqlite".
 	_ "modernc.org/sqlite"
 
-	_ "github.com/SvenAndBits/distributed-sbx/hubd/internal/testdb"
+	_ "github.com/SvenAndBits/distributed-sbx/v2/hubd/internal/testdb"
 )
 
 func TestConnectionsCommitWithoutWaitingForTheDisk(t *testing.T) {

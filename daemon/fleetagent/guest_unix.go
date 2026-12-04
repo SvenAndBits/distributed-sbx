@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sshagent"
-	"github.com/SvenAndBits/distributed-sbx/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sshagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
 	"golang.org/x/sys/unix"
 )
 

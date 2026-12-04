@@ -14,8 +14,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // ErrInvalid reports a repository name this package will not act on.

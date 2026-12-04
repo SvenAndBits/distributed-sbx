@@ -35,9 +35,9 @@ import (
 
 	_ "modernc.org/sqlite" // the driver, registered as "sqlite"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 // ErrSecretsUnavailable is returned by every path that would read or write a

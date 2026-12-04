@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 func nativeDatabase(t *testing.T) string {

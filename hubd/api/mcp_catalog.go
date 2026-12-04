@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/mcp"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/mcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // mcpCatalog binds the operator's approved tool inventory to the same request

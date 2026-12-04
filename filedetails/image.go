@@ -10,7 +10,7 @@ import (
 	"image/png"
 	"io"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/webp"
 )

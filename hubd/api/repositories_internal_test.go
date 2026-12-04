@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/gitlab"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/storetest"
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/gitlab"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/storetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 func catalogAPI(t *testing.T) *API {

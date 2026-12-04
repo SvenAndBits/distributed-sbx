@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
 )
 
 // The TPM seal and unseal themselves need a TPM and are validated on a machine

@@ -17,9 +17,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/ask"
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
-	"github.com/SvenAndBits/distributed-sbx/hubd/relay"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/ask"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/relay"
 )
 
 // Piece is one thing the wizard can install.

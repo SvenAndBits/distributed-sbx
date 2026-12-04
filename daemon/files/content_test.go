@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
 )
 
 func TestContentReadAcceptsCapAndPropagatesFailure(t *testing.T) {

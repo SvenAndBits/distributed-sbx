@@ -9,7 +9,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
 )
 
 // The attach socket, end to end: a real browser socket to a real hub to a real

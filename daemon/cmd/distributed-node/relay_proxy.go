@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/daemon/stats"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/stats"
 	"github.com/spf13/cobra"
 )
 

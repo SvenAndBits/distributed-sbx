@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func ArmGuestRelay(ctx context.Context, shell RelayTrustShell, config RelayProxyConfig) (protocol.RelayProxyStatus, error) {

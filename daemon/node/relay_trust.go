@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func (n *Node) installGuestRelayTrust(ctx context.Context, topicID string, preparation *sandboxPrep, cfg *sandbox.Config, report vm.ProgressFunc) error {

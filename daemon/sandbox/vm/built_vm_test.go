@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/builtimage"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/dockerbuild"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/projectimage"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/sandboxtest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/builtimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/dockerbuild"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/projectimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/sandboxtest"
 )
 
 // A project image outlives the topic that built it. Against the real runtime

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/storage"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/storage"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // CleanupDockerStorage deletes exact listed logical identities at or below the

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/mcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/mcp"
 )
 
 func catalogTool(t *testing.T, name string) mcp.Tool {

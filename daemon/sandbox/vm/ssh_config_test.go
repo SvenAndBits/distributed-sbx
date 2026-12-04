@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
 	"golang.org/x/crypto/ssh"
 )
 

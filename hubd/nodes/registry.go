@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 // Connected is a node the hub can reach right now, and how.

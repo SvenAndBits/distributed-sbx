@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // Re-read local credential authority before sending and after receiving. A late

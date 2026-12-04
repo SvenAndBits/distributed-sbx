@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // stepTopicTerminal opens, attaches to and closes a terminal on the reconciled

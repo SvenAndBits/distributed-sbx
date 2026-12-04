@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/dockerbuild"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/projectimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/dockerbuild"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/projectimage"
 )
 
 // The preflight's build dimension, on the builder the node actually ships.

@@ -6,7 +6,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // isoBox ranges exclude the box header. Unknown boxes, including mdat, are

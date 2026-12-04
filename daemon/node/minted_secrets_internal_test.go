@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/vault"
-	"github.com/SvenAndBits/distributed-sbx/vault/gcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault/gcp"
 )
 
 // restoredWriter records what a sweep wrote to a reattached VM, and answers

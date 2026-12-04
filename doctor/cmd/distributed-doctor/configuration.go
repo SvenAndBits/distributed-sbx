@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/SvenAndBits/distributed-sbx/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
 	"github.com/spf13/cobra"
 )
 

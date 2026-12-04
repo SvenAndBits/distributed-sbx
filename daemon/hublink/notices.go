@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 // NoticeReporter retains the latest report per notice — its scope and key —

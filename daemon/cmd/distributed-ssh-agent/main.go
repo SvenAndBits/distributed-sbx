@@ -11,7 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sshagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sshagent"
 )
 
 func main() {

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // OpenCodeSeed is a sentinel-only payload for the guest node. The installed

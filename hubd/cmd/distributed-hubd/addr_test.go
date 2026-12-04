@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
 )
 
 // packagedPort are the copies an operator receives, and the exact lines each

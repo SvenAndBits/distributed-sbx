@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SvenAndBits/distributed-sbx/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
 )
 
 // Publish writes an immutable public generation. The caller returns its path

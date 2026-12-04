@@ -40,8 +40,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // SocketName is the socket's filename. It sits beside the credential, because

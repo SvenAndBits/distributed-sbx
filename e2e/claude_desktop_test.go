@@ -19,11 +19,11 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/claudedesktop"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node/nodetest"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/claudedesktop"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node/nodetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // distributed-claude-desktop end to end: the built helper logs in to hubd's

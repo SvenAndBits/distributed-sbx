@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
 )
 
 // The allowlist is the only thing standing between a page the operator did not

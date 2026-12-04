@@ -19,13 +19,13 @@ import (
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/cgroup"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/builtimage"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/golden"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/instrument"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/storage"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/cgroup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/builtimage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/golden"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/instrument"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/storage"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // Manager owns the microVMs a node runs its topics in. One VM per topic, named

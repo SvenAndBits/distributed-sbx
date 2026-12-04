@@ -5,7 +5,7 @@ package oauthgrant
 import (
 	"errors"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
 )
 
 const providerNativeAvailable = false

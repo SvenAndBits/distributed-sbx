@@ -3,7 +3,7 @@ package vm
 import (
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // ResolveShellScript is the POSIX script a terminal open runs in the guest to

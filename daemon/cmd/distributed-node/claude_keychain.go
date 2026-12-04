@@ -7,8 +7,8 @@ import (
 	"os"
 	"os/user"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/diag"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/diag"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )

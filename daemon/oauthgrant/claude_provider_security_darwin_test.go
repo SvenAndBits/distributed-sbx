@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
 )
 
 // Evaluation only: all item data passes through the same Apple tool identity

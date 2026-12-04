@@ -25,9 +25,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/buildctx"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/dockerbuild"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/buildctx"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/dockerbuild"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // One builder per run, like dockerbuild's own suite and for its reasons:

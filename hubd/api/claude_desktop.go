@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
 )
 
 // topicClaudeDesktop is the answer to GET /api/topics/{topicId}/claude-desktop.

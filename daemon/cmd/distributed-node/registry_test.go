@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 	"github.com/coder/websocket"
 )
 

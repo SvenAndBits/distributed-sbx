@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 func TestVaultControlCarriesTopicAndGrantNotSourceAuthority(t *testing.T) {

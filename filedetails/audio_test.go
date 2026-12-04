@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func audioFixture(t *testing.T, name string) []byte {

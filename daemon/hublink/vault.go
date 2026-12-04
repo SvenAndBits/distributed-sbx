@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
-	"github.com/SvenAndBits/distributed-sbx/vault/gcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault/gcp"
 )
 
 // VaultProfiles asks for approved metadata over the owning node's tunnel.

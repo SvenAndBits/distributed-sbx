@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/stats"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/stats"
 )
 
 // TestTheStatsVerbPrintsOneSnapshot is the guest's entry point, exercised the

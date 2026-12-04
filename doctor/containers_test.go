@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
 )
 
 // Containers on this machine's Docker, against recorded `docker` answers.

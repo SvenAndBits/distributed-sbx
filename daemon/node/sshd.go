@@ -7,8 +7,8 @@ import (
 	"net"
 	"sync"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // The node side of a topic's guest sshd (ADR 0060, IDL 0108, IDL 0109): hubd

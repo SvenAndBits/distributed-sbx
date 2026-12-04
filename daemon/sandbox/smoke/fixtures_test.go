@@ -18,7 +18,7 @@ import (
 
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
 )
 
 // cloneToken is the credential the git server demands. Every assertion about

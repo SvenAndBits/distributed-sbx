@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node/nodetest"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node/nodetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestFileDetailsParsesAnImage(t *testing.T) {

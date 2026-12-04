@@ -35,7 +35,7 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
 )
 
 func grantKeychainFixture(path string, create bool) error {

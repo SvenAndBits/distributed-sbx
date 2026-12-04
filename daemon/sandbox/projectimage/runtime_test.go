@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/imageload"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/imageload"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 func TestABuildLandsInTheRuntimeCache(t *testing.T) {

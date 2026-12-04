@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // testCatalog adds the sample's sentry service to an isolated shipped catalog.

@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/httpapi"
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
-	"github.com/SvenAndBits/distributed-sbx/vault"
-	"github.com/SvenAndBits/distributed-sbx/vault/gcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/httpapi"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault/gcp"
 )
 
 // Real guest HTTP and tunnel control prove bearer routing without a VM; T10

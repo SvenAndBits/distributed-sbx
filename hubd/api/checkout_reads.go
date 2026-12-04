@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/nodes"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/nodes"
 )
 
 func (a *API) sendCheckoutReadRelease(ctx context.Context, node nodes.Connected, operation string) {

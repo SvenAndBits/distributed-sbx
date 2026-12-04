@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // The logged-in operator, two ways: a cookie for browsers, a bearer token for

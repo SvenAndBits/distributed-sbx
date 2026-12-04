@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sshagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sshagent"
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 )
 

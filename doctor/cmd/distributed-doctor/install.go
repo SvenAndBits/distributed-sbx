@@ -11,9 +11,9 @@ import (
 	"charm.land/huh/v2"
 	"github.com/spf13/cobra"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
-	"github.com/SvenAndBits/distributed-sbx/doctor/ask"
-	"github.com/SvenAndBits/distributed-sbx/doctor/wizard"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/ask"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/wizard"
 )
 
 // The install wizard's front end: the wizard's steps and the review drawn as

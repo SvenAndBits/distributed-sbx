@@ -17,7 +17,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // ready is UseRuntime then UseGuestImage, run once per process: the runtime

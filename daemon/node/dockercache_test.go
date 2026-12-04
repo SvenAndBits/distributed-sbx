@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/projects"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/golden"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/storage"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/projects"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/golden"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/storage"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 type cacheDriver struct {

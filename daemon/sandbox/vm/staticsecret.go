@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 // StaticSecret is one of the project's own values — a name in `secrets.allow`,

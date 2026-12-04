@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/golden"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/storage"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/golden"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/storage"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // GoldenBuildRequest contains resolved inputs and durable VM ownership. Drivers

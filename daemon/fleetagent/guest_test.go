@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
 )
 
 func TestGuestIndependentMachineSockets(t *testing.T) {

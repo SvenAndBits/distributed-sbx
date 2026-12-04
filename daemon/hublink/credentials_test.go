@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
 )
 
 // The credential file is the node's identity: the enrollment token that minted

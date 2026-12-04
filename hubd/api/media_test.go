@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/httpapi"
-	execution "github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node/nodetest"
-	"github.com/SvenAndBits/distributed-sbx/hubd/api"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/httpapi"
+	execution "github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node/nodetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/api"
 )
 
 func mintMedia(t *testing.T, h *hub, request api.MediaLinkRequest) api.MediaLinkResponse {

@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
 )
 
 // The projects an operator marked to keep at hand.

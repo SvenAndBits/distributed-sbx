@@ -6,7 +6,7 @@ import (
 	"io"
 	"sync"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
 )
 
 // GuestReadBlockSize amortizes parsers' small header reads into bounded guest

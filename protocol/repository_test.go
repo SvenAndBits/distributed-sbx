@@ -3,9 +3,9 @@ package protocol_test
 import (
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestGitLabRepositorySourceBindsDeploymentAndExactNamespace(t *testing.T) {

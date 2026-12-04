@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/lifecycle"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func pinTestRelay(t *testing.T, s *Store, topic, op string, authority *protocol.RelayAuthority, leases []protocol.RelayLeaseDeclaration) (RelayArmed, error) {

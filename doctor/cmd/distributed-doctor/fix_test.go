@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
 )
 
 // The `fix` verb's own contract, on the real machine.

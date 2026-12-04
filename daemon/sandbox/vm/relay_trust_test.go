@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/relayca"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/relayca"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func relayMaterial(t *testing.T) *protocol.RelayGuestTLS {

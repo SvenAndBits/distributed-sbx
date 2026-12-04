@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/instrument"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/instrument"
 )
 
 // Whether the kernel accounts per-task block I/O delay, which sandbox

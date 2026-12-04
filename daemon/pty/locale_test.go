@@ -4,7 +4,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
 )
 
 func TestUTF8Locale(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/lifecycle"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/sshkeys"
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/lifecycle"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/sshkeys"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 func TestAdhocSandboxLifecycleReadinessFleetAndCleanup(t *testing.T) {

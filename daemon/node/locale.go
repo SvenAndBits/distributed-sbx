@@ -3,7 +3,7 @@ package node
 import (
 	goruntime "runtime"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
 )
 
 // terminalLocale runs after project overrides, on the environment owned by this

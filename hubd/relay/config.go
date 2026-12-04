@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/relayca"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/relayca"
 )
 
 // DefaultScheme is the relay's scheme when nothing names one.

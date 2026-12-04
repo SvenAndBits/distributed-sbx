@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 const managedMetadataLabel = "distributed.storage.v1"

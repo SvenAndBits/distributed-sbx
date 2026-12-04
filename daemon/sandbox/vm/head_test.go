@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
 )
 
 // The head command is run here the way the guest would run it: a POSIX shell,

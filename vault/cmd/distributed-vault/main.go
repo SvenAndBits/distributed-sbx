@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"text/tabwriter"
 
-	vaultexec "github.com/SvenAndBits/distributed-sbx/vault/exec"
+	vaultexec "github.com/SvenAndBits/distributed-sbx/v2/vault/exec"
 	"github.com/spf13/cobra"
 )
 

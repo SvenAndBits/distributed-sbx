@@ -24,10 +24,10 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/buildctx"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/dockerbuild"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/imageload"
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/buildctx"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/dockerbuild"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/imageload"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 // Request is one build: which project it belongs to, which checkout, which

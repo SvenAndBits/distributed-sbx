@@ -12,8 +12,8 @@ import (
 
 	_ "modernc.org/sqlite" // the driver, registered as "sqlite", as hubd/store does
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The hub's database is the one thing on any of these machines that cannot be

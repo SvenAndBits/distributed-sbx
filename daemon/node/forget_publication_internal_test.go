@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestForgetFencesTerminalPublication(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"net"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sshagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sshagent"
 )
 
 // SSHAgentConfig contains public launch parameters only. User must be the actual

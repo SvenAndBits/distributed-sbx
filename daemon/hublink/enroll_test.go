@@ -8,7 +8,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
 )
 
 // Enrollment is the handshake without the daemon: no port bound, no tunnel

@@ -16,7 +16,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
 	"github.com/spf13/cobra"
 )
 

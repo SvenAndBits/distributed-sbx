@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 )
 

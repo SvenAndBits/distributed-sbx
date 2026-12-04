@@ -16,7 +16,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sharedir"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sharedir"
 )
 
 // This process-boundary proof checks the native API's composed provider config,

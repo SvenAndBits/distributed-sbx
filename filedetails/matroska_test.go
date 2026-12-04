@@ -11,7 +11,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // These fixtures contain real encoded frames and audio, generated with FFmpeg:

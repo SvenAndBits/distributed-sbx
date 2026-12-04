@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // Carrying a Homebrew daemon's settings into its environment file.

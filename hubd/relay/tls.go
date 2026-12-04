@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/relayca"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/relayca"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
 )
 
 // Bound private leaf material even when topics churn faster than lifecycle cleanup.

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // This tests node composition, not runtime isolation; the real-VM smoke is the

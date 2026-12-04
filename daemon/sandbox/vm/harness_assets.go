@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sharedir"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sharedir"
 )
 
 // Leave room below Linux MAX_ARG_STRLEN for the shell script around each chunk.

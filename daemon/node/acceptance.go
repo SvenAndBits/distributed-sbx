@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // AcceptanceStore is the node's durable memory of lifecycle commands: which

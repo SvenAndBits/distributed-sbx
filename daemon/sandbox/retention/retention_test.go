@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/retention"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/retention"
 )
 
 // now is the sweep's clock; files are aged relative to it with os.Chtimes.

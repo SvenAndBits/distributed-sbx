@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/internal/mcpstdio"
+	"github.com/SvenAndBits/distributed-sbx/v2/internal/mcpstdio"
 )
 
 const (

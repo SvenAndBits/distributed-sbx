@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 type NetworkSilenceMatch struct {

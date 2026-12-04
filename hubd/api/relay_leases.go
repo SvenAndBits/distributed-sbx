@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
-	apprelay "github.com/SvenAndBits/distributed-sbx/hubd/relay"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
+	apprelay "github.com/SvenAndBits/distributed-sbx/v2/hubd/relay"
 )
 
 type openRelayLeaseRequest struct {

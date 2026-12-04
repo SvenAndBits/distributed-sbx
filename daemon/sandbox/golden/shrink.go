@@ -8,7 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/storage"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/storage"
 )
 
 // ShrinkAndInstall checks and shrinks an offline builder disk, then publishes it

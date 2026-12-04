@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/diag"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/diag"
 )
 
 // Run this test binary directly from a logged-in desktop terminal, not through

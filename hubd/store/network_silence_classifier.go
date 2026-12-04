@@ -3,7 +3,7 @@ package store
 import (
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 type silenceRule struct {

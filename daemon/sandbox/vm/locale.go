@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
 )
 
 // guestTerminalLocale uses the same base-plus-exec environment as the runtime.

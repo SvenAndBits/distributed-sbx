@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/stats"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/stats"
 )
 
 // dockerProxyHelper is the environment variable that turns this test binary

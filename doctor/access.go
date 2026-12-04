@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // nodeUser is the account the node runs as in this scope: the package's own

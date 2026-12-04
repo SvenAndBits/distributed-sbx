@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestBrowserRequestsKeepFirstAttributionAndHandledReplay(t *testing.T) {

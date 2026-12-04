@@ -5,7 +5,7 @@ package main
 import (
 	"io"
 
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // bootstrapHubEncryption off darwin does nothing at setup time. The macOS build

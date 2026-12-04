@@ -8,7 +8,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
 )
 
 // The hub was reset, and this node still holds the credential the old one

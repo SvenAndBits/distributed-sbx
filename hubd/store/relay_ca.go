@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/relayca"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/relayca"
 )
 
 // RelayAuthorities initializes both roots in one transaction, or loads the

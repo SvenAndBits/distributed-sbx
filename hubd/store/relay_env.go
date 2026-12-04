@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // GuestRelayEnv is generated from the last successful boot, never current

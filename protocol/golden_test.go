@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // goldenDir holds canonical JSON encodings of every protocol type. The Go side

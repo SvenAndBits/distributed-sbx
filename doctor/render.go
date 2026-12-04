@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/wizard"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/wizard"
 )
 
 // Rendering a report for somebody reading a terminal.

@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // ProjectCloneSecrets binds sandbox cloning to the lifecycle command's selected

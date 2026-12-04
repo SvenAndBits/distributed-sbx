@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/pty"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	sshproof "github.com/SvenAndBits/distributed-sbx/e2e/ssh"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/pty"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	sshproof "github.com/SvenAndBits/distributed-sbx/v2/e2e/ssh"
 )
 
 const mcpSmokePollInterval = 25 * time.Millisecond

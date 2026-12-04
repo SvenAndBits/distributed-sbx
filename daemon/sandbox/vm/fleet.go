@@ -3,7 +3,7 @@ package vm
 import (
 	"context"
 
-	"github.com/SvenAndBits/distributed-sbx/fleet"
+	"github.com/SvenAndBits/distributed-sbx/v2/fleet"
 )
 
 const (

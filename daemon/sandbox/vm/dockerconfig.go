@@ -1,6 +1,6 @@
 package vm
 
-import "github.com/SvenAndBits/distributed-sbx/vault"
+import "github.com/SvenAndBits/distributed-sbx/v2/vault"
 
 // The guest Docker CLI's own configuration, for the registries the operator
 // approved this topic's guest to pull from.

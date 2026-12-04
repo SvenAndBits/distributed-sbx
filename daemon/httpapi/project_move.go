@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // moveProject is the hub's half of a repository GitHub moved reaching this

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/tunnel"
+	"github.com/SvenAndBits/distributed-sbx/v2/tunnel"
 )
 
 func TestAFrameSurvivesARoundTrip(t *testing.T) {

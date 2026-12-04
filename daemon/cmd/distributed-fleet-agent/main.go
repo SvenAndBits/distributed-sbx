@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/fleetagent"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/fleetagent"
 )
 
 func main() {

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodetest"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 func TestOpenCodeGuestNativePluginDeclarationsSurviveGrantRefresh(t *testing.T) {

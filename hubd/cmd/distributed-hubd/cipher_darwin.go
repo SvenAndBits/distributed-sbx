@@ -3,8 +3,8 @@
 package main
 
 import (
-	"github.com/SvenAndBits/distributed-sbx/hubd/hubcrypt"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/hubcrypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
 )
 
 // resolveCipher on macOS prefers an explicit plaintext DEK file if one was

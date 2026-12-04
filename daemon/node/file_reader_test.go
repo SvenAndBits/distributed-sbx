@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
 )
 
 // diskGuestRanges exercises the cache with real file offsets and metadata.

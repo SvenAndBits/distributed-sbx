@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/vault/gcp"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault/gcp"
 )
 
 // nodeAPI is the guest-facing vault listener's registry route, on a real

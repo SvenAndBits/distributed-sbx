@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/storage"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/storage"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // preparedObservation describes verified, still-detached Docker disks. Docker

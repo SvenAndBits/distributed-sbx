@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/instrument"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/instrument"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // assertSandboxInstrumented proves the real node instrumented a real VM's

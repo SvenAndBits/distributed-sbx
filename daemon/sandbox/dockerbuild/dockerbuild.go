@@ -33,7 +33,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/SvenAndBits/distributed-sbx/vault"
+	"github.com/SvenAndBits/distributed-sbx/v2/vault"
 )
 
 // BuildDeadline bounds one build: 20 minutes, however cold the cache.

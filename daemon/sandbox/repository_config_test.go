@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/buildctx"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/buildctx"
 )
 
 func TestRepositorySandboxConfig(t *testing.T) {

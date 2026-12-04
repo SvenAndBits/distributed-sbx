@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/buildctx"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/buildctx"
 )
 
 // builder is the suite's own named builder, so a developer's personal buildx

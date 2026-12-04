@@ -25,7 +25,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/projects"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/projects"
 )
 
 // theRepository is what gets fetched. This one, because CI already has a token

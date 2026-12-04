@@ -3,7 +3,7 @@ package files
 import (
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // GitStatusArgs is the one git invocation a listing makes; the guest file

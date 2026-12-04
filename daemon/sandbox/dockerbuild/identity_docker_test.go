@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/buildctx"
-	"github.com/SvenAndBits/distributed-sbx/projectidentity"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/buildctx"
+	"github.com/SvenAndBits/distributed-sbx/v2/projectidentity"
 )
 
 func TestProjectRenameLeavesFormerBuilderForManualCleanup(t *testing.T) {

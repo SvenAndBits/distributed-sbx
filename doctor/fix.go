@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/ask"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/ask"
 )
 
 // Applying repairs.

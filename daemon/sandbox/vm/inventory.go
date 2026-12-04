@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // TopicResources is everything on this machine that belongs to one topic: the

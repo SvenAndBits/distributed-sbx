@@ -18,8 +18,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // The namespace a topic occupies on the machine, derived from the topic id and

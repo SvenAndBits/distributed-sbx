@@ -9,9 +9,9 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/hubcrypt"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/hubcrypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // bootstrapEncryption on macOS does nothing. It is the systemd-and-TPM half of

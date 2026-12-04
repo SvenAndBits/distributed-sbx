@@ -3,7 +3,7 @@ package vm
 import (
 	"strings"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox"
 )
 
 // BuiltImageRef is the reference a project-built image is loaded under and

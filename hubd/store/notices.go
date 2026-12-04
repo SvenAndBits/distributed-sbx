@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // What a node wants the operator told about, durably. A notice is a condition

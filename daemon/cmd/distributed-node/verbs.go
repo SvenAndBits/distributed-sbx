@@ -12,12 +12,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/claudecredentials"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandbox/vm"
-	"github.com/SvenAndBits/distributed-sbx/daemon/sandboxcap"
-	"github.com/SvenAndBits/distributed-sbx/daemon/stats"
-	"github.com/SvenAndBits/distributed-sbx/logging"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/claudecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandbox/vm"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/sandboxcap"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/stats"
+	"github.com/SvenAndBits/distributed-sbx/v2/logging"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // sandboxProbe is the capability question, asked the way the serving daemon

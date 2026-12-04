@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/diag"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/diag"
 )
 
 // The diagnostic socket, from the assembled daemon.

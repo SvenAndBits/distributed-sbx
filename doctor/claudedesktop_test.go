@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
 )
 
 // The Claude Desktop helper, as the doctor finds and checks it on a Mac.

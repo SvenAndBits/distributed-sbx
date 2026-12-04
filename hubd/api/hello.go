@@ -4,7 +4,7 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/auth"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/auth"
 )
 
 // Saying what this is, to whoever is already on this machine.

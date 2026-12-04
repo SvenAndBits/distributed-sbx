@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 func TestGitLabLifecycleMaintenanceAcceptsHubCommandWithoutSource(t *testing.T) {

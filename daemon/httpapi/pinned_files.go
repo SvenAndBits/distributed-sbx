@@ -3,7 +3,7 @@ package httpapi
 import (
 	"context"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/files"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/files"
 )
 
 // pinnedFileCleanup lets success paths close before sending headers while the

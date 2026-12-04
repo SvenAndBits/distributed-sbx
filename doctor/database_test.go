@@ -10,9 +10,9 @@ import (
 
 	_ "modernc.org/sqlite" // the driver, registered as "sqlite"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor"
-	"github.com/SvenAndBits/distributed-sbx/hubd/store"
-	"github.com/SvenAndBits/distributed-sbx/setup"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store"
+	"github.com/SvenAndBits/distributed-sbx/v2/setup"
 )
 
 // hub is a hub installed in one scope with that scope turned on, keeping its

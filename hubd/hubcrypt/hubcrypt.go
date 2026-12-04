@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/SvenAndBits/distributed-sbx/hubd/store/crypt"
+	"github.com/SvenAndBits/distributed-sbx/v2/hubd/store/crypt"
 )
 
 // The hub's encryption-at-rest bootstrap, one step above the crypto. It is the

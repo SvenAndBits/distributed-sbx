@@ -3,7 +3,7 @@ package filedetails
 import (
 	"fmt"
 
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // elementaryStream follows the fixed ES -> decoder config -> decoder specific

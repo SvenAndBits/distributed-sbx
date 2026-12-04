@@ -12,11 +12,11 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/httpapi"
-	"github.com/SvenAndBits/distributed-sbx/daemon/hublink"
-	execution "github.com/SvenAndBits/distributed-sbx/daemon/node"
-	"github.com/SvenAndBits/distributed-sbx/daemon/node/nodetest"
-	"github.com/SvenAndBits/distributed-sbx/protocol"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/httpapi"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/hublink"
+	execution "github.com/SvenAndBits/distributed-sbx/v2/daemon/node"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/node/nodetest"
+	"github.com/SvenAndBits/distributed-sbx/v2/protocol"
 )
 
 // topicNode enrolls a node with the hub at hub and gives it one topic whose

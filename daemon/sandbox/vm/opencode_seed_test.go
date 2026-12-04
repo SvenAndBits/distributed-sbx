@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/daemon/opencodecredentials"
+	"github.com/SvenAndBits/distributed-sbx/v2/daemon/opencodecredentials"
 )
 
 func TestOpenCodeGuestReseedSelectsStableRowAndPreservesOtherIntegrations(t *testing.T) {

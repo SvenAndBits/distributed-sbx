@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SvenAndBits/distributed-sbx/doctor/wizard"
+	"github.com/SvenAndBits/distributed-sbx/v2/doctor/wizard"
 )
 
 // The questions, their order and what they accept, with no terminal in sight.
