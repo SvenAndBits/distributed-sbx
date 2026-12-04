@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/SvenAndBits/distributed-sbx/doctor"
@@ -72,6 +74,125 @@ type fixture struct {
 
 	// operator is who runs the doctor and the user node; empty is "op".
 	operator string
+
+	// github is the loopback server that stands where GitHub does.
+	github *github
+}
+
+// github is a loopback HTTP server laid out as GitHub is for the doctor: the
+// REST API's description of a release under `/api/v3`, and a release's files
+// under `/<owner>/<repository>/releases/download/<tag>/`. A path nothing
+// arranged is answered 404, as GitHub answers for a release that is not there.
+type github struct {
+	url string
+
+	mu sync.Mutex
+	// releases is the description of each release by tag; "" is the latest.
+	releases map[string]string
+	// refusals is the status and body a release is refused with, by tag.
+	refusals map[string]refusal
+	// published is the directory each release's files are served from, by tag.
+	published map[string]string
+	// requested is every path asked for, in order.
+	requested []string
+}
+
+// refusal is an answer that is not 200.
+type refusal struct {
+	status int
+	body   string
+}
+
+const (
+	releaseAPIPath = "/api/v3/repos/SvenAndBits/distributed-sbx/releases/"
+	downloadPath   = "/SvenAndBits/distributed-sbx/releases/download/"
+)
+
+func newGitHub(t *testing.T) *github {
+	t.Helper()
+
+	g := &github{releases: map[string]string{}, refusals: map[string]refusal{}, published: map[string]string{}}
+	server := httptest.NewServer(http.HandlerFunc(g.serve))
+	t.Cleanup(server.Close)
+	g.url = server.URL
+
+	return g
+}
+
+func (g *github) serve(w http.ResponseWriter, r *http.Request) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.requested = append(g.requested, r.URL.Path)
+
+	if rest, ok := strings.CutPrefix(r.URL.Path, releaseAPIPath); ok {
+		tag := ""
+		if rest != "latest" {
+			tag = strings.TrimPrefix(rest, "tags/")
+		}
+		if refused, ok := g.refusals[tag]; ok {
+			w.WriteHeader(refused.status)
+			_, _ = io.WriteString(w, refused.body)
+
+			return
+		}
+		if said, ok := g.releases[tag]; ok {
+			_, _ = io.WriteString(w, said)
+
+			return
+		}
+	}
+
+	if rest, ok := strings.CutPrefix(r.URL.Path, downloadPath); ok {
+		tag, name, _ := strings.Cut(rest, "/")
+		if dir, ok := g.published[tag]; ok && name == filepath.Base(name) {
+			http.ServeFile(w, r, filepath.Join(dir, name))
+
+			return
+		}
+	}
+
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = io.WriteString(w, `{"message":"Not Found"}`)
+}
+
+// releaseSays arranges GitHub's description of a release; tag "" is the latest.
+func (f *fixture) releaseSays(tag, said string) {
+	f.github.mu.Lock()
+	defer f.github.mu.Unlock()
+
+	f.github.releases[tag] = said
+}
+
+// releaseRefused arranges for GitHub to refuse the question about a release.
+func (f *fixture) releaseRefused(tag string, status int, body string) {
+	f.github.mu.Lock()
+	defer f.github.mu.Unlock()
+
+	f.github.refusals[tag] = refusal{status: status, body: body}
+}
+
+// publishes serves a directory as the files of a release.
+func (f *fixture) publishes(tag, dir string) {
+	f.github.mu.Lock()
+	defer f.github.mu.Unlock()
+
+	f.github.published[tag] = dir
+}
+
+// requested is every path GitHub was asked for, in order.
+func (f *fixture) requested() []string {
+	f.github.mu.Lock()
+	defer f.github.mu.Unlock()
+
+	return slices.Clone(f.github.requested)
+}
+
+// downloaded is whether any file of a release was asked for.
+func (f *fixture) downloaded() bool {
+	return slices.ContainsFunc(f.requested(), func(path string) bool {
+		return strings.HasPrefix(path, downloadPath)
+	})
 }
 
 // tpm is the machine's TPM2 as setup asks about it: there or not, and never
@@ -103,7 +224,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 
 	// sudo has a credential cached, unless a test says it refuses.
-	return &fixture{t: t, root: root, home: home, answers: map[string]string{"sudo -n -v": ""}}
+	return &fixture{t: t, root: root, home: home, answers: map[string]string{"sudo -n -v": ""}, github: newGitHub(t)}
 }
 
 // machine is the fixture as the doctor sees it.
@@ -123,6 +244,7 @@ func (f *fixture) machine() doctor.Machine {
 			Run:    f.run,
 			Sealer: tpm(!f.noTPM),
 		},
+		GitHub:   f.github.url,
 		Interact: f.interact,
 		Terminal: &terminal,
 		// Named, so the repair that puts the operator in a group prints the
@@ -260,8 +382,7 @@ func (f *fixture) says(line, said string) {
 	f.answers[line] = said
 }
 
-// fails arranges for a program to fail, saying why — the shape of gh refusing
-// because nobody is logged in.
+// fails arranges for a program to fail, saying why.
 func (f *fixture) fails(line, said string) {
 	if f.failures == nil {
 		f.failures = map[string]string{}

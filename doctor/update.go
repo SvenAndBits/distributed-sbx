@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -40,11 +43,129 @@ func tap() (name, url string) {
 	return ReleaseRepo, "https://github.com/" + owner + "/homebrew-" + repo
 }
 
-// releaseTimeout bounds the question to gh, which crosses a network and is
-// not the local question askTimeout is sized for.
+// releaseTimeout bounds the question to GitHub, which crosses a network and
+// is not the local question askTimeout is sized for.
 const releaseTimeout = 60 * time.Second
 
-// Release is one release on the releases page, as `gh` describes it.
+// The public GitHub hosts: the REST API, and the host that serves release
+// assets.
+const (
+	gitHubAPI       = "https://api.github.com"
+	gitHubDownloads = "https://github.com"
+)
+
+// GitHubEnv names the environment variable the command reads Machine.GitHub
+// from. The suites in web/e2e-vm run the packaged doctor against a release
+// they serve on loopback and set it; unset, on every operator's machine, the
+// doctor asks github.com.
+const GitHubEnv = "DISTRIBUTED_DOCTOR_GITHUB_URL"
+
+// releaseSource is the two base URLs a release comes from: the REST API it is
+// asked of, and the host its files are downloaded from.
+//
+// Machine.GitHub replaces both only when it names a loopback server. The
+// packages and the SHA256SUMS they are checked against come from this one
+// place, so a value that names another host would replace both; it is refused
+// by name rather than ignored, so an operator who set it learns it had no
+// effect.
+func (m Machine) releaseSource() (api, downloads string, err error) {
+	if m.GitHub == "" {
+		return gitHubAPI, gitHubDownloads, nil
+	}
+
+	server, err := url.Parse(m.GitHub)
+	if err != nil || (server.Scheme != "http" && server.Scheme != "https") || !loopbackServer(server.Hostname()) {
+		return "", "", fmt.Errorf("%s is %q: it must be an http or https URL of a loopback server (127.0.0.1, ::1 or localhost)",
+			GitHubEnv, m.GitHub)
+	}
+
+	return m.GitHub + "/api/v3", m.GitHub, nil
+}
+
+// loopbackServer is whether a host is one of the three names GitHubEnv
+// accepts. Narrower than loopback, which also accepts an empty host.
+func loopbackServer(host string) bool {
+	return host == "127.0.0.1" || host == "::1" || host == "localhost"
+}
+
+// releaseURL is where GitHub's description of a release is asked for. An
+// empty tag is the latest stable release.
+func releaseURL(api, tag string) string {
+	if tag == "" {
+		return api + "/repos/" + ReleaseRepo + "/releases/latest"
+	}
+
+	return api + "/repos/" + ReleaseRepo + "/releases/tags/" + url.PathEscape(tag)
+}
+
+// assetURL is where one file of a release is downloaded from.
+func assetURL(downloads, tag, name string) string {
+	return downloads + "/" + ReleaseRepo + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(name)
+}
+
+// maxRedirects is how many redirects one request follows, which is
+// net/http's own default.
+const maxRedirects = 10
+
+// client is the HTTP client releases are asked and downloaded with. It
+// follows a redirect only to an https URL — GitHub redirects a release's file
+// to its storage host — so no response can move a download to plain http.
+// With Machine.GitHub set, the loopback server's own redirects are followed
+// as they are.
+func (m Machine) client() *http.Client {
+	return &http.Client{CheckRedirect: func(request *http.Request, via []*http.Request) error {
+		if len(via) >= maxRedirects {
+			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		}
+		if m.GitHub == "" && request.URL.Scheme != "https" {
+			return fmt.Errorf("refused a redirect to %s, which is not https", request.URL.Redacted())
+		}
+
+		return nil
+	}}
+}
+
+// get requests a URL of the release's and answers with the response when its
+// status is 200. Any other status is an error that carries what the server
+// said, shortened: GitHub's answer names the cause — no such release, the
+// anonymous rate limit — and a status on its own does not.
+func (m Machine) get(ctx context.Context, address, accept string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, fmt.Errorf("request %s: %w", address, err)
+	}
+	request.Header.Set("Accept", accept)
+	request.Header.Set("User-Agent", "distributed-doctor")
+
+	response, err := m.client().Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("request %s: %w", request.URL.Host, err)
+	}
+	if response.StatusCode != http.StatusOK {
+		defer func() { _ = response.Body.Close() }()
+
+		said, _ := io.ReadAll(io.LimitReader(response.Body, maxRefusal))
+		var refusal struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(said, &refusal) == nil && refusal.Message != "" {
+			return nil, fmt.Errorf("%s answered %s: %s", request.URL.Host, response.Status, refusal.Message)
+		}
+
+		return nil, fmt.Errorf("%s answered %s", request.URL.Host, response.Status)
+	}
+
+	return response, nil
+}
+
+// maxRefusal bounds how much of a refusal's body is read for its message.
+const maxRefusal = 4 << 10
+
+// maxReleaseDocument bounds GitHub's description of one release. A release of
+// this repository is described in under 100 KiB.
+const maxReleaseDocument = 4 << 20
+
+// Release is one release on the releases page, as GitHub describes it.
 type Release struct {
 	// Tag is the git tag, `v7.2.0`.
 	Tag string `json:"tag"`
@@ -62,40 +183,46 @@ type Asset struct {
 	Size int64  `json:"size"`
 }
 
-// ResolveRelease asks `gh` about a release. An empty tag is the latest stable
-// one — GitHub's own notion of latest, which never names a pre-release.
+// ResolveRelease asks GitHub about a release. An empty tag is the latest
+// stable one — GitHub's own notion of latest, which never names a pre-release.
 //
-// Through `gh`, as every other download in this repository is, and for the
-// same reason: the repository is private and `gh` is what holds the login.
+// The question goes to the REST API without a credential: the repository is
+// public. GitHub allows an address 60 such questions an hour and refuses the
+// next with a sentence that says so, which reaches the operator as it is.
 func ResolveRelease(ctx context.Context, m Machine, tag string) (Release, error) {
-	// --repo, always. Without it gh resolves the repository from the current
-	// directory's git remotes, which works in a checkout and fails on every
-	// machine this is for.
-	args := []string{"release", "view", "--repo", ReleaseRepo, "--json", "tagName,assets"}
-	if tag != "" {
-		args = append(args, tag)
+	ctx, cancel := context.WithTimeout(ctx, releaseTimeout)
+	defer cancel()
+
+	api, _, err := m.releaseSource()
+	if err != nil {
+		return Release{}, err
 	}
 
-	said, err := m.ask(ctx, releaseTimeout, "gh", args...)
+	response, err := m.get(ctx, releaseURL(api, tag), "application/vnd.github+json")
 	if err != nil {
-		// What gh said is the diagnosis — not logged in, no such release — and
-		// an exit status on its own is not.
-		if said != "" {
-			return Release{}, fmt.Errorf("ask gh about the release: %w: %s", err, said)
-		}
+		return Release{}, fmt.Errorf("ask GitHub about the release: %w", err)
+	}
+	defer func() { _ = response.Body.Close() }()
 
-		return Release{}, fmt.Errorf("ask gh about the release: %w", err)
+	said, err := io.ReadAll(io.LimitReader(response.Body, maxReleaseDocument))
+	if err != nil {
+		return Release{}, fmt.Errorf("read GitHub's answer about the release: %w", err)
 	}
 
 	var answer struct {
-		TagName string  `json:"tagName"`
+		TagName string  `json:"tag_name"`
 		Assets  []Asset `json:"assets"`
 	}
-	if err := json.Unmarshal([]byte(said), &answer); err != nil {
-		return Release{}, fmt.Errorf("read gh's answer about the release: %w", err)
+	if err := json.Unmarshal(said, &answer); err != nil {
+		return Release{}, fmt.Errorf("read GitHub's answer about the release: %w", err)
 	}
 	if answer.TagName == "" {
-		return Release{}, fmt.Errorf("gh returned no release")
+		return Release{}, fmt.Errorf("GitHub returned no release")
+	}
+	// The release named is the one installed: an answer about another tag
+	// would have its packages downloaded and checked under the name asked for.
+	if tag != "" && answer.TagName != tag {
+		return Release{}, fmt.Errorf("GitHub was asked about release %s and described %s", tag, answer.TagName)
 	}
 
 	return Release{
@@ -142,7 +269,12 @@ type Step struct {
 // Plan is what an update would do to this machine.
 type Plan struct {
 	Release string `json:"release"`
-	Steps   []Step `json:"steps"`
+
+	// Source is the server the release was asked of and is downloaded from,
+	// when that is not GitHub (GitHubEnv).
+	Source string `json:"source,omitempty"`
+
+	Steps []Step `json:"steps"`
 
 	// LeftAlone is what the plan does not reach: the hub's other nodes, when a
 	// hub was asked, so "this machine is current" never reads as "the fleet
@@ -170,7 +302,7 @@ func (p Plan) Changes() bool {
 
 // PlanUpdate works out what moving this machine to a release would do.
 func PlanUpdate(m Machine, installations []Installation, release Release, fleet []hubNode) Plan {
-	plan := Plan{Release: release.Tag}
+	plan := Plan{Release: release.Tag, Source: m.GitHub}
 
 	// The doctor first. It is the thing that will carry out the plan, and a
 	// release may need newer update logic than the doctor that planned it —

@@ -18,8 +18,8 @@ import (
 // token flow: the tag list answers 401 with a bearer challenge whose realm is
 // the registry's own /token endpoint, the token endpoint issues a pull-scoped
 // bearer for Basic credentials (and an anonymous one without), the tag list
-// pages through Link headers, and a private package refuses the anonymous
-// bearer. Nothing here is stubbed inside the hub: it makes the same requests
+// pages through Link headers, and a package that is not public refuses the
+// anonymous bearer. Nothing here is stubbed inside the hub: it makes the same requests
 // it makes against ghcr.io.
 
 // sandboxImageHost and sandboxImageRepository are the shipped reference split
@@ -288,7 +288,7 @@ func TestTheSandboxImageListingIsCached(t *testing.T) {
 
 // The listing goes through ghcr.io's token flow with the stored credential:
 // the token endpoint receives the Basic pair, and the bearer it issues reads
-// the tags and manifests of the private package.
+// the tags and manifests of a package that is not public.
 func TestTheSandboxImageListingAuthorizesWithTheStoredGHCRCredential(t *testing.T) {
 	t.Parallel()
 
@@ -306,10 +306,11 @@ func TestTheSandboxImageListingAuthorizesWithTheStoredGHCRCredential(t *testing.
 	}
 }
 
-// No credential is a named refusal, not an empty list: the package is private,
-// ghcr.io refuses the anonymous bearer, and an operator who has not stored a
-// ghcr.io credential has something to do about it.
-func TestTheSandboxImageListingRefusesWithoutACredential(t *testing.T) {
+// An anonymous read ghcr.io refuses is a named refusal, not an empty list, and
+// the sentence says the refusal was of a request without a credential and
+// names storing one, rather than replacing a stored credential that does not
+// exist.
+func TestTheSandboxImageListingNamesARefusedAnonymousRead(t *testing.T) {
 	t.Parallel()
 
 	tags, digests := fixtureSandboxImages()
@@ -322,16 +323,17 @@ func TestTheSandboxImageListingRefusesWithoutACredential(t *testing.T) {
 
 	var refused map[string]string
 	h.call(http.MethodGet, "/api/sandbox/images", nil, http.StatusConflict, &refused)
-	if !strings.HasPrefix(refused["error"], "Add a ghcr.io registry credential") {
-		t.Errorf("error = %q, want the missing ghcr.io credential named", refused["error"])
+	want := "ghcr.io refused to list the published versions of " + protocol.SandboxImageRepository + " without a credential — add a ghcr.io registry credential under Hub Settings"
+	if refused["error"] != want {
+		t.Errorf("error = %q, want %q", refused["error"], want)
 	}
 	if registry.tagRequests.Load() != 0 {
 		t.Errorf("tag requests served = %d, want the anonymous read refused", registry.tagRequests.Load())
 	}
 }
 
-// A public package needs no credential: the anonymous bearer the token
-// endpoint issues reads it.
+// The default image's package is public and needs no credential: the
+// anonymous bearer the token endpoint issues reads it.
 func TestTheSandboxImageListingReadsAPublicPackageAnonymously(t *testing.T) {
 	t.Parallel()
 

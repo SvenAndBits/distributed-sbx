@@ -33,8 +33,6 @@ func TestHubCompanionProductionLifecycle(t *testing.T) {
 	defer cancel()
 	pat := strings.TrimSpace(RequireEnv(t, "DISTRIBUTED_DEMO_PAT"))
 	slug := strings.TrimSpace(RequireEnv(t, "DISTRIBUTED_DEMO_REPO"))
-	user := RequireEnv(t, "DISTRIBUTED_GHCR_USER_NAME")
-	token := RequireEnv(t, "DISTRIBUTED_GHCR_PAT")
 	for _, args := range [][]string{{"version"}, {"buildx", "version"}} {
 		if output, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput(); err != nil {
 			t.Fatalf("real host Docker and buildx are required: %v\n%s", err, output)
@@ -45,7 +43,10 @@ func TestHubCompanionProductionLifecycle(t *testing.T) {
 	// Use the real registry for catalog pinning and FROM preflight as well as
 	// BuildKit. The catalog-only registry fixture cannot supply image blobs.
 	hub.API.RegistryOrigins = nil
-	if _, err := hub.Store.SetRegistryCredential(ctx, "ghcr.io", user, token); err != nil {
+	// The default image's package is public: the hub lists it and the node
+	// pulls it without a credential. The fixture hub's credential opens the
+	// loopback registry only, and ghcr.io would refuse it.
+	if err := hub.Store.ClearRegistryCredential(ctx, "ghcr.io"); err != nil {
 		t.Fatal(err)
 	}
 	_, private, err := ed25519.GenerateKey(rand.Reader)

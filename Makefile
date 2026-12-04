@@ -715,7 +715,7 @@ e2e-vm-install: e2e-update-releases ## The packaged doctor installs everything o
 # installs.
 #
 # It needs /dev/kvm, systemd as PID 1 with a user manager for the operator, and
-# DISTRIBUTED_GITHUB_TOKEN, DISTRIBUTED_GHCR_USER_NAME and DISTRIBUTED_GHCR_PAT. It refuses a
+# DISTRIBUTED_GITHUB_TOKEN. It refuses a
 # machine that already has a node. Run it on a disposable machine only; CI
 # does not run it. Linux amd64 only.
 e2e-sandbox-package: ## Install the node .deb on this machine, sandbox a topic and run a command in its terminal (installs on this machine; a throwaway guest only)
@@ -776,7 +776,7 @@ sandbox-smoke: guest-image plugins-present sandbox-smoke-image sandbox-managed-i
 # different image and a different VM from the smoke's — the tests that boot in
 # daemon/sandbox/vm and daemon/node/e2e, SANDBOX_BOOT_TESTS, which `make test`
 # skips. Docker on the machine, besides everything `sandbox-smoke` needs.
-sandbox-docker: guest-image plugins-present sandbox-managed-image ## Managed Docker and node-prepared project images in real microVMs (needs hardware virtualisation, runtime, ghcr.io credentials and Docker)
+sandbox-docker: guest-image plugins-present sandbox-managed-image ## Managed Docker and node-prepared project images in real microVMs (needs hardware virtualisation, runtime and Docker)
 	CGO_ENABLED=1 \
 	DISTRIBUTED_SANDBOX_RUNTIME=$(SANDBOX_RUNTIME) \
 	DISTRIBUTED_GUEST_IMAGE=$(SANDBOX_GUEST_IMAGE) \

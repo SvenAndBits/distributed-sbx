@@ -12,10 +12,10 @@ reports. **Destroy & recreate keeps the version**; changing it is a Destroy & re
 another one, and a Restart never changes it, because it boots the disk it already has. Only versions
 at or above the image floor — **3.0.0**, the first published without a bundled agent — are offered,
 and the per-architecture tags (`X.Y.Z-amd64`, `X.Y.Z-arm64`) are not: a topic boots the
-multi-architecture index. Listing the versions needs the operator's `ghcr.io` credential from Hub
-Settings, because the package is private; without it, or with a registry that will not answer, the
-topic is not created rather than pinned to a guess. A project that declares an `image` or a `build`
-of its own boots that instead, and its topic's pin simply goes unused.
+multi-architecture index. The package is public and the hub lists its versions without a credential,
+or with the `ghcr.io` credential from Hub Settings when one is stored; when the registry refuses or
+does not answer, the topic is not created rather than pinned to a guess. A project that declares an
+`image` or a `build` of its own boots that instead, and its topic's pin simply goes unused.
 
 The guest must use the default sandbox image or a derivative that retains its contract. Contract
 version `2` is recorded in `/etc/distributed-sandbox/contract`, with the base version in

@@ -530,11 +530,11 @@ func writeJSON(w io.Writer, value any) error {
 	return nil
 }
 
-// machine is the real machine. The zero value of every seam in it, which is
-// what a command that is actually running on the machine wants; the tests build
-// their own.
+// machine is the real machine. The zero value of every seam in it but the
+// GitHub server, which is what a command that is actually running on the
+// machine wants; the tests build their own.
 func machine() doctor.Machine {
-	return doctor.Machine{}
+	return doctor.Machine{GitHub: strings.TrimSuffix(os.Getenv(doctor.GitHubEnv), "/")}
 }
 
 // write renders a report, as JSON or for a person.

@@ -23,8 +23,8 @@ import { machine, operatorEnv, publishRelease, requireNoNode, until } from './ma
  *
  * Two stand-ins, each for something out of the guest's reach:
  *
- * - gh (`publishRelease`): the real one needs a login and a repository with
- *   the release on it.
+ * - GitHub (`publishRelease`): a loopback server, since the real release
+ *   would need this tree's packages published on GitHub.
  * - systemd-creds has-tpm2, and the TPM2 key: the runner guest has no TPM2,
  *   and the hub refuses to set up without one. The stand-in says there is one
  *   and seals with the host key instead, which systemd opens for the unit the
@@ -104,7 +104,7 @@ interface AtATerminal {
  * emulator the hub's tests read screens with. The emulator's answers to the
  * program's terminal queries go back to it, as a terminal's would.
  */
-function atATerminal(command: string, pathPrefix: string): AtATerminal {
+function atATerminal(command: string, gitHub: string): AtATerminal {
   const terminal = new Terminal({
     cols: COLS,
     rows: ROWS,
@@ -115,7 +115,7 @@ function atATerminal(command: string, pathPrefix: string): AtATerminal {
     'script',
     ['-qefc', `stty cols ${COLS} rows ${ROWS}; exec ${command}`, '/dev/null'],
     {
-      env: { ...operatorEnv(pathPrefix), TERM: 'xterm-256color' },
+      env: { ...operatorEnv(gitHub), TERM: 'xterm-256color' },
       stdio: ['pipe', 'pipe', 'pipe'],
     },
   )
@@ -200,7 +200,7 @@ const PACKAGES = ['doctor', 'node', 'hubd'].map(
 /**
  * The release at VERSION, taken from the packages `make e2e-update-releases`
  * built into the directory DISTRIBUTED_UPDATE_RELEASES names, and put alone in
- * a directory under dir for the stand-in gh to publish. A missing package is a
+ * a directory under dir for `publishRelease` to serve. A missing package is a
  * build that did not happen, not a test to skip.
  */
 function handedRelease(dir: string): string {
@@ -235,15 +235,17 @@ const test = base
   })
   /**
    * This machine with nothing of distributed-sbx on it but the doctor, the
-   * release published where the stand-in gh finds it, and a TPM2 as far as
+   * release served on loopback as GitHub serves one, and a TPM2 as far as
    * systemd-creds says. No user manager runs for the operator: the suite is
    * not a login session, and starting one is the install's.
    */
-  .extend('bin', { scope: 'file' }, async ({ dir }) => {
+  .extend('gitHub', { scope: 'file' }, async ({ dir }, { onCleanup }) => {
     const released = handedRelease(dir)
-    const bin = publishRelease(dir, TAG, released)
+    const published = await publishRelease(TAG, released)
+    onCleanup(() => published.close())
+    const gitHub = published.url
 
-    const on = machine(bin)
+    const on = machine(gitHub)
     await requireNoNode(on, ['distributed-node', 'distributed-hubd', 'distributed-doctor'])
     await on.sh(
       `sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y ${join(released, `distributed-doctor_${VERSION}_amd64.deb`)}`,
@@ -269,15 +271,15 @@ const test = base
       /^(running|degraded|starting)$/,
     )
 
-    return bin
+    return gitHub
   })
 
 describe('the doctor installing everything on the machine it is on', () => {
-  test('asks, installs, and finds the machine healthy', async ({ bin }) => {
-    const on = machine(bin)
+  test('asks, installs, and finds the machine healthy', async ({ gitHub }) => {
+    const on = machine(gitHub)
     expect((await on.sh('distributed-doctor --version')).trim()).toBe(VERSION)
 
-    const wizard = atATerminal('distributed-doctor install', bin)
+    const wizard = atATerminal('distributed-doctor install', gitHub)
     await wizard.shows(`Install distributed-sbx ${VERSION}`)
 
     // Everything, only this machine: the five answers, every one but the

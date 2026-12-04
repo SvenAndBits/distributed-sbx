@@ -29,8 +29,11 @@ description: |
 homepage: https://github.com/SvenAndBits/distributed-sbx
 license: AGPL-3.0-only
 
+# ca-certificates: `install` and `update` ask GitHub for the release and
+# download its packages over HTTPS, verified against the system's roots.
 depends:
   - libc6
+  - ca-certificates
 
 contents:
   - src: dist/staged/distributed-doctor

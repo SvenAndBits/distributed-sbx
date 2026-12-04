@@ -62,20 +62,20 @@ release never sets it.
 | `SHA256SUMS` over every asset                                                                                           | the GitHub release                                     |
 | hubd image, `X.Y.Z` and `latest`                                                                                        | `ghcr.io/svenandbits/distributed-sbx/distributed-hubd` |
 | Sandbox image, `X.Y.Z`, `X.Y.Z-amd64`, `X.Y.Z-arm64` and `latest`                                                       | `ghcr.io/svenandbits/distributed-sandbox`              |
-| Formulae `distributed-node`, `distributed-hubd`, `distributed-doctor`, `distributed-claude-desktop`; cask `distributed` | the private tap `SvenAndBits/homebrew-distributed-sbx` |
+| Formulae `distributed-node`, `distributed-hubd`, `distributed-doctor`, `distributed-claude-desktop`; cask `distributed` | the tap `SvenAndBits/homebrew-distributed-sbx`         |
 
-The repository, the tap and both container packages are private. Packages pushed by the workflow are
-created private and linked to this repository.
+The repository, the tap and both container packages are public.
 
-The doctor finds a release with `gh release view --repo SvenAndBits/distributed-sbx` (`ReleaseRepo`
-in `doctor/update.go`): the release GitHub marks latest. On Linux it downloads the `.deb`s with `gh
-release download`; on macOS it installs from the tap, which it derives from the same name with
-`homebrew-` before the repository. Container installs pull `distributed-hubd` at the release's
-version. The formulae and the cask download their assets through `gh`
-(`packaging/homebrew/github_cli_download_strategy.rb`), because Homebrew's own downloader cannot
-authenticate to a private repository. So an operator needs `gh auth login` with access to the
-repository, `gh auth setup-git` so `brew tap` can clone the private tap, `brew trust` for the tap,
-and `docker login ghcr.io` with a token that can read packages before pulling either image.
+The doctor asks the GitHub REST API for a release without a credential
+(`repos/SvenAndBits/distributed-sbx/releases/latest`, or `releases/tags/<tag>`; `ReleaseRepo` in
+`doctor/update.go`): the latest is the release GitHub marks latest. GitHub answers 60 such requests
+an hour from one address. On Linux the doctor downloads the `.deb`s and `SHA256SUMS` over HTTPS from
+the release and checks each package against `SHA256SUMS` before installing; on macOS it installs
+from the tap, which it derives from the same name with `homebrew-` before the repository. Container
+installs pull `distributed-hubd` at the release's version. The formulae and the cask name the
+release assets' public URLs with their SHA-256, which Homebrew downloads and checks itself. An
+operator needs no GitHub account: `brew tap`, `brew trust` for the tap, and `docker pull` work
+without a login.
 
 ## Secrets and settings
 
@@ -86,10 +86,10 @@ the image names all point there.
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `RELEASE_PUSH_TOKEN` (repository secret)                           | Pushes the release commit to `main` and the `vX.Y.Z` tag. A fine-grained token of the repository admin; see [The release push token](#the-release-push-token). The `check-push-token` job checks before anything is built that the secret is set and that Git can push with it.                                                          |
 | `TAP_TOKEN` (repository secret)                                    | Pushes the formulae and the cask to the tap, which the workflow's own token cannot write. A fine-grained token for `SvenAndBits/homebrew-distributed-sbx` only, with **Contents: read and write**. Prepare checks before anything is tagged that the token can push to the tap repository (`gh api repos/<tap> --jq .permissions.push`). |
-| The tap repository `SvenAndBits/homebrew-distributed-sbx`          | Must exist, private; it may be empty. The workflow replaces `Formula/`, `Casks/`, `lib/` and `README.md` and pushes to `main`.                                                                                                                                                                                                           |
+| The tap repository `SvenAndBits/homebrew-distributed-sbx`          | Must exist, public; it may be empty. The workflow replaces `Formula/`, `Casks/` and `README.md` and pushes to `main`.                                                                                                                                                                                                                    |
 | `GITHUB_TOKEN` permissions                                         | Requested per job in the workflow: `contents: write` to push the `sandbox-image/*` tags and to create the release; `packages: write` to push the images. `prepare` and `push` only read with it. No repository default needs changing.                                                                                                   |
 | Branch and tag rules on `main` and `v*`                            | The release commit goes straight to `main` with `RELEASE_PUSH_TOKEN`, which the ruleset lets through by the admin role bypass. The `v*` and `sandbox-image/*` tags are created without a tag ruleset; one that restricts tag creation would refuse the `sandbox-image/*` push made with the workflow token.                              |
-| Actions minutes                                                    | The repository is private, so every job is billed; the macOS job draws macOS minutes.                                                                                                                                                                                                                                                    |
+| Actions minutes                                                    | The repository is public, so jobs on GitHub's standard hosted runners are not billed.                                                                                                                                                                                                                                                    |
 | Package access for `distributed-sandbox`, if it was pushed by hand | A package created outside this workflow is not linked to the repository. Grant the repository **Write** under the package's **Manage Actions access**, or the push is refused.                                                                                                                                                           |
 
 The sandbox runtime comes from the public `gitii-labs/microsandbox` release that
@@ -130,10 +130,8 @@ The `CLA` status binds outside contributors. Anyone with write access to the rep
 they can push to `cla-signatures`, push branches that run workflows of their own and set statuses.
 Write access is therefore given only to people who have signed and are trusted.
 
-Rulesets are not available for this repository while it is private on its current plan (the API
-answers 403), so today the `CLA` status and the code owner review inform but do not block a merge.
-`.github/rulesets/main.json` defines the ruleset for the default branch, to be applied once the
-repository is public:
+`.github/rulesets/main.json` defines the ruleset for the default branch, and it is applied to the
+repository: the `CLA` status and the code owner review block a merge. The command that applies it:
 
 ```
 gh api --method POST repos/SvenAndBits/distributed-sbx/rulesets --input .github/rulesets/main.json

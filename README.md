@@ -54,27 +54,29 @@ distributed-sbx has four components, released together under one version:
 
 Release packages are unsigned and available on the
 [releases page](https://github.com/SvenAndBits/distributed-sbx/releases), with a `SHA256SUMS`
-checksum file; the container images are on `ghcr.io/svenandbits`. The repository and the images are
-private; install `gh` and sign in with an account that has repository access. Mac components require
-macOS 26 or later. How a release is cut and what it publishes is in [releasing](docs/releasing.md).
+checksum file; the container images are on `ghcr.io/svenandbits`. The repository, the Homebrew tap
+and the images are public: installing needs no GitHub account. Mac components require macOS 26 or
+later. How a release is cut and what it publishes is in [releasing](docs/releasing.md).
 
 ### Install the doctor
 
 On Debian and Ubuntu, download the latest release (`arm64` instead of `amd64` on ARM):
 
 ```sh
-gh release download --repo SvenAndBits/distributed-sbx \
-  --pattern 'distributed-doctor_*_amd64.deb' --pattern SHA256SUMS
+repo=https://github.com/SvenAndBits/distributed-sbx
+version=$(curl -fsSL https://api.github.com/repos/SvenAndBits/distributed-sbx/releases/latest |
+  sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+curl -fL --remote-name-all \
+  "$repo/releases/download/v$version/distributed-doctor_${version}_amd64.deb" \
+  "$repo/releases/download/v$version/SHA256SUMS"
 sha256sum -c --ignore-missing SHA256SUMS
-sudo apt install ./distributed-doctor_*_amd64.deb
+sudo apt install "./distributed-doctor_${version}_amd64.deb"
 ```
 
-On macOS, from the Homebrew tap. The tap is private too, and its formulae download through `gh`, so
-let git use the `gh` login first. Homebrew loads formulae from a third-party tap only after `brew
+On macOS, from the Homebrew tap. Homebrew loads formulae from a third-party tap only after `brew
 trust`:
 
 ```sh
-gh auth setup-git
 brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
 brew trust svenandbits/distributed-sbx
 brew install distributed-doctor
@@ -101,17 +103,17 @@ node and checks the installation. Running it again reconfigures installed compon
   wildcard DNS and a wildcard certificate, or disable it.
 - **The node** can run as your user, with access to your SSH keys, `gh` login and checkouts, or as a
   separate service user on a dedicated machine. Enrol it with the local hub or use the command from
-  **Nodes → Add node** for a remote hub. It needs `gh` logged in as the node's user, and Docker for
-  projects that build an image; see
+  **Nodes → Add node** for a remote hub. It needs `gh` to check out GitHub projects, logged in as
+  the node's user for private repositories, and Docker for projects that build an image; see
   [what the node needs](docs/manual-install.md#what-the-node-needs).
 
 On Linux, the installer defaults to the doctor's release; use `--release <tag>` to select another. A
 doctor built from source with no release version defaults to the latest release. On macOS, Homebrew
 installs the latest stable release and cannot select another tag.
 
-The default sandbox image, `ghcr.io/svenandbits/distributed-sandbox`, is private: add a `ghcr.io`
-credential under **Settings → Registry credentials** before creating a topic with it
-([registry credentials](docs/registry-credentials.md)).
+The default sandbox image, `ghcr.io/svenandbits/distributed-sandbox`, is public and is pulled
+without a credential. Images from a private registry need a credential under **Settings → Registry
+credentials** ([registry credentials](docs/registry-credentials.md)).
 
 See [Installing by hand](docs/manual-install.md) for manual installation and the hubd container
 image.

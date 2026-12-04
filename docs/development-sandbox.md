@@ -15,9 +15,9 @@ checkout's Devbox environment through the image's direnv shell hook. Toolchain p
 installed in the image; application dependencies are installed separately in each topic. Toolchain
 changes require **Destroy & recreate** to rebuild the image.
 
-The node needs Docker and the hub's `ghcr.io` credential to pull the private base image. The first
-build downloads the toolchain and can take several minutes and substantial disk space. Later builds
-reuse the node's project build cache.
+The node needs Docker; the base image is public and is pulled without a credential. The first build
+downloads the toolchain and can take several minutes and substantial disk space. Later builds reuse
+the node's project build cache.
 
 The network allowlist covers npm, Go modules, Nix packages, GitHub releases, dprint plugins and
 container registries. Add other destinations only when required by the work. A declared harness's

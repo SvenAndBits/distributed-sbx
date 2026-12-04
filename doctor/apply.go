@@ -193,15 +193,24 @@ func removeStaging(staging, named string) error {
 // when the second download fails, with the node on the new release and the
 // hub on the old one.
 func (m Machine) stage(ctx context.Context, plan Plan, named string, report func(Done)) (string, error) {
+	// Each file with the size GitHub gave for it, which bounds its download.
+	// A step whose plan carries no size is bounded by maxAssetBytes.
 	var assets []string
+	sizes := map[string]int64{}
 	for _, step := range plan.Steps {
 		if step.Changes && step.Asset != "" {
 			assets = append(assets, step.Asset)
+			sizes[step.Asset] = step.Size
 		}
 	}
 	if len(assets) == 0 {
 		// A plan that moves only through brew fetches nothing itself.
 		return named, nil
+	}
+
+	_, downloads, err := m.releaseSource()
+	if err != nil {
+		return "", err
 	}
 
 	staging := named
@@ -213,17 +222,20 @@ func (m Machine) stage(ctx context.Context, plan Plan, named string, report func
 		staging = dir
 	}
 
-	args := []string{"release", "download", plan.Release, "--repo", ReleaseRepo, "--dir", staging}
-	for _, asset := range append(assets, checksumsName) {
-		args = append(args, "--pattern", asset)
-	}
-	if said, err := m.ask(ctx, downloadTimeout, "gh", args...); err != nil {
-		_ = removeStaging(staging, named)
-		if said != "" {
-			return "", fmt.Errorf("download %s: %w: %s", plan.Release, err, said)
-		}
+	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
+	defer cancel()
 
-		return "", fmt.Errorf("download %s: %w", plan.Release, err)
+	sizes[checksumsName] = maxChecksumsBytes
+	for _, asset := range append(assets, checksumsName) {
+		limit := sizes[asset]
+		if limit <= 0 {
+			limit = maxAssetBytes
+		}
+		if err := m.download(ctx, downloads, plan.Release, asset, staging, limit); err != nil {
+			_ = removeStaging(staging, named)
+
+			return "", fmt.Errorf("download %s from %s: %w", asset, plan.Release, err)
+		}
 	}
 
 	sums, err := readChecksums(filepath.Join(staging, checksumsName))
@@ -241,9 +253,62 @@ func (m Machine) stage(ctx context.Context, plan Plan, named string, report func
 			return "", err
 		}
 	}
-	report(Done{Did: Applied, Why: fmt.Sprintf("downloaded %s, checked against %s", count(len(assets), "package"), checksumsName)})
+	from := ""
+	if m.GitHub != "" {
+		from = " from " + m.GitHub
+	}
+	report(Done{Did: Applied, Why: fmt.Sprintf("downloaded %s%s, checked against %s", count(len(assets), "package"), from, checksumsName)})
 
 	return staging, nil
+}
+
+// maxChecksumsBytes bounds the download of SHA256SUMS, whose size no plan
+// carries. A release's is under 4 KiB.
+const maxChecksumsBytes = 1 << 20
+
+// maxAssetBytes bounds the download of a package whose plan step carries no
+// size. The largest package of a release is under 1 GiB.
+const maxAssetBytes = 4 << 30
+
+// download fetches one file of a release into the staging directory, over
+// HTTPS and without a credential: the releases are public. A body longer than
+// limit is refused, so a server cannot fill the disk with a file that was
+// never going to match its checksum.
+func (m Machine) download(ctx context.Context, downloads, tag, name, staging string, limit int64) (err error) {
+	// The name becomes a file in the staging directory and a segment of the
+	// URL; one that names a path would write outside the directory.
+	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
+		return fmt.Errorf("%q is not a file name", name)
+	}
+
+	response, err := m.get(ctx, assetURL(downloads, tag, name), "application/octet-stream")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	path := filepath.Join(staging, name)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("create %s: %w", path, err)
+	}
+	defer func() {
+		if closeErr := file.Close(); err == nil && closeErr != nil {
+			err = fmt.Errorf("write %s: %w", path, closeErr)
+		}
+	}()
+
+	// One byte past the limit is read, so a body of exactly the limit passes
+	// and a longer one is told apart from it.
+	written, err := io.Copy(file, io.LimitReader(response.Body, limit+1))
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if written > limit {
+		return fmt.Errorf("the server sent more than the %d bytes expected", limit)
+	}
+
+	return nil
 }
 
 // readChecksums reads SHA256SUMS the way sha256sum wrote it: a hex digest,

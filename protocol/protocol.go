@@ -933,9 +933,8 @@ type LifecycleOperation struct {
 // carried on every lifecycle command.
 const (
 	// SandboxImageRepository is the GitHub Container Registry repository
-	// holding the default image. The package is private, so the
-	// operator's exact-host ghcr.io credential from Hub Settings is what
-	// reaches it.
+	// holding the default image. The package is public; an exact-host
+	// ghcr.io credential from Hub Settings is used when one is stored.
 	SandboxImageRepository = "ghcr.io/svenandbits/distributed-sandbox"
 	// SandboxImageFloor is the oldest image version this release will boot: the
 	// first one published without a bundled agent (ADR 0062). It moves when the

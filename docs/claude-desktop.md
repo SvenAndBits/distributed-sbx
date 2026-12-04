@@ -14,7 +14,6 @@ The helper is a formula in the Homebrew tap, for macOS 26 or later. `distributed
 does not install it.
 
 ```sh
-gh auth setup-git
 brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx
 brew trust svenandbits/distributed-sbx
 brew install distributed-claude-desktop

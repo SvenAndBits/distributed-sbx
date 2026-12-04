@@ -27,9 +27,9 @@ password (`*` in shadow, not locked), so `sshd` accepts it by public key without
 
 ## Publication
 
-The image is published privately to `ghcr.io/svenandbits/distributed-sandbox`. Nodes pull it with
-the operator's `ghcr.io` registry credential from Hub Settings, and hubd lists its versions with the
-same credential ([registry credentials](../../docs/registry-credentials.md)).
+The image is published as a public package to `ghcr.io/svenandbits/distributed-sandbox`. Nodes pull
+it and hubd lists its versions without a credential, or with the `ghcr.io` registry credential from
+Hub Settings when one is stored ([registry credentials](../../docs/registry-credentials.md)).
 
 Each release is a multi-architecture index for `linux/amd64` and `linux/arm64` under its exact
 `X.Y.Z` tag, the per-architecture images under `X.Y.Z-amd64` and `X.Y.Z-arm64`, and `latest`

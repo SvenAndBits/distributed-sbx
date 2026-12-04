@@ -6,23 +6,10 @@ doctor that installs and diagnoses them, and the Claude Desktop helper, for macO
 This repository is generated. Every release of `SvenAndBits/distributed-sbx` overwrites the formulae
 here — an edit made in this repository is an edit that the next release removes.
 
-## Before you start
-
-This tap and every formula's download are in **private** repositories, which Homebrew's own
-downloader cannot authenticate to. The formulae use `gh` instead, and git clones the tap with the
-`gh` login, so install it, log in and let git use it first:
-
-```
-brew install gh
-gh auth login
-gh auth setup-git
-```
-
-If you can `gh release list --repo SvenAndBits/distributed-sbx`, the formulae will work.
-
 ## Installing
 
-Install the doctor, then let it install the rest:
+Homebrew loads formulae from a third-party tap only after `brew trust`. Install the doctor, then let
+it install the rest:
 
 ```
 brew tap SvenAndBits/distributed-sbx https://github.com/SvenAndBits/homebrew-distributed-sbx

@@ -531,13 +531,15 @@ it.each([
 )
 
 it('says why the versions could not be read and creates nothing', async () => {
-  const page = await open({ refusal: 'Add a ghcr.io registry credential' })
+  const page = await open({ refusal: 'ghcr.io refused to list the published versions' })
   // The probe answering is the precondition: Create being disabled then means
   // the listing and not an unfinished probe.
   await settle(() => page.requests.some((url) => url.includes('/sandbox-probes')))
   await settle(() => page.named('Image') !== null)
   await settle(
-    () => document.body.textContent?.includes('Add a ghcr.io registry credential') === true,
+    () =>
+      document.body.textContent?.includes('ghcr.io refused to list the published versions') ===
+      true,
   )
   expect(page.button('Create')?.disabled).toBe(true)
 })

@@ -139,7 +139,7 @@ const drawTimeout = 15 * time.Second
 // its main one as keys arrive. Run under -race, this walks the form to the
 // review with the keyboard and reads it, which is the path those two meet on.
 func TestTheFormReachesTheReviewItDraws(t *testing.T) {
-	w := wizard.Machine{SystemHome: "/var/lib/distributed", GH: true, TPM: true, AppAvailable: true, UserManager: true}
+	w := wizard.Machine{SystemHome: "/var/lib/distributed", TPM: true, AppAvailable: true, UserManager: true}
 	a := wizard.New(w)
 	a.Password, a.Again = "hunter2", "hunter2"
 	s, stopped := startForm(w, a)
@@ -170,7 +170,7 @@ func TestTheFormReachesTheReviewItDraws(t *testing.T) {
 // Choosing who reaches the hub moves the relay's answer, and the relay's
 // question is drawn with its options, on that answer.
 func TestTheFormsRelayFollowsWhoReachesTheHub(t *testing.T) {
-	w := wizard.Machine{SystemHome: "/var/lib/distributed", GH: true, TPM: true, AppAvailable: true, UserManager: true}
+	w := wizard.Machine{SystemHome: "/var/lib/distributed", TPM: true, AppAvailable: true, UserManager: true}
 	a := wizard.New(w)
 	a.PublicURL, a.Origin = "https://hub.example.com", "https://app.example.com"
 	a.Password, a.Again = "hunter2", "hunter2"

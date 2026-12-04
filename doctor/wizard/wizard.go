@@ -85,8 +85,9 @@ type Machine struct {
 	// to, and so the only place its checkouts can go.
 	SystemHome string
 
-	// GH is whether gh is installed and logged in, which every download needs.
-	GH bool
+	// Source is the server the release is asked of and downloaded from, when
+	// that is not GitHub.
+	Source string
 
 	// TPM is whether this machine has a TPM2 to seal the hub's key to.
 	TPM bool
@@ -525,6 +526,9 @@ func Review(m Machine, a *Answers, version string) []Row {
 	if len(fresh) > 0 {
 		rows = append(rows, Row{Key: "install", Value: strings.Join(fresh, ", ") + " " + version, Cost: manager})
 	}
+	if m.Source != "" {
+		rows = append(rows, Row{Key: "release", Value: "from " + m.Source})
+	}
 	if a.Has(App) && !m.AppAvailable {
 		rows = append(rows, Row{Key: "app", Value: "not in this release for this machine, so not installed"})
 	}
@@ -606,13 +610,6 @@ func Install(m Machine, a *Answers, version string) []Piece {
 func Blocked(m Machine, a *Answers) string {
 	if m.Refused != "" {
 		return m.Refused
-	}
-	if !m.GH {
-		if m.MacOS {
-			return "Install gh and log in: brew install gh && gh auth login"
-		}
-
-		return "Install gh and log in: sudo apt install gh && gh auth login"
 	}
 	if a.Has(Node) && m.IntelMac {
 		return "A node needs Apple Silicon on a Mac; choose the hub only on this machine."
