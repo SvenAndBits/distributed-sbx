@@ -102,7 +102,8 @@ target=${module%/v"$module_major"}/v$major
 
 # Each hunk removes as many lines as it adds, and each added line is the
 # removed line as gomajor and rewrite-module-path.pl rewrite it: go.mod's
-# module line, or the quoted module path in a Go file.
+# module line, or the quoted module path in a Go file. An unchanged line that
+# Git shows as removed and added again is the one other pair accepted.
 check_go() {
   local path=$1 diff line i hunk_removed=0 hunk_added=0
   local -a removed=() added=() expected=()

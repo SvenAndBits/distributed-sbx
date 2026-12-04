@@ -122,6 +122,10 @@ check() { # expect version mutate [subject] [tag message]
 
 check accept 1.2.0 none
 check accept 2.0.0 none
+# The precondition of the case above: Git pairs the blank line between the
+# import groups of pkg/groups.go as removed and added again.
+git -C "$tmp/$n" diff -U0 HEAD~1 v2.0.0 -- pkg/groups.go | grep -qx -- '-' \
+	|| { echo "the fixture no longer makes Git pair the blank import line" >&2; exit 1; }
 check refuse 1.2.0 manifest_other_line
 check refuse 1.2.0 manifest_scripts
 check refuse 1.2.0 manifest_wrong_version
