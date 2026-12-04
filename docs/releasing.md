@@ -104,6 +104,15 @@ into another branch gets no `CLA` status. Code from such a branch reaches `main`
 request into `main`, which is checked; when the owner opens it, the owner is exempt and vouches for
 its commits.
 
+GitHub blocks `pull_request_target` on public repositories unless an Actions policy allows it; a
+blocked run ends as a startup failure and sets no `CLA` status. `.github/actions-policies/cla.json`
+defines the policy that allows the event for `.github/workflows/cla.yml` only, and it is applied to
+the repository. The command that applies it:
+
+```
+gh api --method POST repos/SvenAndBits/distributed-sbx/actions/policies --input .github/actions-policies/cla.json
+```
+
 Signature files live in `.github/cla/signatures/` on the default branch. When a signing pull request
 is merged, the workflow stores its evidence as one file per signing commit on the `cla-signatures`
 branch, which it creates with the first one; that branch must stay without rules and outside every
